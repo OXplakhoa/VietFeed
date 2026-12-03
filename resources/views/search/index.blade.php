@@ -9,18 +9,86 @@
                 <input type="text" name="q" class="form-control"
                        placeholder="Tìm kiếm bài viết…"
                        value="{{ $q }}" autofocus>
+                @if($compare)<input type="hidden" name="compare" value="1">@endif
+                <input type="hidden" name="ranker" value="{{ $ranker }}">
                 <button type="submit" class="btn px-4">
                     <i class="bi bi-search"></i>
                 </button>
             </form>
+
+            {{-- Ranking method + compare toggle (ranked options need the vietfeed-search service) --}}
+            @if($rankedAvailable)
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2 vf-ranker" style="font-size:.85rem">
+                <span style="color:var(--text-muted)">Xếp hạng:</span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Cách xếp hạng">
+                    @foreach($rankers as $key => $label)
+                    <a href="{{ route('search', ['q' => $q, 'ranker' => $key]) }}"
+                       class="btn {{ ! $compare && $ranker === $key ? 'btn-primary' : 'btn-outline-secondary' }}"
+                       @if(! $compare && $ranker === $key) aria-current="true" @endif>{{ $label }}</a>
+                    @endforeach
+                </div>
+                <a href="{{ route('search', ['q' => $q, 'compare' => 1]) }}"
+                   class="btn btn-sm {{ $compare ? 'btn-primary' : 'btn-outline-secondary' }}">
+                    <i class="bi bi-layout-three-columns"></i> So sánh 3 cột
+                </a>
+            </div>
+            @endif
         </div>
 
-        @if($q)
+        @if($fallback)
+        <div class="alert alert-warning py-2" role="status" style="font-size:.85rem">
+            Dịch vụ xếp hạng tạm thời không phản hồi — đang dùng tìm kiếm cũ (LIKE).
+        </div>
+        @endif
+
+        @if($q && $compare)
+        <div class="section-header">
+            <h2>So sánh kết quả cho "{{ $q }}"</h2>
+        </div>
+        <div class="row g-3 vf-compare">
+            @foreach($columns as $method => $col)
+            <div class="col-md-4" data-ranker="{{ $method }}">
+                <div class="d-flex align-items-baseline gap-2 mb-2">
+                    <h3 class="h6 mb-0">{{ $rankers[$method] }}</h3>
+                    <span style="font-size:.8rem;color:var(--text-muted)">{{ $col['took_ms'] }} ms</span>
+                    @if($col['fallback'])
+                    <span class="badge text-bg-warning">dịch vụ không phản hồi</span>
+                    @endif
+                </div>
+                @if($col['articles']->isEmpty())
+                <p style="color:var(--text-muted);font-size:.85rem">Không có kết quả.</p>
+                @else
+                <ol class="list-unstyled mb-0">
+                    @foreach($col['articles'] as $i => $article)
+                    <li class="py-2" style="border-bottom:1px solid var(--border-color, rgba(0,0,0,.08))">
+                        <div class="d-flex gap-2">
+                            <span style="color:var(--text-muted);min-width:1.4rem">{{ $i + 1 }}.</span>
+                            <div>
+                                <a href="{{ route('articles.show', $article->slug) }}" class="text-decoration-none">{{ $article->title }}</a>
+                                <div style="font-size:.75rem;color:var(--text-muted)">
+                                    {{ $article->source?->name }}
+                                    @if(isset($col['scores'][$article->id]))
+                                    · điểm {{ number_format($col['scores'][$article->id], 3) }}
+                                    @else
+                                    · {{ $article->published_at?->format('d/m/Y') }}
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                    @endforeach
+                </ol>
+                @endif
+            </div>
+            @endforeach
+        </div>
+
+        @elseif($q)
         <div class="section-header">
             <h2>Kết quả cho "{{ $q }}"</h2>
             @if($articles instanceof \Illuminate\Pagination\LengthAwarePaginator)
             <span style="font-size:.85rem;color:var(--text-muted);margin-left:auto">
-                {{ $articles->total() }} bài viết
+                {{ $articles->total() }} bài viết · {{ $rankers[$ranker] }}@if($tookMs !== null) · {{ $tookMs }} ms @endif
             </span>
             @endif
         </div>
@@ -35,6 +103,11 @@
         <div class="row g-3">
             @foreach($articles as $article)
             <div class="col-sm-6 col-lg-4 mb-1 fade-in">
+                @if(isset($scores[$article->id]))
+                <div class="vf-score" style="font-size:.75rem;color:var(--text-muted);margin-bottom:.25rem">
+                    {{ $rankers[$ranker] }} · điểm {{ number_format($scores[$article->id], 3) }}
+                </div>
+                @endif
                 <x-article-card
                     :article="$article"
                     :bookmarked="in_array($article->id, $bookmarkedIds)"
