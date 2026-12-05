@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Accounts\AccountLifecycle;
 use App\Authorization\UserAuthorization;
+use App\Billing\BillingGateway;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Services\ReadingPassService;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +41,8 @@ class ProfileController extends Controller
         return view('profile.reading-pass', [
             'user' => $request->user(),
             'allowance' => $readingPass->allowance($request->user()),
+            'paymentFailed' => app(BillingGateway::class)->hasUnresolvedSubscription($request->user()),
+            'cancelsAt' => app(BillingGateway::class)->scheduledCancelAt($request->user()),
         ]);
     }
 

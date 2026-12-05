@@ -36,6 +36,7 @@ class BookmarkController extends Controller
         if (! $user->hasVerifiedEmail()) {
             return response()->json([
                 'error' => 'unverified',
+                'verify_required' => true,
                 'message' => 'Vui lòng xác minh email để lưu bài viết',
             ], 403);
         }

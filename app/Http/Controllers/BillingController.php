@@ -15,9 +15,14 @@ class BillingController extends Controller
 {
     public function pricing(Request $request): View
     {
+        $user = $request->user();
+        $gateway = app(BillingGateway::class);
+
         return view('billing.pricing', [
             'priceIdConfigured' => filled(config('services.stripe.pro_price_id')),
-            'isPro' => $request->user()?->isPro() ?? false,
+            'isPro' => $user?->isPro() ?? false,
+            'paymentFailed' => $user ? $gateway->hasUnresolvedSubscription($user) : false,
+            'cancelsAt' => $user ? $gateway->scheduledCancelAt($user) : null,
         ]);
     }
 
@@ -33,6 +38,11 @@ class BillingController extends Controller
         if ($request->user()->isPro()) {
             return redirect()->route('profile.reading-pass')
                 ->with('success', 'Tài khoản của bạn đang dùng VietFeed Pro.');
+        }
+
+        if (app(BillingGateway::class)->hasUnresolvedSubscription($request->user())) {
+            return redirect()->route('profile.reading-pass')
+                ->with('error', 'Thanh toán gia hạn gần nhất thất bại. Hãy cập nhật phương thức thanh toán thay vì đăng ký lại.');
         }
 
         try {

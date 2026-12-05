@@ -4,6 +4,7 @@ namespace App\Billing;
 
 use App\Accounts\AccountLifecycle;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use MongoDB\BSON\UTCDateTime;
@@ -95,6 +96,52 @@ class BillingGateway
         }
 
         return in_array((string) $user->id, $this->proUserIds([(string) $user->id]), true);
+    }
+
+    /** Pro rows entitled by proUserIds()/isPro(), optionally narrowed to one user and to extra conditions. */
+    private function proFilter(array $extra = [], ?array $userIds = null): array
+    {
+        $filter = ['type' => 'pro'] + $extra;
+        // Only the configured Pro price counts (see proUserIds).
+        $price = config('services.stripe.pro_price_id');
+        if (is_string($price) && $price !== '') {
+            $filter['price_id'] = $price;
+        }
+        if ($userIds !== null) {
+            $filter['user_id'] = ['$in' => $userIds];
+        }
+
+        return $filter;
+    }
+
+    /** A failed renewal: the Pro subscription is past due/unpaid, so it is not entitled and the payment method must be fixed. */
+    public function hasUnresolvedSubscription(User $user): bool
+    {
+        return $this->collection('subscriptions')->countDocuments(
+            $this->proFilter(['status' => ['$in' => ['past_due', 'unpaid']]], [(string) $user->id]),
+            ['limit' => 1],
+        ) > 0;
+    }
+
+    /** End of the paid period when every entitled Pro subscription is scheduled to cancel, else null. */
+    public function scheduledCancelAt(User $user): ?CarbonImmutable
+    {
+        if (! $this->isPro($user)) {
+            return null;
+        }
+        $latest = null;
+        foreach ($this->collection('subscriptions')->find(
+            $this->proFilter(['status' => ['$in' => ['active', 'trialing']]], [(string) $user->id])
+        ) as $subscription) {
+            $scheduled = ($subscription['cancel_at_period_end'] ?? false) === true || ($subscription['cancel_at'] ?? null) !== null;
+            $end = $subscription['ends_at'] ?? $subscription['cancel_at'] ?? $subscription['current_period_end'] ?? null;
+            if (! $scheduled || ! is_int($end)) {
+                return null;
+            }
+            $latest = max($latest ?? $end, $end);
+        }
+
+        return $latest === null ? null : CarbonImmutable::createFromTimestamp($latest, config('app.timezone'));
     }
 
     public function proUserIds(?array $userIds = null): array
