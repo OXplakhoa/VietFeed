@@ -236,4 +236,43 @@ class ProSubscriptionTest extends TestCase
             'published_at' => now(),
         ]);
     }
+
+    public function test_past_due_user_is_sent_to_payment_update_instead_of_second_checkout(): void
+    {
+        $fake = new FakeStripeClient;
+        $this->app->instance(StripeClient::class, $fake);
+        $user = User::factory()->create();
+        $user->forceFill(['stripe_customer_id' => 'cus_gate7'])->save();
+        DB::connection('mongodb')->table('subscriptions')->insert([
+            'user_id' => (string) $user->id, 'type' => 'pro', 'status' => 'past_due', 'price_id' => 'price_gate7',
+        ]);
+
+        $this->actingAs($user)->post('/billing/checkout')
+            ->assertRedirect(route('profile.reading-pass'))->assertSessionHas('error');
+        $this->assertSame([], $fake->calls);
+        $this->get('/pricing')->assertOk()->assertSee('Thanh toán gia hạn thất bại')->assertDontSee('Nâng cấp qua Stripe');
+    }
+
+    public function test_incomplete_subscription_does_not_block_checkout(): void
+    {
+        $this->app->instance(StripeClient::class, new FakeStripeClient);
+        $user = User::factory()->create();
+        DB::connection('mongodb')->table('subscriptions')->insert([
+            'user_id' => (string) $user->id, 'type' => 'pro', 'status' => 'incomplete', 'price_id' => 'price_gate7',
+        ]);
+
+        $this->actingAs($user)->post('/billing/checkout')->assertStatus(303)->assertRedirect('https://checkout.stripe.com/test_gate7');
+    }
+
+    public function test_scheduled_cancel_shows_end_date_on_reading_pass_and_pricing(): void
+    {
+        $user = User::factory()->create();
+        DB::connection('mongodb')->table('subscriptions')->insert([
+            'user_id' => (string) $user->id, 'type' => 'pro', 'status' => 'active', 'price_id' => 'price_gate7',
+            'cancel_at_period_end' => true, 'ends_at' => strtotime('2027-01-15 20:00:00 UTC'),
+        ]);
+
+        $this->actingAs($user)->get('/profile/reading-pass')->assertOk()->assertSee('đến hết ngày 16/01/2027 — đã hủy gia hạn');
+        $this->get('/pricing')->assertOk()->assertSee('đến hết ngày 16/01/2027');
+    }
 }

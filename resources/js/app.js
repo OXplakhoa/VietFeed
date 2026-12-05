@@ -224,7 +224,7 @@ function initLiveSearch() {
 
         timer = setTimeout(async () => {
             try {
-                const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
+                const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
                 renderSearchResults(container, await res.json(), q);
             } catch { container.style.display = 'none'; }
         }, 300);
@@ -289,7 +289,7 @@ function initInfiniteScroll() {
         const skeletons = appendSkeletons(grid, 3);
 
         try {
-            const res  = await fetch(`/api/articles?page=${page}`, { headers: { Accept: 'application/json' } });
+            const res  = await fetch(`/api/articles?page=${page}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
             const data = await res.json();
             skeletons.forEach(s => s.remove());
 
@@ -538,7 +538,7 @@ function initTicker() {
 
 async function _pollTicker() {
     try {
-        const res  = await fetch('/api/ticker', { headers: { Accept: 'application/json' } });
+        const res  = await fetch('/api/ticker', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
         const data = await res.json();
         _flashTickerChanges(_tickerData, data);
         _tickerData = data;
@@ -755,7 +755,7 @@ function initStoryLens() {
         let next = delay();
         try {
             const response = await fetch(root.dataset.pollUrl, {
-                headers: { Accept: 'application/json' }, cache: 'no-store', signal: controller.signal,
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store', signal: controller.signal,
             });
             if (!response.ok) throw new Error('Unavailable');
             const data = await response.json();

@@ -115,4 +115,29 @@ class ProfileTest extends TestCase
 
         $this->assertNotNull($user->fresh());
     }
+
+    public function test_failed_account_deletion_reopens_the_delete_modal(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->from('/profile')->delete('/profile', ['password' => 'wrong'])->assertRedirect('/profile');
+        $this->get('/profile')->assertOk()->assertSee("getOrCreateInstance(document.getElementById('deleteModal')).show()", false);
+    }
+
+    public function test_unverified_redirect_never_lands_on_an_api_url(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)->withSession(['_previous' => ['url' => url('/api/ticker')]])
+            ->get('/bookmarks')->assertRedirect(route('home'))->assertSessionHas('verify_email_required');
+        $this->withSession(['_previous' => ['url' => url('/articles')]])
+            ->get('/bookmarks')->assertRedirect(url('/articles'));
+    }
+
+    public function test_unverified_bookmark_toggle_returns_verify_required(): void
+    {
+        $this->actingAs(User::factory()->unverified()->create())
+            ->postJson('/bookmarks/toggle', ['article_id' => 'x'])
+            ->assertForbidden()->assertJsonPath('verify_required', true);
+    }
 }
