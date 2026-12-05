@@ -9,6 +9,7 @@ use App\Console\DestructiveCommandGuard;
 use App\Content\CategoryList;
 use App\Interaction\InteractionReplaySource;
 use App\Interaction\SyntheticInteractionReplaySource;
+use App\Mail\MarkdownText;
 use App\Moderation\SanctionSnapshot;
 use App\Services\TickerService;
 use App\StoryLens\Brief\BriefModel;
@@ -16,10 +17,12 @@ use App\StoryLens\Brief\Models\DisabledBriefModel;
 use App\StoryLens\Brief\Models\FakeBriefModel;
 use App\StoryLens\Brief\Models\GeminiBriefModel;
 use App\StoryLens\Brief\Models\OpenAiBriefModel;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Arr;
@@ -74,6 +77,19 @@ class AppServiceProvider extends ServiceProvider
         // Gate 9.5 slice 5 (REVIEW-1 MAJOR-1): refuse database-dropping commands outside `testing`.
         DestructiveCommandGuard::apply($this->app);
         Permissions::register();
+
+        // Branded Vietnamese verification mail; the signed URL still comes from VerifyEmail::verificationUrl().
+        VerifyEmail::toMailUsing(function (object $notifiable, string $url): MailMessage {
+            // The name is user-controlled (registration, Google profile): escape it for Markdown (security review M1).
+            $name = MarkdownText::escape((string) ($notifiable->name ?? ''));
+
+            return (new MailMessage)
+                ->subject(__('mail.verify.subject'))
+                ->greeting($name !== '' ? __('mail.verify.greeting', ['name' => $name]) : __('Hello!'))
+                ->line(__('mail.verify.intro'))
+                ->action(__('mail.verify.action'), $url)
+                ->line(__('mail.verify.outro'));
+        });
 
         // Tailwind is the framework default; switch to Bootstrap 5 because
         // our UI is Bootstrap, and the Tailwind view would render

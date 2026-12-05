@@ -33,12 +33,18 @@ Route::middleware('guest')->group(function () {
         ->name('password.request');
 
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:6,1,password-email')
         ->name('password.email');
 
-    Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
+    // Six-digit code + new password; declared before the legacy `{token}` route so "code" is not a token.
+    Route::get('reset-password/code', [NewPasswordController::class, 'create'])
+        ->name('password.code');
+
+    Route::get('reset-password/{token}', [NewPasswordController::class, 'legacyLink'])
         ->name('password.reset');
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
+        ->middleware('throttle:6,1,password-reset')
         ->name('password.store');
 });
 
