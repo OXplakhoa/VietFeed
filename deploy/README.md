@@ -169,7 +169,20 @@ Vượt giới hạn trả HTTP 429. Mỗi route có bộ đếm riêng (tham s�
    - Kiểm tra: mở `https://vietfeed.app/admin` ở cửa sổ ẩn danh phải thấy trang đăng nhập Access trước khi chạm tới ứng dụng.
    - Không chia sẻ mật khẩu `admin@`/`superadmin@vietfeed.app`.
 5. **AI**: giữ `AI_PROVIDER=none` trong `.env` demo. `gemini` là tuỳ chọn có chủ ý: admin có thể kích hoạt tạo brief tốn quota/tiền API; chỉ bật khi đã có Access và giới hạn chi tiêu ở phía Google.
-6. **Đăng ký công khai**: để mở nhưng *không xác minh được email* (`MAIL_MAILER=log` không gửi thư thật). Banner demo và runbook này yêu cầu khách dùng tài khoản reader demo do bạn cấp. Nếu bị lạm dụng, đóng bằng một rule Cloudflare chặn `POST /register`.
+6. **Đăng ký công khai**: để mở; email xác minh và đặt lại mật khẩu được gửi thật qua Brevo (mục 2.11). Gói Free của Brevo giới hạn số mail mỗi ngày, nên nếu bị spam đăng ký, đóng bằng một rule Cloudflare chặn `POST /register`.
+
+### 2.11 Gửi mail qua Brevo
+
+Domain `vietfeed.app` đã được xác thực trong Brevo (Settings → Senders, Domains & Dedicated IPs → Domains, chọn *Automatic* với Cloudflare):
+bản ghi TXT `brevo-code`, CNAME DKIM `brevo1/brevo2._domainkey` (DNS only) và TXT `_dmarc` (`p=none`, báo cáo về Brevo). Sender:
+`VietFeed <no-reply@vietfeed.app>`.
+
+1. Brevo → Settings → SMTP & API → SMTP → *Generate SMTP key* (Standard, hạn 1 năm). Lưu ý: key tự vô hiệu sau 90 ngày không dùng.
+   Không bật *Activate for SMTP keys* (giới hạn IP) vì IP nhà là IP động.
+2. Ghi vào `.env` demo: `~/.vietfeed-control/set-mail.sh` hỏi Login + key (key không hiện), backup `.env`, `config:cache` rồi restart dịch vụ.
+   Sửa tay thì dùng khối `MAIL_*` trong `deploy/env.demo.example`, xong chạy `php artisan config:cache` và restart như mục 3.
+3. Kiểm tra: `php artisan tinker --execute 'Mail::raw("test", fn ($m) => $m->to("<email của bạn>")->subject("VietFeed test"));'`
+   phải trả về không lỗi (Brevo trả `250 OK: queued`), thư vào hộp thư chính; sau đó đăng ký thử một tài khoản thật trên https://vietfeed.app.
 
 ### 2.10 CSP (báo cáo, chưa áp)
 
@@ -275,7 +288,7 @@ Cân nhắc tắt tự khởi động lại sau Windows Update (Active hours) v�
 
 ## 9. Checklist bảo mật
 
-- [ ] `.env` mode 600, chỉ trên PC; `APP_DEBUG=false`, `APP_ENV=production`; Stripe chỉ khoá test; `MAIL_MAILER=log`.
+- [ ] `.env` mode 600, chỉ trên PC; `APP_DEBUG=false`, `APP_ENV=production`; Stripe chỉ khoá test; SMTP key Brevo chỉ nằm trong `.env`.
 - [ ] Docker publish cổng chỉ `127.0.0.1` (đã đúng trong `docker-compose.yml`); Cassandra CQL không có auth nên **không bao giờ** mở 9042 ra ngoài.
 - [ ] Caddy chỉ bind `127.0.0.1`; không port-forward router; tunnel chỉ trỏ vào `:8080`.
 - [ ] Mật khẩu 3 tài khoản demo nằm ở `~/.vietfeed-demo-credentials` (600), không phát tán; super admin dùng mật khẩu riêng, mạnh.
