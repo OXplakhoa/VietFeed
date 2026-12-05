@@ -1,9 +1,10 @@
 <?php
 
 return [
-    'reset'     => 'Mật khẩu của bạn đã được đặt lại.',
-    'sent'      => 'Chúng tôi đã gửi liên kết đặt lại mật khẩu đến email của bạn.',
-    'throttled' => 'Vui lòng chờ trước khi thử lại.',
-    'token'     => 'Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.',
-    'user'      => 'Không tìm thấy tài khoản với địa chỉ email này.',
+    'reset' => 'Mật khẩu của bạn đã được đặt lại.',
+
+    'code_sent' => 'Nếu email này có tài khoản VietFeed, chúng tôi vừa gửi một mã 6 số. Hãy kiểm tra hộp thư (và cả thư rác).',
+    'code_invalid' => 'Mã không đúng hoặc đã hết hạn.',
+    'link_retired' => 'Liên kết đặt lại mật khẩu không còn được dùng. Hãy nhập email để nhận mã 6 số.',
+    'code_missing' => 'Hãy nhập email để nhận mã đặt lại mật khẩu.',
 ];
