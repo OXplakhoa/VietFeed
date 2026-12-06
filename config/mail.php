@@ -115,4 +115,21 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Markdown Mail Settings
+    |--------------------------------------------------------------------------
+    |
+    | VietFeed branded transactional mail: components live in
+    | resources/views/vendor/mail, the theme in html/themes/vietfeed.css.
+    |
+    */
+
+    'markdown' => [
+        'theme' => 'vietfeed',
+        'paths' => [
+            resource_path('views/vendor/mail'),
+        ],
+    ],
+
 ];

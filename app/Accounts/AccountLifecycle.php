@@ -3,6 +3,7 @@
 namespace App\Accounts;
 
 use App\ApiTokens\ApiTokenService;
+use App\Auth\PasswordResetCodes;
 use App\Authorization\AuthorizationConflict;
 use App\Billing\StripeClient;
 use App\Models\User;
@@ -11,7 +12,6 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Password;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 use MongoDB\Collection;
@@ -108,7 +108,7 @@ final class AccountLifecycle
         });
 
         // Everything below is best effort: the epoch and `deletion` already deny access; the worker finishes the rest.
-        $this->bestEffort('password reset token', fn () => Password::broker()->deleteToken($target));
+        $this->bestEffort('password reset code', fn () => app(PasswordResetCodes::class)->forget($id));
         $this->bestEffort('reading pass quota', fn () => $this->quota->forget('u:'.$id));
         $this->bestEffort('stripe cancel', fn () => $this->cancelSubscriptions($id));
     }

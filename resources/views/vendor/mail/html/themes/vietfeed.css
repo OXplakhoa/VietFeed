@@ -1,0 +1,126 @@
+/* VietFeed transactional mail theme (light tokens from resources/css/app.css). Inlined by CssToInlineStyles. */
+body, body *:not(html):not(style):not(br):not(tr):not(code) {
+    font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    box-sizing: border-box;
+}
+body {
+    background-color: #F5F5F0;
+    color: #1A1A1F;
+    height: 100%;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+    -webkit-text-size-adjust: none;
+}
+p, ul, ol, blockquote { line-height: 1.6; text-align: left; }
+a { color: #D62839; }
+a img { border: none; }
+
+h1 {
+    color: #1A1A1F;
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    font-size: 24px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: left;
+}
+h2 { color: #1A1A1F; font-family: 'Playfair Display', Georgia, serif; font-size: 18px; font-weight: bold; margin-top: 0; text-align: left; }
+h3 { color: #1A1A1F; font-size: 16px; font-weight: bold; margin-top: 0; text-align: left; }
+p { color: #1A1A1F; font-size: 15px; line-height: 1.65; margin-top: 0; text-align: left; }
+p.sub { font-size: 12px; }
+img { max-width: 100%; }
+
+.wrapper {
+    background-color: #F5F5F0;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+.content { margin: 0; padding: 0; width: 100%; }
+
+.header { padding: 28px 0 20px; text-align: center; }
+.header a, .wordmark {
+    color: #1A1A1F;
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    font-size: 30px;
+    font-weight: bold;
+    letter-spacing: -0.5px;
+    text-decoration: none;
+}
+.wordmark-accent { color: #D62839; }
+
+.body { background-color: #F5F5F0; border: 0; margin: 0; padding: 0; width: 100%; }
+.inner-body {
+    background-color: #FFFFFF;
+    border: 1px solid #E0E0D8;
+    border-radius: 14px;
+    margin: 0 auto;
+    padding: 0;
+    width: 560px;
+}
+.content-cell { padding: 36px 36px 32px; }
+
+.footer { margin: 0 auto; padding: 0; text-align: center; width: 560px; }
+.footer p { color: #6B6B78; font-size: 12px; line-height: 1.6; text-align: center; }
+.footer .content-cell { padding: 24px 24px 36px; }
+
+.subcopy { border-top: 1px solid #E0E0D8; margin-top: 28px; padding-top: 20px; }
+.subcopy p { color: #6B6B78; font-size: 12px; }
+.subcopy a { word-break: break-all; }
+
+.action { margin: 28px auto; padding: 0; text-align: center; width: 100%; }
+.button {
+    -webkit-text-size-adjust: none;
+    background-color: #D62839;
+    border-bottom: 13px solid #D62839;
+    border-left: 28px solid #D62839;
+    border-right: 28px solid #D62839;
+    border-top: 13px solid #D62839;
+    border-radius: 8px;
+    color: #FFFFFF;
+    display: inline-block;
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 0.3px;
+    text-decoration: none;
+}
+.button-primary, .button-blue, .button-green, .button-red {
+    background-color: #D62839;
+    border-color: #D62839;
+}
+
+.panel { border-left: 3px solid #D62839; background-color: #FAFAF7; margin: 0 0 21px; }
+.panel-content { background-color: #FAFAF7; color: #1A1A1F; padding: 16px; }
+.panel-content p { color: #1A1A1F; }
+.panel-item { padding: 0; }
+.panel-item p:last-of-type { margin-bottom: 0; padding-bottom: 0; }
+
+.otp { margin: 24px 0; width: 100%; }
+.otp-box {
+    background-color: #FAFAF7;
+    border: 2px solid #D62839;
+    border-radius: 12px;
+    padding: 18px 12px;
+    text-align: center;
+}
+.otp-code {
+    color: #1A1A1F;
+    font-family: 'SFMono-Regular', Menlo, Consolas, 'Courier New', monospace;
+    font-size: 36px;
+    font-weight: bold;
+    letter-spacing: 10px;
+    line-height: 1.2;
+    margin: 0;
+    padding-left: 10px;
+    text-align: center;
+}
+
+.table table { margin: 30px auto; width: 100%; }
+.table th { border-bottom: 1px solid #E0E0D8; margin: 0; padding-bottom: 8px; }
+.table td { color: #1A1A1F; font-size: 15px; line-height: 18px; margin: 0; padding: 10px 0; }
+
+@media only screen and (max-width: 600px) {
+    .inner-body, .footer { width: 100% !important; }
+    .content-cell { padding: 28px 22px 24px !important; }
+}

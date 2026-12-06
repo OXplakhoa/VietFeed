@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Accounts\AccountLifecycle;
 use App\Accounts\AccountPurge;
 use App\ApiTokens\ApiTokenService;
+use App\Auth\PasswordResetCodes;
 use App\Authorization\Permissions;
 use App\Authorization\SuperAdminGuard;
 use App\Billing\BillingGateway;
@@ -26,7 +27,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
@@ -80,7 +80,7 @@ class AccountLifecycleTest extends TestCase
     {
         $user = User::factory()->create(['remember_token' => 'remember-me']);
         $pair = app(ApiTokenService::class)->issue($user);
-        $resetToken = Password::broker()->createToken($user);
+        $this->assertNotNull(app(PasswordResetCodes::class)->issue($user));
         Redis::connection('nosql')->client()->set(ReadingPassQuota::windowKey('u:'.$user->id), 'x');
 
         $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect('/');
@@ -90,7 +90,7 @@ class AccountLifecycleTest extends TestCase
         $this->assertSame(AccountLifecycle::PENDING, $user->deletion['state']);
         $this->assertSame('self', $user->deletion['origin']);
         $this->assertNotSame('remember-me', $user->getRawOriginal('remember_token'), 'the remember cookie no longer matches');
-        $this->assertFalse(Password::broker()->tokenExists($user, $resetToken));
+        $this->assertSame(0, Redis::connection('nosql')->client()->exists(PasswordResetCodes::key((string) $user->id)), 'the pending reset code is gone');
         $this->assertSame(0, Redis::connection('nosql')->client()->exists(ReadingPassQuota::windowKey('u:'.$user->id)));
         $this->getJson('/api/v1/auth/me', ['Authorization' => 'Bearer '.$pair['access_token']])->assertUnauthorized();
         $this->postJson('/api/v1/auth/refresh', ['refresh_token' => $pair['refresh_token']])->assertUnauthorized();
