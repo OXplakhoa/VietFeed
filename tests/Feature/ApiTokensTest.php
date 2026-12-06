@@ -15,8 +15,8 @@ use App\Models\Sanction;
 use App\Models\Source;
 use App\Models\Story;
 use App\Models\User;
+use App\Notifications\PasswordResetCode;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Redis\Connections\PhpRedisConnection;
@@ -147,8 +147,8 @@ class ApiTokensTest extends TestCase
         $pairs = [$this->login($user), $this->login($user)];
         $pairs[] = $this->refreshToken($pairs[0]['refresh_token'])->assertOk()->json();
         $this->post('/forgot-password', ['email' => $user->email])->assertRedirect();
-        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
-            $this->post('/reset-password', ['token' => $notification->token, 'email' => $user->email, 'password' => 'reset-password', 'password_confirmation' => 'reset-password'])
+        Notification::assertSentTo($user, PasswordResetCode::class, function ($notification) use ($user) {
+            $this->post('/reset-password', ['code' => $notification->code, 'email' => $user->email, 'password' => 'reset-password', 'password_confirmation' => 'reset-password'])
                 ->assertSessionHasNoErrors()->assertRedirect(route('login'));
 
             return true;

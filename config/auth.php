@@ -105,6 +105,21 @@ return [
     ],
 
     /*
+    | Web password reset uses six-digit codes (App\Auth\PasswordResetCodes) instead of broker links: codes live
+    | `expire` minutes in Redis (`nosql`), burn after `max_attempts` wrong tries, and reuse the broker `throttle`
+    | above as the per-account resend cooldown. The broker settings stay for Laravel's PasswordBroker facade.
+    */
+    'password_codes' => [
+        'expire' => 10,
+        'max_attempts' => 5,
+        // Per-user budgets over `budget_window` seconds: no code issued or accepted after `daily_failures` wrong
+        // attempts (across codes), and at most `daily_codes` codes mailed.
+        'daily_failures' => 15,
+        'daily_codes' => 5,
+        'budget_window' => 86400,
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Password Confirmation Timeout
     |--------------------------------------------------------------------------

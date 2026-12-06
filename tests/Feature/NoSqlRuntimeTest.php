@@ -2,20 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Auth\PasswordResetCodes;
 use App\Console\DestructiveCommandGuard;
 use App\Models\Category;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\PasswordResetCode;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Symfony\Component\Process\Process;
@@ -74,39 +73,32 @@ class NoSqlRuntimeTest extends TestCase
         $this->assertTrue($indexes['uuid_1']->isUnique());
     }
 
-    public function test_password_reset_tokens_live_in_redis_with_ttl_and_keep_the_throttle(): void
+    public function test_password_reset_codes_live_in_redis_with_ttl_and_keep_the_resend_cooldown(): void
     {
-        $this->isolateRedis(['cache']);
-        $this->flushTestDatabase(Redis::connection('cache'));
         Notification::fake();
         $user = User::factory()->create();
+        $redis = Redis::connection('nosql');
+        $key = PasswordResetCodes::key((string) $user->id);
 
-        $this->post('/forgot-password', ['email' => $user->email])->assertSessionHas('status');
-        $store = Cache::store('redis');
-        $key = hash('sha256', $user->email);
-        $this->assertIsArray($store->get($key), 'hashed token stored in Redis');
-        $ttl = Redis::connection('cache')->ttl($store->getPrefix().$key);
-        $this->assertGreaterThan(3500, $ttl);
-        // Redis may round the remaining TTL up by one second right after the write.
-        $this->assertLessThanOrEqual(3601, $ttl);
+        $this->post('/forgot-password', ['email' => $user->email])->assertRedirect(route('password.code'));
+        $ttl = $redis->ttl($key);
+        $this->assertGreaterThan(590, $ttl);
+        $this->assertLessThanOrEqual(600, $ttl);
+        $this->assertSame(60, $redis->ttl(PasswordResetCodes::throttleKey((string) $user->id)), 'resend cooldown reuses the broker throttle');
 
-        // Throttled for 60 s: a second link is refused and the first token stays valid.
-        $this->post('/forgot-password', ['email' => $user->email])->assertSessionHasErrors('email');
-        $token = null;
-        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use (&$token) {
-            $token = $notification->token;
+        // Within the cooldown a second request answers the same, sends nothing and keeps the first code valid.
+        $this->post('/forgot-password', ['email' => $user->email])->assertSessionHasNoErrors()->assertRedirect(route('password.code'));
+        $code = null;
+        Notification::assertSentTo($user, PasswordResetCode::class, function ($notification) use (&$code) {
+            $code = $notification->code;
 
             return true;
         });
-        Notification::assertSentToTimes($user, ResetPassword::class, 1);
+        Notification::assertSentToTimes($user, PasswordResetCode::class, 1);
 
-        $this->post('/reset-password', ['token' => $token, 'email' => $user->email, 'password' => 'new-password-1', 'password_confirmation' => 'new-password-1'])
+        $this->post('/reset-password', ['code' => $code, 'email' => $user->email, 'password' => 'new-password-1', 'password_confirmation' => 'new-password-1'])
             ->assertSessionHasNoErrors()->assertRedirect(route('login'));
-        $this->assertNull($store->get($key), 'a used token is deleted');
-        $this->assertSame(Password::INVALID_TOKEN, Password::broker()->reset(
-            ['token' => $token, 'email' => $user->email, 'password' => 'other-password-1', 'password_confirmation' => 'other-password-1'],
-            fn () => $this->fail('a used token must not reset twice'),
-        ));
+        $this->assertSame(0, $redis->exists($key), 'a used code is deleted');
     }
 
     public function test_failed_jobs_are_mongodb_documents_and_failed_and_retry_commands_work(): void

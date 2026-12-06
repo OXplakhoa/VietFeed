@@ -15,8 +15,8 @@ final class AccountEmailChanged extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Email tài khoản VietFeed đã thay đổi')
-            ->line('Email đăng nhập của tài khoản VietFeed vừa được đổi sang địa chỉ khác.')
-            ->line('Nếu bạn không yêu cầu thay đổi này, hãy liên hệ bộ phận hỗ trợ VietFeed.');
+            ->subject(__('mail.email_changed.subject'))
+            ->line(__('mail.email_changed.intro'))
+            ->line(__('mail.email_changed.outro'));
     }
 }

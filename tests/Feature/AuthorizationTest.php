@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\ApiTokens\ApiTokenService;
+use App\Auth\PasswordResetCodes;
 use App\Authorization\AdminRoutes;
 use App\Authorization\AuthorizationAudit;
 use App\Authorization\AuthorizationConflict;
@@ -29,7 +30,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
@@ -606,19 +607,19 @@ class AuthorizationTest extends TestCase
         $this->assertGuest();
         $this->assertNull($target->refresh()->google_id);
         $this->assertNull($target->email_verified_at);
-        $this->post('/forgot-password', ['email' => $target->email])->assertSessionHas('status', __(Password::RESET_LINK_SENT));
-        $this->assertFalse(Password::getRepository()->recentlyCreatedToken($target));
+        $this->post('/forgot-password', ['email' => $target->email])->assertSessionHas('status', __('passwords.code_sent'));
+        $this->assertSame(0, Redis::connection('nosql')->exists(PasswordResetCodes::key((string) $target->id)), 'no code for an ineligible account');
         $this->assertEquals($unchanged, $target->refresh()->getRawOriginal());
-        $issued = Password::createToken($target);
+        $issued = app(PasswordResetCodes::class)->issue($target);
         $this->post('/reset-password', [
-            'email' => $target->email, 'token' => $issued, 'password' => 'new-password', 'password_confirmation' => 'new-password',
-        ])->assertSessionHasErrors(['email' => __(Password::INVALID_TOKEN)]);
+            'email' => $target->email, 'code' => $issued, 'password' => 'new-password', 'password_confirmation' => 'new-password',
+        ])->assertSessionHasErrors(['code' => __('passwords.code_invalid')]);
         $this->assertEquals($unchanged, $target->refresh()->getRawOriginal());
         $this->assertCount(1, $transport->messages());
 
         $target->markEmailAsVerified();
-        Password::deleteToken($target);
-        $this->post('/forgot-password', ['email' => $target->email])->assertSessionHas('status', __(Password::RESET_LINK_SENT));
+        app(PasswordResetCodes::class)->forget((string) $target->id);
+        $this->post('/forgot-password', ['email' => $target->email])->assertSessionHas('status', __('passwords.code_sent'));
         $this->assertCount(2, $transport->messages());
         $this->assertSame($target->email, $transport->messages()->last()->getOriginalMessage()->getTo()[0]->getAddress());
         $oldEmail = $target->email;
@@ -630,7 +631,8 @@ class AuthorizationTest extends TestCase
         $this->assertNull($target->getRawOriginal('remember_token'));
         $this->assertRevoked($pair);
         Auth::logout();
-        $this->post('/forgot-password', ['email' => $target->email])->assertSessionHas('status', __(Password::RESET_LINK_SENT));
+        app(PasswordResetCodes::class)->forget((string) $target->id); // past the resend cooldown: only eligibility can refuse
+        $this->post('/forgot-password', ['email' => $target->email])->assertSessionHas('status', __('passwords.code_sent'));
         $this->assertCount(3, $transport->messages());
         $selfNotice = $transport->messages()->last()->getOriginalMessage();
         $this->assertSame($oldEmail, $selfNotice->getTo()[0]->getAddress());
