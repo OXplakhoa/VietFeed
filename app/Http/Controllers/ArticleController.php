@@ -7,8 +7,11 @@ use App\Models\Article;
 use App\Models\Category;
 use App\Models\Source;
 use App\Models\User;
+use App\Search\OrderedArticles;
+use App\Search\RankedSearchClient;
 use App\Services\ReadingPassService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
 class ArticleController extends Controller
@@ -55,7 +58,7 @@ class ArticleController extends Controller
         return view('articles.index', compact('articles', 'bookmarkedIds', 'boostedIds', 'categories', 'sources'));
     }
 
-    public function show(string $slug, ReadingPassService $readingPass)
+    public function show(string $slug, ReadingPassService $readingPass, RankedSearchClient $ranked)
     {
         // Gate 3: articles live on Mongo — withCount SQL subqueries can't join;
         // attach the same counts with native per-store queries.
@@ -91,6 +94,36 @@ class ArticleController extends Controller
             ? $user->boosts()->where('article_id', $article->id)->exists()
             : false;
 
+        // Ranked related articles from vietfeed-search (BM25 on the article's top terms); falls back to
+        // the newest articles of the same category when the service is off, down or has nothing.
+        $related = $this->rankedRelated($article, $ranked) ?? $this->categoryRelated($article);
+
+        ArticleCounts::attach(collect([$article])->concat($related));
+
+        // Per-viewer sanction checks run once per request, never per rendered comment.
+        $blockingSanction = $user?->blockingCommentSanction();
+        $viewerCanComment = $user !== null && $blockingSanction === null;
+        $viewerCanReport = $user?->canReport() ?? false;
+
+        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'blockingSanction'));
+    }
+
+    private function rankedRelated(Article $article, RankedSearchClient $ranked): ?Collection
+    {
+        $response = $ranked->related((string) $article->id, 15);
+        if ($response === null) {
+            return null;
+        }
+        $related = OrderedArticles::load(array_column($response['results'], 'doc_id'))
+            ->reject(fn ($r) => $r->id === $article->id)
+            ->take(10)
+            ->values();
+
+        return $related->isEmpty() ? null : $related;
+    }
+
+    private function categoryRelated(Article $article): Collection
+    {
         $related = Article::with(['source', 'category'])
             ->whereIn('category_id', Category::active()->pluck('id'))
             ->whereIn('source_id', Source::active()->pluck('id'))
@@ -113,13 +146,6 @@ class ArticleController extends Controller
             );
         }
 
-        ArticleCounts::attach(collect([$article])->concat($related));
-
-        // Per-viewer sanction checks run once per request, never per rendered comment.
-        $blockingSanction = $user?->blockingCommentSanction();
-        $viewerCanComment = $user !== null && $blockingSanction === null;
-        $viewerCanReport = $user?->canReport() ?? false;
-
-        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'blockingSanction'));
+        return $related;
     }
 }

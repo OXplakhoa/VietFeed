@@ -2,45 +2,48 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\PasswordResetCodes;
 use App\Http\Controllers\Controller;
-use Illuminate\Database\Eloquent\Builder;
+use App\Models\User;
+use App\Notifications\PasswordResetCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
+/** Step 1 of the password reset: request a six-digit code by email. */
 class PasswordResetLinkController extends Controller
 {
-    /**
-     * Display the password reset link request view.
-     */
+    public const SESSION_EMAIL = 'password_reset.email';
+
+    public const SESSION_SENT_AT = 'password_reset.sent_at';
+
     public function create(): View
     {
         return view('auth.forgot-password');
     }
 
     /**
-     * Handle an incoming password reset link request.
-     *
-     * @throws ValidationException
+     * Unknown, ineligible and throttled emails get exactly the same response as a sent code (no enumeration).
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, PasswordResetCodes $codes): RedirectResponse
     {
-        $request->validate([
-            'email' => ['required', 'email'],
-        ]);
+        $email = $request->validate(['email' => ['required', 'email']])['email'];
 
-        // We will send the password reset link to this user. Once we have attempted
-        // to send the link, we will examine the response then see the message we
-        // need to show to the user. Finally, we'll send out a proper response.
-        $status = Password::sendResetLink($request->only('email') + [
-            fn (Builder $query) => $query->eligibleForPasswordReset(),
-        ]);
+        $user = User::where('email', $email)->eligibleForPasswordReset()->first();
+        try {
+            if ($user !== null && ($code = $codes->issue($user)) !== null) {
+                $user->notify(new PasswordResetCode($code, $codes->expireMinutes()));
+            }
+        } catch (Throwable $e) {
+            // Redis or SMTP down: fail closed with the normal answer, otherwise a 500 only for real accounts would
+            // enumerate them during the outage.
+            report($e);
+        }
 
-        return in_array($status, [Password::RESET_LINK_SENT, Password::INVALID_USER], true)
-                    ? back()->with('status', __(Password::RESET_LINK_SENT))
-                    : back()->withInput($request->only('email'))
-                        ->withErrors(['email' => __($status)]);
+        $request->session()->put(self::SESSION_EMAIL, $email);
+        $request->session()->put(self::SESSION_SENT_AT, now()->getTimestamp());
+
+        return redirect()->route('password.code')->with('status', __('passwords.code_sent'));
     }
 }

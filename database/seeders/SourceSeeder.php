@@ -100,7 +100,7 @@ class SourceSeeder extends Seeder
             [
                 'name' => 'Tuổi Trẻ – Kinh tế',
                 'url' => 'https://tuoitre.vn',
-                'feed_url' => 'https://tuoitre.vn/rss/kinh-te.rss',
+                'feed_url' => 'https://tuoitre.vn/rss/kinh-doanh.rss',
                 'logo_url' => null,
                 'category_slug' => 'kinh-doanh',
                 'prestige' => 5,
@@ -108,7 +108,7 @@ class SourceSeeder extends Seeder
             [
                 'name' => 'Tuổi Trẻ – Công nghệ',
                 'url' => 'https://tuoitre.vn',
-                'feed_url' => 'https://tuoitre.vn/rss/khoa-hoc-cong-nghe.rss',
+                'feed_url' => 'https://tuoitre.vn/rss/nhip-song-so.rss',
                 'logo_url' => null,
                 'category_slug' => 'cong-nghe',
                 'prestige' => 5,
@@ -166,9 +166,9 @@ class SourceSeeder extends Seeder
 
             // ── Dân Trí (prestige 4) ───────────────────────────────────────────
             [
-                'name' => 'Dân Trí – Xã hội',
+                'name' => 'Dân Trí – Thời sự',
                 'url' => 'https://dantri.com.vn',
-                'feed_url' => 'https://dantri.com.vn/rss/xa-hoi.rss',
+                'feed_url' => 'https://dantri.com.vn/rss/thoi-su.rss',
                 'logo_url' => null,
                 'category_slug' => 'thoi-su',
                 'prestige' => 4,
@@ -192,7 +192,7 @@ class SourceSeeder extends Seeder
             [
                 'name' => 'Dân Trí – Giáo dục',
                 'url' => 'https://dantri.com.vn',
-                'feed_url' => 'https://dantri.com.vn/rss/giao-duc-huong-nghiep.rss',
+                'feed_url' => 'https://dantri.com.vn/rss/giao-duc.rss',
                 'logo_url' => null,
                 'category_slug' => 'giao-duc',
                 'prestige' => 4,

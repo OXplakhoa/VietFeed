@@ -168,4 +168,13 @@
             </div>
         </div>
     </div>
+    @if($errors->userDeletion->isNotEmpty())
+    @push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteModal')).show();
+        });
+    </script>
+    @endpush
+    @endif
 </x-app-layout>
