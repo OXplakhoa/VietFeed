@@ -51,7 +51,7 @@
                     <p class="mb-0" style="color:var(--text-muted);font-size:.9rem">Mở bài không giới hạn qua Stripe sandbox.</p>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    @if(auth()->user()->isPro())
+                    @if(auth()->user()->isPro() || $paymentFailed)
                     <a href="{{ route('billing.portal') }}" class="btn-accent" style="text-decoration:none">
                         <i class="bi bi-credit-card me-1"></i>Quản lý thanh toán
                     </a>
@@ -66,6 +66,11 @@
                     <a href="{{ route('pricing') }}" class="btn-outline-accent" style="text-decoration:none">Xem bảng giá</a>
                 </div>
             </div>
+            @if($paymentFailed)
+            <div class="mt-3" style="color:#f59e0b;font-size:.9rem"><i class="bi bi-exclamation-triangle me-1"></i>Thanh toán gia hạn thất bại — cập nhật phương thức thanh toán để tiếp tục dùng Pro.</div>
+            @elseif($cancelsAt)
+            <div class="mt-3" style="color:#f59e0b;font-size:.9rem"><i class="bi bi-calendar-x me-1"></i>VietFeed Pro đến hết ngày {{ $cancelsAt->format('d/m/Y') }} — đã hủy gia hạn.</div>
+            @endif
         </div>
 
         <div class="p-4" style="background:var(--surface);border:1px solid var(--border);border-radius:14px">

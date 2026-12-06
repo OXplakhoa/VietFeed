@@ -65,7 +65,7 @@
                     </p>
                     <div class="d-flex flex-wrap gap-2">
                         @auth
-                            @if($isPro)
+                            @if($isPro || $paymentFailed)
                             <a href="{{ route('billing.portal') }}" class="btn-accent" style="text-decoration:none">
                                 <i class="bi bi-credit-card me-1"></i>Quản lý thanh toán
                             </a>
@@ -86,6 +86,11 @@
                         <a href="{{ route('login') }}" class="btn-outline-accent" style="text-decoration:none">Đăng nhập</a>
                         @endauth
                     </div>
+                    @if($paymentFailed)
+                    <div class="mt-3" style="color:#f59e0b;font-size:.9rem"><i class="bi bi-exclamation-triangle me-1"></i>Thanh toán gia hạn thất bại — cập nhật phương thức thanh toán để tiếp tục dùng Pro.</div>
+                    @elseif($cancelsAt)
+                    <div class="mt-3" style="color:#f59e0b;font-size:.9rem"><i class="bi bi-calendar-x me-1"></i>VietFeed Pro đến hết ngày {{ $cancelsAt->format('d/m/Y') }} — đã hủy gia hạn.</div>
+                    @endif
                     @unless($priceIdConfigured)
                     <div class="mt-3" style="color:#f59e0b;font-size:.86rem">
                         <i class="bi bi-exclamation-triangle me-1"></i>Thiếu STRIPE_PRO_PRICE_ID trong .env nên checkout đang tắt.
