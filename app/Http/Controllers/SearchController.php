@@ -7,28 +7,64 @@ use App\Models\Article;
 use App\Models\Category;
 use App\Models\Source;
 use App\Models\User;
+use App\Search\OrderedArticles;
+use App\Search\RankedSearchClient;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
 class SearchController extends Controller
 {
-    public function index(Request $request)
+    public const RANKERS = ['like' => 'Cũ (LIKE)', 'tfidf' => 'TF-IDF', 'bm25' => 'BM25'];
+
+    private const PER_PAGE = 12;
+
+    /** Ranked results requested from the service; active source/category filters are applied afterwards. */
+    private const RANKED_POOL = 100;
+
+    private const COMPARE_K = 10;
+
+    public function index(Request $request, RankedSearchClient $ranked)
     {
         $q = trim($request->get('q', ''));
         $articles = collect();
+        // Feature flag off: the page behaves exactly like the old LIKE search.
+        $requested = $ranked->enabled() ? $request->get('ranker', 'bm25') : 'like';
+        $ranker = array_key_exists($requested, self::RANKERS) ? $requested : 'like';
+        $compare = $ranked->enabled() && $request->boolean('compare');
+        $scores = [];
+        $tookMs = null;
+        $fallback = false;
+        $columns = [];
 
         if (strlen($q) >= 2) {
-            $articles = Article::with(['source', 'category'])
-                ->whereIn('category_id', Category::active()->pluck('id'))
-                ->whereIn('source_id', Source::active()->pluck('id'))
-                ->where(fn ($qb) => $qb
-                    ->where('title', 'LIKE', "%{$q}%")
-                    ->orWhere('description', 'LIKE', "%{$q}%")
-                )
-                ->latest('published_at')
-                ->paginate(12)
-                ->withQueryString();
-            ArticleCounts::attach($articles->getCollection());
+            if ($compare) {
+                foreach (array_keys(self::RANKERS) as $method) {
+                    $columns[$method] = $this->column($q, $method, $ranked);
+                }
+                ArticleCounts::attach(collect($columns)->flatMap(fn ($c) => $c['articles']));
+            } else {
+                $started = microtime(true);
+                $result = $ranker === 'like' ? null : $this->rankedArticles($q, $ranker, self::RANKED_POOL, $ranked);
+                if ($ranker !== 'like' && $result === null) {
+                    $fallback = true;          // service off/down/slow: keep the page working with LIKE
+                    $ranker = 'like';
+                }
+                if ($result !== null) {
+                    $scores = $result['scores'];
+                    $page = LengthAwarePaginator::resolveCurrentPage();
+                    $articles = new LengthAwarePaginator(
+                        $result['articles']->forPage($page, self::PER_PAGE)->values(),
+                        $result['articles']->count(), self::PER_PAGE, $page,
+                        ['path' => $request->url(), 'query' => $request->query()],
+                    );
+                } else {
+                    $articles = $this->likeQuery($q)->paginate(self::PER_PAGE)->withQueryString();
+                }
+                $tookMs = round((microtime(true) - $started) * 1000, 1);
+                ArticleCounts::attach($articles->getCollection());
+            }
         }
 
         /** @var User|null $user */
@@ -42,7 +78,13 @@ class SearchController extends Controller
             ? $user->boosts()->pluck('article_id')->toArray()
             : [];
 
-        return view('search.index', compact('articles', 'q', 'bookmarkedIds', 'boostedIds'));
+        $rankers = self::RANKERS;
+        $rankedAvailable = $ranked->enabled();
+
+        return view('search.index', compact(
+            'articles', 'q', 'bookmarkedIds', 'boostedIds', 'ranker', 'rankers', 'compare',
+            'columns', 'scores', 'tookMs', 'fallback', 'rankedAvailable',
+        ));
     }
 
     public function liveSearch(Request $request)
@@ -68,5 +110,51 @@ class SearchController extends Controller
             'category' => $a->category?->name,
             'date' => $a->published_at?->diffForHumans(),
         ]));
+    }
+
+    /** The original search: LIKE on title/description, newest first, active sources and categories only. */
+    private function likeQuery(string $q)
+    {
+        return Article::with(['source', 'category'])
+            ->whereIn('category_id', Category::active()->pluck('id'))
+            ->whereIn('source_id', Source::active()->pluck('id'))
+            ->where(fn ($qb) => $qb
+                ->where('title', 'LIKE', "%{$q}%")
+                ->orWhere('description', 'LIKE', "%{$q}%")
+            )
+            ->latest('published_at');
+    }
+
+    /**
+     * Ranked ids from the service, loaded from Mongo in service order, active sources/categories only.
+     *
+     * @return array{articles: Collection, scores: array<string, float>}|null null when the service is unavailable
+     */
+    private function rankedArticles(string $q, string $ranker, int $k, RankedSearchClient $ranked): ?array
+    {
+        $response = $ranked->search($q, $ranker, $k);
+        if ($response === null) {
+            return null;
+        }
+        $scores = collect($response['results'])->pluck('score', 'doc_id')->all();
+
+        return ['articles' => OrderedArticles::load(array_keys($scores)), 'scores' => $scores];
+    }
+
+    /** @return array{articles: Collection, scores: array<string, float>, took_ms: float, fallback: bool} */
+    private function column(string $q, string $method, RankedSearchClient $ranked): array
+    {
+        $started = microtime(true);
+        $result = $method === 'like' ? null : $this->rankedArticles($q, $method, self::COMPARE_K * 3, $ranked);
+        $articles = $result === null
+            ? $this->likeQuery($q)->take(self::COMPARE_K)->get()
+            : $result['articles']->take(self::COMPARE_K)->values();
+
+        return [
+            'articles' => $articles,
+            'scores' => $result['scores'] ?? [],
+            'took_ms' => round((microtime(true) - $started) * 1000, 1),
+            'fallback' => $method !== 'like' && $result === null,
+        ];
     }
 }
