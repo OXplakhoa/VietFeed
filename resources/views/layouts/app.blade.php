@@ -29,184 +29,20 @@
 
     @vite(['resources/css/app.css'])
     @stack('styles')
+
+    {{-- Hover/touch prefetch for plain pages. Article pages are excluded: opening one
+         spends a reading-pass view, so it must only happen on a real click. --}}
+    <script type="speculationrules">
+    {"prefetch":[{"where":{"and":[
+        {"href_matches":"/*"},
+        {"not":{"href_matches":["/articles/*","/api/*","/logout","/billing/*","/admin/*","/stripe/*","/auth/*","/email/*","/account/*","/stories/*","/verify-email/*","/reset-password/*","/dashboard"]}},
+        {"not":{"selector_matches":"[data-no-prefetch], [rel~=nofollow]"}}
+    ]},"eagerness":"moderate"}]}
+    </script>
 </head>
 <body>
-@if (config('app.demo_mode'))
-    <x-demo-banner />
-@endif
 
-{{-- ── Glassmorphism Navbar ───────────────────────────────────── --}}
-<nav class="navbar navbar-expand-lg vf-navbar">
-    <div class="container-xl">
-        <a class="navbar-brand {{ request()->routeIs('home') ? 'vf-logo-run-catch' : '' }}" href="{{ route('home') }}">
-            <span class="logo-viet">Viet</span><span class="accent logo-feed">Feed</span>
-        </a>
-
-        {{-- ── Financial Ticker (lg+ only) ──────────────────────── --}}
-        <div id="vf-ticker" class="vf-ticker d-none d-lg-flex align-items-center gap-2 ms-3"
-             data-ticker="{{ json_encode($ticker ?? ['usd' => null, 'sjc' => null]) }}">
-
-            {{-- USD/VND pill --}}
-            <div class="vf-ticker-pill" data-metric="usd" role="button" tabindex="0" aria-label="Tỷ giá USD/VND">
-                <i class="bi bi-currency-dollar vf-ticker-pill__icon"></i>
-                <span class="vf-ticker-pill__label">USD</span>
-                <span class="vf-ticker-pill__value">—</span>
-                <span class="vf-ticker-pill__delta">
-                    <i class="vf-ticker-arrow bi bi-arrow-up-short"></i>
-                    <span class="vf-ticker-delta-text">—</span>
-                </span>
-                <svg class="vf-ticker-spark" viewBox="0 0 48 20" preserveAspectRatio="none" aria-hidden="true">
-                    <path class="vf-ticker-spark__static" d="" fill="none" stroke-width="1" pathLength="100"/>
-                    <path class="vf-ticker-spark__sweep"  d="" fill="none" stroke-width="1.5" pathLength="100"/>
-                    <circle class="vf-ticker-spark__dot" r="2" cx="48" cy="10"/>
-                </svg>
-            </div>
-
-            {{-- SJC Gold pill --}}
-            <div class="vf-ticker-pill" data-metric="sjc" role="button" tabindex="0" aria-label="Giá vàng SJC">
-                <i class="bi bi-gem vf-ticker-pill__icon"></i>
-                <span class="vf-ticker-pill__label">SJC</span>
-                <span class="vf-ticker-pill__value">—</span>
-                <span class="vf-ticker-pill__delta">
-                    <i class="vf-ticker-arrow bi bi-arrow-up-short"></i>
-                    <span class="vf-ticker-delta-text">—</span>
-                </span>
-                <svg class="vf-ticker-spark" viewBox="0 0 48 20" preserveAspectRatio="none" aria-hidden="true">
-                    <path class="vf-ticker-spark__static" d="" fill="none" stroke-width="1" pathLength="100"/>
-                    <path class="vf-ticker-spark__sweep"  d="" fill="none" stroke-width="1.5" pathLength="100"/>
-                    <circle class="vf-ticker-spark__dot" r="2" cx="48" cy="10"/>
-                </svg>
-            </div>
-        </div>
-
-        <button class="navbar-toggler border-0 ms-auto me-2" type="button"
-                data-bs-toggle="collapse" data-bs-target="#vfNav" aria-expanded="false">
-            <i class="bi bi-list" style="font-size:1.4rem;color:var(--text)"></i>
-        </button>
-
-        <div class="collapse navbar-collapse justify-content-end" id="vfNav">
-
-            <div class="d-flex align-items-center gap-3 mt-2 mt-lg-0 vf-navbar-actions">
-                 {{-- Search Bar --}}
-                <div class="position-relative vf-navbar-search-wrap my-2 my-lg-0">
-                    <form action="{{ route('search') }}" method="GET" class="vf-search-form" autocomplete="off">
-                        <span class="vf-search-form__icon"><i class="bi bi-search"></i></span>
-                        <input id="live-search-input" type="text" name="q"
-                               class="form-control form-control-sm"
-                               placeholder="Tìm kiếm bài viết"
-                               value="{{ request('q') }}"
-                               autocomplete="off">
-                    </form>
-                    <div id="live-search-results"
-                         class="position-absolute w-100"
-                         style="display:none;top:calc(100% + 8px);z-index:1050"></div>
-                </div>
-
-                {{-- Right side --}}
-                <div class="d-flex align-items-center gap-2 vf-navbar-meta-actions">
-                <a href="{{ route('pricing') }}" class="vf-pro-nav d-none d-md-inline-flex">
-                    <span class="vf-pro-nav__spark"><i class="bi bi-stars"></i></span>
-                    <span class="vf-pro-nav__text">Pro</span>
-                </a>
-
-                <button id="dark-mode-toggle" aria-label="Chế độ tối/sáng">
-                    <i class="bi bi-sun-fill icon sun"></i>
-                    <i class="bi bi-moon-fill icon moon"></i>
-                </button>
-
-                @auth
-                    <div class="dropdown vf-user-dropdown">
-                        <button class="btn btn-sm dropdown-toggle vf-user-trigger"
-                                type="button" data-bs-toggle="dropdown">
-                            <span>{{ auth()->user()->name }}</span>
-                            @if(auth()->user()->isPro())
-                            <span class="vf-pro-badge vf-pro-badge--nav"><i class="bi bi-gem"></i> PRO</span>
-                            @endif
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end">
-                            <li class="px-3 py-2" style="min-width:250px">
-                                <div style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em">Gói đọc VietFeed</div>
-                                <div class="d-flex align-items-center justify-content-between mt-1" style="font-size:.82rem;color:var(--text)">
-                                    @if($navbarReadingPass['limit'] === -1)
-                                        <strong>Không giới hạn</strong>
-                                    @else
-                                        <strong>{{ $navbarReadingPass['used'] }}/{{ $navbarReadingPass['limit'] }} lượt</strong>
-                                        <span style="color:var(--text-muted)">{{ $navbarReadingPass['remaining'] }} còn lại</span>
-                                    @endif
-                                </div>
-                                @if($navbarReadingPass['limit'] !== -1)
-                                <div class="mt-2" style="height:5px;background:var(--surface-alt);border-radius:999px;overflow:hidden">
-                                    <div style="width:{{ min(100, ($navbarReadingPass['used'] / max(1, $navbarReadingPass['limit'])) * 100) }}%;height:100%;background:var(--accent);border-radius:999px"></div>
-                                </div>
-                                @endif
-                            </li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{{ route('profile.reading-pass') }}">
-                                <i class="bi bi-ticket-perforated me-2"></i>Gói đọc</a></li>
-                            <li><a class="dropdown-item" href="{{ route('pricing') }}">
-                                <i class="bi bi-stars me-2"></i>VietFeed Pro</a></li>
-                            @if(auth()->user()->stripe_customer_id)
-                            <li><a class="dropdown-item" href="{{ route('billing.portal') }}">
-                                <i class="bi bi-credit-card me-2"></i>Thanh toán</a></li>
-                            @endif
-                            <li><a class="dropdown-item" href="{{ route('profile.edit') }}">
-                                @if(auth()->user()->hasVerifiedEmail())
-                                <i class="bi bi-check-circle me-2"></i>Đã xác minh
-                                @else
-                                <i class="bi bi-exclamation-circle me-2"></i>Chưa xác minh
-                                @endif
-                            </a></li>
-                            <li><a class="dropdown-item" href="{{ route('profile.edit') }}">
-                                <i class="bi bi-person me-2"></i>Hồ sơ</a></li>
-                            <li><a class="dropdown-item" href="{{ route('bookmarks.index') }}">
-                                <i class="bi bi-bookmark me-2"></i>Bài đã lưu</a></li>
-                            <li><a class="dropdown-item" href="{{ route('onboarding.interests') }}">
-                                <i class="bi bi-heart me-2"></i>Sở thích</a></li>
-                            @if(auth()->user()->isAdmin())
-                            <li><a class="dropdown-item" href="{{ route('admin.dashboard') }}">
-                                <i class="bi bi-speedometer2 me-2"></i>Quản trị</a></li>
-                            @endif
-                            <li><hr class="dropdown-divider"></li>
-                            <li>
-                                <form action="{{ route('logout') }}" method="POST" class="m-0">
-                                    @csrf
-                                    <button type="submit" class="dropdown-item text-danger">
-                                        <i class="bi bi-box-arrow-right me-2"></i>Đăng xuất
-                                    </button>
-                                </form>
-                            </li>
-                        </ul>
-                    </div>
-                @else
-                    <a href="{{ route('login') }}" class="vf-navbar-login-cta" style="text-decoration:none">
-                        <span class="vf-navbar-login-cta__kicker">VietFeed</span>
-                        <span class="vf-navbar-login-cta__label">Đăng nhập</span>
-                    </a>
-                @endauth
-                </div>
-            </div>
-
-        </div>
-    </div>
-</nav>
-
-{{-- ── Sticky Category Tabs (public pages only) ────────────────── --}}
-@unless(request()->routeIs('admin.*'))
-<div class="category-tabs-bar">
-    <div class="container-xl">
-        <nav class="nav flex-nowrap">
-            <a href="{{ route('home') }}"
-               class="nav-link {{ request()->routeIs('home') ? 'active' : '' }}">Tất cả</a>
-            @foreach($navigationCategories as $cat)
-            <a href="{{ route('categories.show', $cat->slug) }}"
-               class="nav-link {{ request()->is('categories/'.$cat->slug) ? 'active' : '' }}">
-                {{ $cat->name }}
-            </a>
-            @endforeach
-        </nav>
-    </div>
-</div>
-@endunless
+@include('layouts.partials.masthead')
 
 {{-- Ticker Popover (position:fixed singleton, populated & repositioned by JS) --}}
 <div id="vf-ticker-popover" class="vf-ticker-popover" role="dialog" aria-hidden="true">
@@ -324,20 +160,20 @@
 @endauth
 
 {{-- Main Content --}}
-<main>{{ $slot }}</main>
+<main id="vf-main">{{ $slot }}</main>
 
 {{-- Footer --}}
-<footer class="vf-footer">
+<footer class="vf-footer" id="vf-footer">
     <div class="container-xl">
         <div class="row align-items-center">
             <div class="col-md-6">
                 <span class="serif fw-bold" style="color:var(--text)">
                     Viet<span style="color:var(--accent)">Feed</span>
                 </span>
-                <span class="ms-2">— Tổng hợp tin tức tiếng Việt</span>
+                <span class="ms-2">— Tin tức chọn lọc mỗi sáng</span>
             </div>
             <div class="col-md-6 text-md-end mt-2 mt-md-0">
-                <span>Nhóm 09 &middot; &copy; {{ date('Y') }} VietFeed &middot; Môn Lập trình mã nguồn mở</span>
+                <span>&copy; {{ date('Y') }} OXplakhoa &middot; Mã nguồn mở theo giấy phép MIT</span>
             </div>
         </div>
     </div>

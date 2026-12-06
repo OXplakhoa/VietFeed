@@ -72,7 +72,7 @@ npm ci && npm run build
 
 Điểm cần kiểm tra trong `.env` của demo (đã có sẵn giá trị đúng trong mẫu): `MONGO_DB=vietfeed_demo`,
 `CASSANDRA_KEYSPACE=vietfeed_demo`, `REDIS_PORT=6380`, `REDIS_DB=5`, `REDIS_CACHE_DB=6`, `REDIS_NOSQL_DB=7`, không đặt `REDIS_URL`, `MONGO_PORT`
-khớp cổng compose trên máy (27018 trên PC), `TRUSTED_PROXIES=127.0.0.1`, `DEMO_MODE=true`.
+khớp cổng compose trên máy (27018 trên PC), `TRUSTED_PROXIES=127.0.0.1`.
 Google OAuth (tuỳ chọn): redirect URI trong Google Cloud Console phải đúng `https://vietfeed.app/auth/google/callback`.
 Stripe: chỉ khoá **test**; webhook thử nghiệm trỏ tới `https://vietfeed.app/stripe/webhook`.
 
@@ -253,7 +253,7 @@ sudo systemctl start vietfeed-demo-queue vietfeed-demo-scheduler
 ```
 
 `--wipe` không bao giờ chạm dữ liệu dev (guard so khớp tên DB/keyspace/số DB Redis trước khi xoá) và **không** xoá Neo4j.
-Dữ liệu demo có thể bị đặt lại bất cứ lúc nào; banner "Bản demo" (biến `DEMO_MODE`) báo điều đó cho khách.
+Dữ liệu demo có thể bị đặt lại bất cứ lúc nào. Giao diện không hiện banner demo hay thông báo thử nghiệm (xem `DESIGN.md` › Copy).
 
 ## 8. Tự khởi động khi bật Windows
 
@@ -296,6 +296,6 @@ Cân nhắc tắt tự khởi động lại sau Windows Update (Active hours) v�
 - [ ] Cloudflare: Bot Fight Mode, rate-limit rule, Access cho `/admin*` (mục 2.9) đã bật.
 - [ ] Giới hạn tốc độ có sẵn: đăng nhập (`LoginRequest`: 5 lần sai/khoá theo email+IP), toggle tương tác (`interaction-toggles`), xác minh email (`throttle:6,1`), reset mật khẩu (broker 60 giây). đăng ký, reset mật khẩu, Google OAuth và API refresh đã có throttle (mục 2.8); thêm Cloudflare Rate Limiting rule như mục 2.9.
 - [ ] Cloudflare: Bot Fight Mode và "Always Use HTTPS" đã bật.
-- [ ] Banner demo (`DEMO_MODE=true`) bật; không dùng dữ liệu thật của người dùng thật.
+- [ ] Không dùng dữ liệu thật của người dùng thật.
 - [ ] Cập nhật định kỳ `sudo apt-get upgrade`, `cloudflared update`, image Docker; sao lưu nếu cần giữ dữ liệu (volume Docker).
 - [ ] `public/` chỉ chứa `index.php` và tài nguyên; Caddy chặn dotfile (trừ `.well-known`).

@@ -17,6 +17,7 @@ use App\StoryLens\Brief\Models\DisabledBriefModel;
 use App\StoryLens\Brief\Models\FakeBriefModel;
 use App\StoryLens\Brief\Models\GeminiBriefModel;
 use App\StoryLens\Brief\Models\OpenAiBriefModel;
+use App\Support\ClientIp;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -69,6 +70,19 @@ class AppServiceProvider extends ServiceProvider
                 ->response(fn (Request $request, array $headers) => response()->json([
                     'message' => 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.',
                 ], 429, $headers)));
+
+            // Generous limits for public reads: a human reader never hits them. Keyed by user id, else real client IP.
+            foreach (['public-pages' => 120, 'public-search' => 60, 'public-feed' => 60, 'public-ticker' => 120] as $name => $perMinute) {
+                $limiter->for($name, fn (Request $request) => Limit::perMinute($perMinute)
+                    ->by($name.':'.($request->user()?->getAuthIdentifier() ?? ClientIp::of($request)))
+                    ->response(function (Request $request, array $headers) {
+                        $message = 'Bạn thao tác hơi nhanh, thử lại sau ít giây nhé.';
+
+                        return $request->expectsJson() || $request->is('api/*')
+                            ? response()->json(['message' => $message], 429, $headers)
+                            : response()->view('errors.429', [], 429, $headers);
+                    }));
+            }
         });
     }
 

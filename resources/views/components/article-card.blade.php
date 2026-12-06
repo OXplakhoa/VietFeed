@@ -4,7 +4,7 @@
     <a href="{{ route('articles.show', $article->slug) }}" class="text-decoration-none">
         <div class="article-card-img">
             @if($article->image_url)
-                <img src="{{ $article->image_url }}" alt="{{ $article->title }}" loading="lazy">
+                <img src="{{ $article->image_url }}" alt="{{ $article->title }}" loading="lazy" decoding="async">
             @else
                 <div class="article-card-img-placeholder">
                     <i class="bi bi-newspaper"></i>

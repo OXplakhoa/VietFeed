@@ -84,6 +84,6 @@ class BillingController extends Controller
     public function success(): RedirectResponse
     {
         return redirect()->route('profile.reading-pass')
-            ->with('success', 'Stripe đã ghi nhận thanh toán. Pro sẽ hiển thị sau khi webhook sandbox cập nhật đăng ký.');
+            ->with('success', 'Cảm ơn bạn! Thanh toán đã thành công, gói Pro sẽ được kích hoạt trong giây lát.');
     }
 }

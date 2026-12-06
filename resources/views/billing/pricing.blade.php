@@ -56,7 +56,7 @@
         <div class="pricing-press p-4 p-lg-5 mb-4">
             <div class="row align-items-center g-4 position-relative" style="z-index:1">
                 <div class="col-lg-7">
-                    <div class="pricing-plan__stamp mb-3"><i class="bi bi-stars"></i> Stripe sandbox</div>
+                    <div class="pricing-plan__stamp mb-3"><i class="bi bi-stars"></i> Gói thành viên</div>
                     <h1 class="serif mb-3" style="font-size:clamp(2.4rem,7vw,5.5rem);line-height:.95;color:var(--text)">
                         VietFeed Pro
                     </h1>
@@ -105,7 +105,6 @@
                                 <div style="color:var(--text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.1em">Gói tháng</div>
                                 <h2 class="serif mb-0" style="color:var(--text)">Pro</h2>
                             </div>
-                            <span style="color:var(--accent);font-weight:800">Sandbox</span>
                         </div>
                         <div class="mb-3">
                             <span class="serif" style="font-size:2.8rem;color:var(--text);line-height:1">49.000₫</span>
@@ -114,8 +113,8 @@
                         <ul class="list-unstyled m-0" style="color:var(--text-secondary);font-size:.92rem">
                             <li class="mb-2"><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>Không giới hạn lượt mở bài</li>
                             <li class="mb-2"><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>Pro Badge trên hồ sơ và bình luận</li>
-                            <li class="mb-2"><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>Quản lý/hủy qua Stripe Billing Portal</li>
-                            <li><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>Và thêm nhiều tính năng khác...</li>
+                            <li class="mb-2"><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>Hủy gói bất cứ lúc nào</li>
+                            <li><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>Tóm tắt so sánh cách các báo đưa tin</li>
                         </ul>
                     </div>
                 </div>

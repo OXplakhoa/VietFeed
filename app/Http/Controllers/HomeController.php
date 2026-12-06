@@ -15,155 +15,172 @@ use App\Support\MongoCounts;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Cache;
 
 class HomeController extends Controller
 {
+    private const SHARED_KEY = 'home:v1:shared';
+
+    private const TTL = 60;
+
+    /**
+     * Active source prestige and active category ids, cached briefly: every home/feed request needs them.
+     *
+     * @return array{sources: array<string, int>, categories: list<string>}
+     */
+    private function catalog(): array
+    {
+        return Cache::remember('home:v1:catalog', self::TTL, fn () => [
+            'sources' => Source::active()->pluck('prestige', 'id')->all(),
+            'categories' => Category::active()->pluck('id')->all(),
+        ]);
+    }
+
+    /**
+     * The non-user-specific part of the home page, computed once per minute and cached as plain
+     * ids/numbers (no models): ranked candidates, breaking pool, community-boosted, trending and bookmark/boost counts.
+     */
+    private function shared(Trending $ranking): array
+    {
+        // flexible(): serve the stale copy for up to another minute while one request rebuilds (no stampede).
+        return Cache::flexible(self::SHARED_KEY, [self::TTL, self::TTL * 2], function () use ($ranking) {
+            $catalog = $this->catalog();
+            $sourceIds = array_keys($catalog['sources']);
+            $active = fn () => Article::whereIn('source_id', $sourceIds)->whereIn('category_id', $catalog['categories']);
+
+            // Gate 3: articles live on Mongo — SQL score subqueries/joins can't run, so the
+            // same formula (bookmarks×5 + comments×2 + prestige×4 − age_hours×0.5) is scored
+            // in PHP over per-store counts. Only the top candidates are kept (ids + score).
+            // ponytail: full candidate scan on a cache miss; pre-aggregated counters when volume demands it.
+            $bmCounts = MongoCounts::group(Bookmark::class, 'article_id');
+            // Gate 9.5: comments live on Mongo — one native $group per rebuild.
+            $cmCounts = MongoCounts::group(Comment::class, 'article_id');
+            $boostCounts = MongoCounts::group(Boost::class, 'article_id');
+            $now = now();
+            $ranked = $active()->whereNotNull('image_url')->get(['_id', 'category_id', 'source_id', 'published_at'])
+                ->map(function ($article) use ($bmCounts, $cmCounts, $catalog, $now) {
+                    $hoursOld = max(0, ($now->timestamp - ($article->published_at?->timestamp ?? $now->timestamp)) / 3600);
+
+                    return [
+                        'id' => $article->getKey(),
+                        'category_id' => $article->category_id,
+                        'score' => (($bmCounts[$article->getKey()] ?? 0) * 5)
+                            + (($cmCounts[$article->getKey()] ?? 0) * 2)
+                            + (($catalog['sources'][$article->source_id] ?? 3) * 4)
+                            - ($hoursOld * 0.5),
+                    ];
+                })->sortByDesc('score')->values();
+            // Favourite categories may be quiet ones missing from the global top: keep each category's best few too.
+            $byCategory = $ranked->groupBy('category_id')->map(fn ($rows) => $rows->take(6)->values()->all())->all();
+            $ranked = $ranked->take(150)->all();
+
+            // Latest articles: pool for the diverse breaking list and every "fill with latest" fallback.
+            $latest = $active()->latest('published_at')->take(50)->get(['_id', 'category_id'])
+                ->map(fn ($a) => ['id' => $a->getKey(), 'category_id' => $a->category_id])->all();
+            $latestIds = array_column($latest, 'id');
+
+            $recent = $active()->where('published_at', '>=', now()->subHours(72))->get(['_id', 'published_at'])
+                ->map(fn ($a) => ['id' => $a->getKey(), 'at' => $a->published_at?->timestamp ?? 0, 'boosts' => (int) ($boostCounts[$a->getKey()] ?? 0)]);
+
+            $community = $recent->sortBy([['boosts', 'desc'], ['at', 'desc']])->take(6)->pluck('id')->all();
+            if (count($community) < 6) {
+                $community = array_merge($community, array_slice(array_values(array_diff($latestIds, $community)), 0, 6 - count($community)));
+            }
+
+            $scores = $ranking->forHome();
+            $trending = $recent->sortBy([
+                fn ($a, $b) => ($scores[$b['id']] ?? 5 * $b['boosts']) <=> ($scores[$a['id']] ?? 5 * $a['boosts']),
+                ['at', 'desc'],
+            ])->take(5)->pluck('id')->all();
+            if (count($trending) < 5) {
+                $trending = array_merge($trending, array_slice(array_values(array_diff($latestIds, $trending)), 0, 5 - count($trending)));
+            }
+
+            return [
+                'categories' => $catalog['categories'],
+                'ranked' => $ranked,
+                'byCategory' => $byCategory,
+                'latest' => $latest,
+                'community' => $community,
+                'trending' => $trending,
+                // Sparse (only articles with at least one interaction), so cheap to keep whole: cards of every feed page read it.
+                'bookmarks' => $bmCounts->all(),
+                'boosts' => $boostCounts->all(),
+            ];
+        });
+    }
+
     public function index(Trending $ranking)
     {
-        // Gate 3: articles live on Mongo — SQL score subqueries/joins can't run, so the
-        // same formula (bookmarks×5 + comments×2 + prestige×4 − age_hours×0.5) is scored
-        // in PHP over per-store counts. ponytail: full candidate scan; pre-aggregated
-        // counters when article volume demands it.
-        $activeSourceIds = Source::active()->pluck('id');
-        $activeCategoryIds = Category::active()->pluck('id');
-
-        $candidates = Article::with(['source', 'category'])
-            ->whereIn('source_id', $activeSourceIds)
-            ->whereIn('category_id', $activeCategoryIds)
-            ->whereNotNull('image_url')
-            ->get();
-        $bmCounts = MongoCounts::group(Bookmark::class, 'article_id');
-        // Gate 9.5: comments live on Mongo — one native $group per request.
-        $cmCounts = MongoCounts::group(Comment::class, 'article_id');
-        $now = now();
-        $ranked = $candidates->map(function ($article) use ($bmCounts, $cmCounts, $now) {
-            $hoursOld = max(0, ($now->timestamp - ($article->published_at?->timestamp ?? $now->timestamp)) / 3600);
-            $article->sensational_score = (($bmCounts[$article->getKey()] ?? 0) * 5)
-                + (($cmCounts[$article->getKey()] ?? 0) * 2)
-                + (($article->source->prestige ?? 3) * 4)
-                - ($hoursOld * 0.5);
-
-            return $article;
-        })->sortByDesc('sensational_score')->values();
+        $shared = $this->shared($ranking);
+        $ranked = collect($shared['ranked']);
 
         // Featured: most sensational across ALL categories
-        $featured = $ranked->first();
-        $featuredId = $featured?->getKey();
+        $featuredId = $ranked->first()['id'] ?? null;
 
         /** @var User|null $user */
         $user = Auth::user();
 
         // Small cards: personalized to user's favorite categories (embedded ids).
         $userCatIds = $user
-            ? Category::where('is_active', true)->whereIn('id', $user->favorite_category_ids ?? [])->pluck('id')->toArray()
+            ? array_values(array_intersect($user->favorite_category_ids ?? [], $shared['categories']))
             : [];
 
-        $heroArticles = $ranked
-            ->when(! empty($userCatIds), fn ($collection) => $collection->whereIn('category_id', $userCatIds))
-            ->reject(fn ($article) => $article->getKey() === $featuredId)
-            ->take(5)->values();
+        $heroPool = empty($userCatIds)
+            ? $ranked
+            : collect($userCatIds)->flatMap(fn ($id) => $shared['byCategory'][$id] ?? [])->sortByDesc('score')->values();
+        $heroIds = $heroPool
+            ->reject(fn ($row) => $row['id'] === $featuredId)
+            ->take(5)->pluck('id')->values()->all();
 
-        // Collect hero article IDs to exclude from main feed
-        $heroIds = collect();
-        if ($featuredId) {
-            $heroIds->push($featuredId);
+        // Breaking: featured first, then the latest article of each not-yet-used category, then plain latest.
+        $breakingIds = $featuredId ? [$featuredId] : [];
+        $usedCategories = $featuredId ? [$ranked->first()['category_id']] : [];
+        foreach ($shared['latest'] as $row) {
+            if (count($breakingIds) >= 5) {
+                break;
+            }
+            if (in_array($row['id'], $heroIds, true) || in_array($row['id'], $breakingIds, true)
+                || in_array($row['category_id'], $usedCategories, true)) {
+                continue;
+            }
+            $usedCategories[] = $row['category_id'];
+            $breakingIds[] = $row['id'];
         }
-        $heroIds = $heroIds->merge($heroArticles->pluck('id'))->toArray();
-
-        $breakingArticles = collect();
-        if ($featured) {
-            $breakingArticles->push($featured);
-        }
-
-        $usedCategories = $breakingArticles->pluck('category_id')->filter()->all();
-        $usedArticleIds = $breakingArticles->pluck('id')->all();
-
-        $diverseBreaking = Article::with(['source', 'category'])
-            ->whereIn('source_id', $activeSourceIds)
-            ->whereIn('category_id', $activeCategoryIds)
-            ->whereNotIn('_id', array_merge($heroArticles->map->getKey()->all(), $usedArticleIds))
-            ->latest('published_at')
-            ->take(40)
-            ->get()
-            ->filter(function ($article) use (&$usedCategories) {
-                if (in_array($article->category_id, $usedCategories, true)) {
-                    return false;
-                }
-
-                $usedCategories[] = $article->category_id;
-
-                return true;
-            })
-            ->take(5 - $breakingArticles->count());
-
-        $breakingArticles = $breakingArticles->merge($diverseBreaking);
-
-        $boostCounts = MongoCounts::group(Boost::class, 'article_id');
-        $withBoosts = fn ($articles) => $articles->each(fn ($article) => $article->boosts_count = (int) ($boostCounts[$article->getKey()] ?? 0));
-        $orderBoosts = fn ($articles) => $articles->sortBy([['boosts_count', 'desc'], ['published_at', 'desc']])->values();
-
-        $recentBoostCandidates = $withBoosts(Article::with(['source', 'category'])
-            ->whereIn('source_id', $activeSourceIds)
-            ->whereIn('category_id', $activeCategoryIds)
-            ->where('published_at', '>=', now()->subHours(72))
-            ->get());
-        $communityBoosted = $orderBoosts($recentBoostCandidates)->take(6);
-
-        if ($communityBoosted->count() < 6) {
-            $communityBoosted = $communityBoosted->concat(
-                $withBoosts(Article::with(['source', 'category'])
-                    ->whereIn('source_id', $activeSourceIds)
-                    ->whereIn('category_id', $activeCategoryIds)
-                    ->whereNotIn('_id', $communityBoosted->map->getKey()->all())
-                    ->latest('published_at')
-                    ->take(6 - $communityBoosted->count())
-                    ->get())
-            );
+        foreach ($shared['latest'] as $row) {
+            if (count($breakingIds) >= 5) {
+                break;
+            }
+            if (! in_array($row['id'], $heroIds, true) && ! in_array($row['id'], $breakingIds, true)) {
+                $breakingIds[] = $row['id'];
+            }
         }
 
-        if ($breakingArticles->count() < 5) {
-            $fillers = Article::with(['source', 'category'])
-                ->whereIn('source_id', $activeSourceIds)
-                ->whereIn('category_id', $activeCategoryIds)
-                ->whereNotIn('_id', $breakingArticles->map->getKey()->merge($heroArticles->map->getKey())->all())
-                ->latest('published_at')
-                ->take(5 - $breakingArticles->count())
-                ->get();
+        // One query rehydrates every shared card; cached order is restored below.
+        $models = Article::with(['source', 'category'])
+            ->whereIn('_id', array_values(array_unique(array_merge(
+                $featuredId ? [$featuredId] : [], $heroIds, $breakingIds, $shared['community'], $shared['trending']
+            ))))->get()->keyBy(fn ($a) => $a->getKey());
+        $pick = fn (array $ids) => collect($ids)->map(fn ($id) => $models[$id] ?? null)->filter()->values();
 
-            $breakingArticles = $breakingArticles->merge($fillers);
-        }
+        $featured = $featuredId ? ($models[$featuredId] ?? null) : null;
+        $heroArticles = $pick($heroIds);
+        $breakingArticles = $pick($breakingIds);
+        $communityBoosted = $pick($shared['community']);
+        $trending = $pick($shared['trending']);
 
         // Main feed; counts for all cards are attached below.
         $query = Article::with(['source', 'category'])
-            ->whereIn('source_id', $activeSourceIds)
-            ->whereIn('category_id', $activeCategoryIds);
+            ->whereIn('source_id', array_keys($this->catalog()['sources']))
+            ->whereIn('category_id', $shared['categories']);
 
         if (! empty($userCatIds)) {
             $query->whereIn('category_id', $userCatIds);
         }
 
-        $articles = $query->whereNotIn('_id', $heroIds)
+        $articles = $query->whereNotIn('_id', array_merge($featuredId ? [$featuredId] : [], $heroIds))
             ->latest('published_at')
             ->paginate(12);
-
-        $scores = $ranking->forHome();
-        $trending = $recentBoostCandidates->sortBy([
-            fn (Article $a, Article $b) => ($scores[$b->getKey()] ?? 5 * $b->boosts_count)
-                <=> ($scores[$a->getKey()] ?? 5 * $a->boosts_count),
-            ['published_at', 'desc'],
-        ])->take(5)->values();
-
-        if ($trending->count() < 5) {
-            $trending = $trending->concat(
-                $withBoosts(Article::with(['source', 'category'])
-                    ->whereIn('source_id', $activeSourceIds)
-                    ->whereIn('category_id', $activeCategoryIds)
-                    ->whereNotIn('_id', $trending->map->getKey()->all())
-                    ->latest('published_at')
-                    ->take(5 - $trending->count())
-                    ->get())
-            );
-        }
 
         $bookmarkedIds = $user
             ? $user->bookmarks()->pluck('article_id')->toArray()
@@ -173,11 +190,19 @@ class HomeController extends Controller
             ? $user->boosts()->pluck('article_id')->toArray()
             : [];
 
-        // Reuse the per-store counts for every card, including hero and breaking fillers.
+        // Counts for every card come from the cache (up to 60 s old).
+        $sensational = $ranked->pluck('score', 'id');
         foreach (collect([$featured])->filter()->concat($heroArticles)->concat($breakingArticles)
-            ->concat($communityBoosted)->concat($articles->getCollection())->concat($trending) as $article) {
-            $article->boosts_count = (int) ($boostCounts[$article->getKey()] ?? 0);
-            $article->bookmarks_count = (int) ($bmCounts[$article->getKey()] ?? 0);
+            ->concat($communityBoosted)->concat($trending) as $article) {
+            $article->boosts_count = (int) ($shared['boosts'][$article->getKey()] ?? 0);
+            $article->bookmarks_count = (int) ($shared['bookmarks'][$article->getKey()] ?? 0);
+            if (isset($sensational[$article->getKey()])) {
+                $article->sensational_score = $sensational[$article->getKey()];
+            }
+        }
+        foreach ($articles as $article) {
+            $article->boosts_count = (int) ($shared['boosts'][$article->getKey()] ?? 0);
+            $article->bookmarks_count = (int) ($shared['bookmarks'][$article->getKey()] ?? 0);
         }
         $categories = Category::active()->get();
 
@@ -191,17 +216,17 @@ class HomeController extends Controller
         $page = max(1, (int) $request->get('page', 2));
 
         // Resolve Mongo configuration and attach MongoDB interaction counts per page.
+        $catalog = $this->catalog();
         $query = Article::with(['source', 'category'])
-            ->whereIn('category_id', Category::active()->pluck('id'))
-            ->whereIn('source_id', Source::active()->pluck('id'));
+            ->whereIn('category_id', $catalog['categories'])
+            ->whereIn('source_id', array_keys($catalog['sources']));
 
         /** @var User|null $user */
         $user = Auth::user();
 
         // Favorites are embedded UUIDs; configuration is queried on MongoDB.
         if ($user && ! empty($user->favorite_category_ids)) {
-            $catIds = Category::where('is_active', true)->whereIn('id', $user->favorite_category_ids)->pluck('id');
-            $query->whereIn('category_id', $catIds);
+            $query->whereIn('category_id', array_values(array_intersect($user->favorite_category_ids, $catalog['categories'])));
         }
 
         $articles = $query->latest('published_at')->paginate(12, ['*'], 'page', $page);

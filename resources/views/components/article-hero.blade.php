@@ -3,7 +3,7 @@
 <a href="{{ route('articles.show', $article->slug) }}" class="article-hero d-block text-decoration-none">
     <div class="article-hero-img-wrap">
         @if($article->image_url)
-            <img src="{{ $article->image_url }}" alt="{{ $article->title }}" class="hero-img" loading="lazy">
+            <img src="{{ $article->image_url }}" alt="{{ $article->title }}" class="hero-img" fetchpriority="high" decoding="async">
         @else
             <div class="article-hero-placeholder"><i class="bi bi-newspaper"></i></div>
         @endif

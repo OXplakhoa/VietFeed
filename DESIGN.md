@@ -1,0 +1,69 @@
+# VietFeed design rules
+
+The owner approved these rules on 2026-12-06. Every UI change, design brief and prototype
+follows them. Terms are defined in `CONTEXT.md`.
+
+## Concept
+A modern morning paper (Monocle, FT Weekend) with calm, Anthropic-like motion. It must not
+look like a typical Vietnamese news portal.
+
+## Copy
+- **Speak to readers, never about the system.** User-facing pages and emails never show
+  infrastructure or internal numbers. That means no counts of fetched articles, feeds or
+  sources ("491 bài trong 24 giờ · 26 nguồn RSS"), no "tổng hợp từ RSS", no "không lưu trữ
+  toàn văn" and no explanations of how a feature works inside. It also means no demo,
+  sandbox or Stripe test-mode notices, no test card numbers, and no "dữ liệu có thể bị
+  reset". Crediting the publisher is fine ("Đọc toàn bài trên VnExpress", "Ảnh: Tuổi Trẻ").
+  *Why: the owner said such text looks amateurish and careless; the product is for readers,
+  not developers.*
+- **Write as an outside reader would understand it.** Assume the reader knows nothing about
+  technology. Avoid jargon such as RSS, feed, quota, AI pipeline, cache, sync and "cổng
+  Stripe". Say what the reader gets ("Đọc không giới hạn", "Xem các báo đưa tin thế nào"),
+  not how it is built. *Why: owner, "không phải ai cũng có kiến thức về công nghệ".*
+- **Show what is good, hide what is weak.** Use the reader's own language and lead with
+  benefits (calm reading, many publishers side by side, stories that follow an event).
+  Never surface plumbing or limitations that make the product look small or unfinished
+  (RSS, source counts, "chỉ có tóm tắt", "đang thử nghiệm"). If a limit must be stated,
+  say it once, plainly and positively, where the reader needs it. *Why: owner, "cái gì tốt
+  nên khoe, cái gì xấu nên che".*
+- No demo or test banners on any public page. *Check: grep Blade for `demo-banner` and
+  `test mode` in CI.*
+- The edition labels are exactly "Việt Nam" and "Quốc tế" (as headings: "Ấn bản Việt Nam" and
+  "Ấn bản Quốc tế"). Never use "Việt" or "Global". *Why: owner, "nghe nó hay hơn".*
+
+## Layout
+- Trang chủ is a complete edition: at least 6 sections, no two consecutive sections with the
+  same layout, ending in a "Tin mới nhất" link and the footer. *Why: owner, "depth" means a
+  full paper with varied rhythm, not a teaser.*
+- Trang chủ never scrolls endlessly. Endless scrolling lives only at `/moi-nhat`.
+- Don't use dense grids of equal cards, a second accent colour, or a coloured category label
+  on every card. VietFeed red `#D62839` is one accent per screen region. *Why (inferred,
+  approved): that is what makes portals feel cluttered.*
+
+## Typography
+- Use only Playfair Display and Be Vietnam Pro. Playfair is for display text and headlines
+  at 20px and up; anything smaller is Be Vietnam Pro. *Why: owner found mixed or small fonts
+  "thô"; Playfair hairlines plus Vietnamese diacritics look rough when small.* *Check:
+  stylelint `font-family` allowlist; Figtree is banned.*
+
+## Interaction
+- The collapsed navbar shows only search (left), the VietFeed wordmark (centre) and the
+  account (right). It never shows the category row, not even when scrolling up. *Why: owner,
+  "like anthropic.com, not sub-categories".*
+- Reading time comes only from `reading_minutes` (the word count of the original article) and
+  shows as "X phút đọc". The reading-progress bar exists only on the article page, is
+  transform-based, and fills completely at the end of the article text.
+- The USD/SJC ticker always uses the sparkline sweep (2.5s linear) and the pulsing dot, at
+  every breakpoint including 390px. The heartbeat is used nowhere else.
+
+## Motion and production
+- Verify every UI change at 390px and 1440px. iPhone Safari is a primary target.
+- Each page has one authored motion moment; on Trang chủ it is the masthead hand-off.
+- Timing:
+  - small feedback 150–200ms
+  - state changes 200–300ms
+  - page changes 300–400ms
+- Use one ease everywhere: `cubic-bezier(0.16,1,0.3,1)`.
+- Don't animate keyboard-triggered actions. The reduced-motion path keeps opacity and drops
+  movement. *Check: stylelint bans `transition: all`.*
+- Article images go through a resizing proxy with `srcset`, never raw publisher originals.
