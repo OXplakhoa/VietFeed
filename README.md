@@ -201,13 +201,12 @@ Gates 1 to 9.7 and Gate 10.1 (demo wiring, scheduler, synthetic workload) are co
 
 The project targets local development and demo only: single-node containers, no production deployment or high-availability setup.
 
-## Team and credits
+## Credits
 
-Built by Nhóm 09, a course project for Môn Lập trình mã nguồn mở.
-<!-- TODO owner: add names/roles -->
+VietFeed is a solo project by [OXplakhoa](https://github.com/OXplakhoa), built for the course Lập trình mã nguồn mở.
 
-Development used AI coding assistants for implementation and code review, directed and reviewed by the team; final decisions and merges are human.
+Development used AI coding assistants for implementation and code review, directed and reviewed by the author; final decisions and merges are human.
 
 ## License
 
-License: not yet specified. (`composer.json` carries the default Laravel skeleton `MIT` field, but the repository has no `LICENSE` file.)
+Released under the [MIT License](LICENSE).
