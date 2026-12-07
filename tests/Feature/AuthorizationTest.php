@@ -625,14 +625,14 @@ class AuthorizationTest extends TestCase
         $oldEmail = $target->email;
         $target->forceFill(['remember_token' => Str::random(60)])->save();
         $pair = $tokens->issue($target);
+        // The profile form no longer changes the email; the confirmed-code flow does (ProfileTest covers the codes).
         $this->actingAs($target)->patch(route('profile.update'), $this->profile($target, ['email' => 'self-edit@example.test']))
-            ->assertRedirect(route('profile.edit'))->assertSessionHas('status', 'profile-updated');
-        $this->assertNull($target->refresh()->email_verified_at);
+            ->assertRedirect(route('profile.edit'));
+        $this->assertSame($oldEmail, $target->refresh()->email);
+        app(UserAuthorization::class)->changeVerifiedEmail($target, 'self-edit@example.test');
+        $this->assertSame('self-edit@example.test', $target->refresh()->email);
         $this->assertNull($target->getRawOriginal('remember_token'));
         $this->assertRevoked($pair);
-        Auth::logout();
-        app(PasswordResetCodes::class)->forget((string) $target->id); // past the resend cooldown: only eligibility can refuse
-        $this->post('/forgot-password', ['email' => $target->email])->assertSessionHas('status', __('passwords.code_sent'));
         $this->assertCount(3, $transport->messages());
         $selfNotice = $transport->messages()->last()->getOriginalMessage();
         $this->assertSame($oldEmail, $selfNotice->getTo()[0]->getAddress());

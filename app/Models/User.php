@@ -88,8 +88,20 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'favorite_category_ids' => 'array',
             'password' => 'hashed',
+            'has_password' => 'boolean',
             'api_token_epoch' => 'integer',
         ];
+    }
+
+    public function hasPassword(): bool
+    {
+        if ($this->getAttribute('has_password') === false) {
+            return false;
+        }
+
+        $password = $this->getRawOriginal('password');
+
+        return is_string($password) && $password !== '';
     }
 
     public function scopeEligibleForPasswordReset(Builder $query): void
@@ -104,6 +116,7 @@ class User extends Authenticatable implements MustVerifyEmail
         $epoch = $this->getRawOriginal('api_token_epoch');
         $changes = [
             'password' => Hash::make($password),
+            'has_password' => true,
             'remember_token' => Str::random(60),
             'api_token_epoch' => (int) $epoch + 1,
         ];
