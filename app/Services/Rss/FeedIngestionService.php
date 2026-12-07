@@ -2,6 +2,7 @@
 
 namespace App\Services\Rss;
 
+use App\Jobs\MeasureReadingTime;
 use App\Models\Article;
 use App\Models\Source;
 use App\Services\Rss\Exceptions\FeedFetchException;
@@ -257,6 +258,7 @@ class FeedIngestionService
                 $metrics['duplicate_count']++;
             } else {
                 $metrics['items_created']++;
+                MeasureReadingTime::dispatch((string) $article->getKey());
             }
         }
 

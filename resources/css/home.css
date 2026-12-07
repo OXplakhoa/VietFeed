@@ -1440,3 +1440,6 @@ html.js .vf-media.img-err img {
         transition-duration: 150ms;
     }
 }
+
+/* Reading time never splits across lines ("4 / phút đọc"). */
+.vf-rt { white-space: nowrap; }

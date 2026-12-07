@@ -34,12 +34,14 @@ class Article extends Model
         'image_url',
         'original_url',
         'published_at',
+        'reading_minutes',
     ];
 
     protected function casts(): array
     {
         return [
             'published_at' => 'datetime',
+            'reading_minutes' => 'integer',
         ];
     }
 
@@ -102,7 +104,9 @@ class Article extends Model
     protected function readingTime(): Attribute
     {
         return Attribute::make(
-            get: fn () => (int) max(1, ceil(str_word_count(strip_tags($this->description ?? '')) / 200))
+            get: fn (): ?int => ($this->reading_minutes !== null && $this->reading_minutes > 0)
+                ? (int) $this->reading_minutes
+                : null,
         );
     }
 }

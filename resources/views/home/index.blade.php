@@ -41,6 +41,7 @@
                                 @if($lead->category)<a href="{{ route('categories.show', $lead->category->slug) }}" class="vf-meta__tag">{{ $lead->category->name }}</a>@endif
                                 @if($lead->publisher_name)@if($lead->category)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-pub">{{ $lead->publisher_name }}</span>@endif
                                 @if($lead->published_at)@if($lead->category || $lead->publisher_name)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $lead->published_at->diffForHumans() }}</span>@endif
+                                @if($lead->reading_time)@if($lead->category || $lead->publisher_name || $lead->published_at)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $lead->reading_time }}&nbsp;phút đọc</span>@endif
                             </span>
                             @php $leadSaved = in_array((string) $lead->id, $bookmarkedIds, true); @endphp
                             <button type="button"
@@ -80,6 +81,7 @@
                                     @if($sideLead->category)<span class="vf-meta__tag">{{ $sideLead->category->name }}</span>@endif
                                     @if($sideLead->publisher_name)@if($sideLead->category)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-pub">{{ $sideLead->publisher_name }}</span>@endif
                                     @if($sideLead->published_at)@if($sideLead->category || $sideLead->publisher_name)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $sideLead->published_at->diffForHumans() }}</span>@endif
+                                    @if($sideLead->reading_time)@if($sideLead->category || $sideLead->publisher_name || $sideLead->published_at)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $sideLead->reading_time }}&nbsp;phút đọc</span>@endif
                                 </span>
                             </a>
 
@@ -90,7 +92,8 @@
                                         <span class="vf-meta">
                                             @if($item->category)<span class="vf-meta__tag">{{ $item->category->name }}</span>@endif
                                             @if($item->publisher_name)@if($item->category)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
-                                            @if($item->published_at)@if($item->publisher_name)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
+                                            @if($item->published_at)@if($item->category || $item->publisher_name)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
+                                            @if($item->reading_time)@if($item->category || $item->publisher_name || $item->published_at)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $item->reading_time }}&nbsp;phút đọc</span>@endif
                                         </span>
                                     </div>
                                     @if($item->image_url)
@@ -129,6 +132,7 @@
                                         <span class="vf-meta">
                                             @if($mArticle->category)<span>{{ $mArticle->category->name }}</span>@endif
                                             @if($mArticle->published_at)@if($mArticle->category)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $mArticle->published_at->diffForHumans() }}</span>@endif
+                                            @if($mArticle->reading_time)@if($mArticle->category || $mArticle->published_at)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $mArticle->reading_time }}&nbsp;phút đọc</span>@endif
                                         </span>
                                     </a>
                                 </li>
@@ -246,6 +250,7 @@
                                             @if($trendLead->category)<a href="{{ route('categories.show', $trendLead->category->slug) }}" class="vf-meta__tag">{{ $trendLead->category->name }}</a>@endif
                                             @if($trendLead->publisher_name)@if($trendLead->category)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-pub">{{ $trendLead->publisher_name }}</span>@endif
                                             @if($trendLead->published_at)@if($trendLead->category || $trendLead->publisher_name)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $trendLead->published_at->diffForHumans() }}</span>@endif
+                                            @if($trendLead->reading_time)@if($trendLead->category || $trendLead->publisher_name || $trendLead->published_at)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $trendLead->reading_time }}&nbsp;phút đọc</span>@endif
                                         </span>
                                         @php $trendSaved = in_array((string) $trendLead->id, $bookmarkedIds, true); @endphp
                                         <button type="button"
@@ -274,7 +279,8 @@
                                                 <span class="vf-meta">
                                                     @if($item->category)<a href="{{ route('categories.show', $item->category->slug) }}" class="vf-meta__tag">{{ $item->category->name }}</a>@endif
                                                     @if($item->publisher_name)@if($item->category)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
-                                                    @if($item->published_at)@if($item->publisher_name)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
+                                                    @if($item->published_at)@if($item->category || $item->publisher_name)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
+                                                    @if($item->reading_time)@if($item->category || $item->publisher_name || $item->published_at)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $item->reading_time }}&nbsp;phút đọc</span>@endif
                                                 </span>
                                             </div>
                                             <div>
@@ -342,6 +348,7 @@
                                         <span class="vf-meta">
                                             @if($cLead->publisher_name)<span class="vf-pub">{{ $cLead->publisher_name }}</span>@endif
                                             @if($cLead->published_at)@if($cLead->publisher_name)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $cLead->published_at->diffForHumans() }}</span>@endif
+                                            @if($cLead->reading_time)@if($cLead->publisher_name || $cLead->published_at)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $cLead->reading_time }}&nbsp;phút đọc</span>@endif
                                         </span>
                                     </a>
                                 </article>
@@ -355,6 +362,7 @@
                                                     <span class="vf-meta">
                                                         @if($item->publisher_name)<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
                                                         @if($item->published_at)@if($item->publisher_name)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
+                                                        @if($item->reading_time)@if($item->publisher_name || $item->published_at)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $item->reading_time }}&nbsp;phút đọc</span>@endif
                                                     </span>
                                                 </div>
                                                 @if($item->image_url)
@@ -405,6 +413,7 @@
                                         <span class="vf-meta">
                                             @if($cLead->publisher_name)<span class="vf-pub">{{ $cLead->publisher_name }}</span>@endif
                                             @if($cLead->published_at)@if($cLead->publisher_name)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $cLead->published_at->diffForHumans() }}</span>@endif
+                                            @if($cLead->reading_time)@if($cLead->publisher_name || $cLead->published_at)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $cLead->reading_time }}&nbsp;phút đọc</span>@endif
                                         </span>
                                     </div>
                                 </article>
@@ -419,6 +428,7 @@
                                                     <span class="vf-meta">
                                                         @if($item->publisher_name)<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
                                                         @if($item->published_at)@if($item->publisher_name)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
+                                                        @if($item->reading_time)@if($item->publisher_name || $item->published_at)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $item->reading_time }}&nbsp;phút đọc</span>@endif
                                                     </span>
                                                 </a>
                                             </li>
@@ -450,6 +460,7 @@
                                                 <span class="vf-meta">
                                                     @if($item->publisher_name)<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
                                                     @if($item->published_at)@if($item->publisher_name)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
+                                                    @if($item->reading_time)@if($item->publisher_name || $item->published_at)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $item->reading_time }}&nbsp;phút đọc</span>@endif
                                                 </span>
                                             </a>
                                         </div>
@@ -474,6 +485,7 @@
                                                 <span class="vf-meta">
                                                     @if($item->publisher_name)<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
                                                     @if($item->published_at)@if($item->publisher_name)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
+                                                    @if($item->reading_time)@if($item->publisher_name || $item->published_at)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $item->reading_time }}&nbsp;phút đọc</span>@endif
                                                 </span>
                                             </a>
                                         </article>
