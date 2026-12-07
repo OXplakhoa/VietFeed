@@ -73,4 +73,41 @@ class HomeSpeedTest extends TestCase
             ->assertHeader('Retry-After')
             ->assertJsonPath('message', 'Bạn thao tác hơi nhanh, thử lại sau ít giây nhé.');
     }
+
+    public function test_home_warm_populates_fresh_cache_so_get_home_does_not_rebuild(): void
+    {
+        $category = Category::create(['name' => 'Kinh doanh', 'slug' => 'kinh-doanh']);
+        $source = Source::create([
+            'name' => 'VnExpress – Kinh doanh', 'url' => 'https://example.com', 'feed_url' => 'https://example.com/rss',
+            'category_id' => $category->id, 'is_active' => true, 'prestige' => 1,
+        ]);
+        Article::create([
+            'source_id' => $source->id, 'category_id' => $category->id, 'title' => 'Tin đã được làm ấm', 'slug' => 'tin-da-duoc-lam-am',
+            'description' => 'Mô tả', 'image_url' => 'https://example.com/a.jpg',
+            'original_url' => 'https://example.com/a', 'published_at' => now(),
+        ]);
+        Cache::forget('home:v2:shared');
+        Cache::forget('home:v2:catalog');
+        Cache::forget('home:v3:storylens');
+
+        $this->artisan('home:warm')->assertSuccessful();
+
+        $this->assertTrue(Cache::has('home:v2:shared'));
+        $this->assertTrue(Cache::has('home:v2:catalog'));
+        $this->assertTrue(Cache::has('illuminate:cache:flexible:created:home:v2:shared'));
+        $this->assertTrue(Cache::has('illuminate:cache:flexible:created:home:v2:catalog'));
+        $sharedCreatedAt = Cache::get('illuminate:cache:flexible:created:home:v2:shared');
+
+        Article::create([
+            'source_id' => $source->id, 'category_id' => $category->id, 'title' => 'Tin xuất hiện sau khi warm', 'slug' => 'tin-xuat-hien-sau-khi-warm',
+            'description' => 'Mô tả mới', 'image_url' => 'https://example.com/b.jpg',
+            'original_url' => 'https://example.com/b', 'published_at' => now()->addSecond(),
+        ]);
+
+        $this->get('/')->assertOk()
+            ->assertSee('Tin đã được làm ấm')
+            ->assertDontSee('Tin xuất hiện sau khi warm');
+
+        $this->assertSame($sharedCreatedAt, Cache::get('illuminate:cache:flexible:created:home:v2:shared'));
+    }
 }
