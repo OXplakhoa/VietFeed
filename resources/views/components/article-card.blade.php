@@ -21,7 +21,7 @@
         <span class="category-badge">{{ $article->category_name }}</span>
         @endif
         <h3 class="article-card-title">
-            <a href="{{ route('articles.show', $article->slug) }}">{{ $article->title }}</a>
+            <a href="{{ route('articles.show', $article->slug) }}"{!! $article->langAttr() !!}>{{ $article->title }}</a>
         </h3>
         <div class="article-card-meta">
             <span>{{ $article->publisher_name ?: $article->source_name }}</span>

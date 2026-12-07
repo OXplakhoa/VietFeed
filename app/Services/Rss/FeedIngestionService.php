@@ -360,7 +360,23 @@ class FeedIngestionService
 
     private function extractDescription(\SimpleXMLElement $item): string
     {
-        return $this->decode(strip_tags((string) $item->description));
+        $html = (string) $item->description;
+
+        // The Guardian sends several paragraphs plus a "Continue reading..." link: the first paragraph is the standfirst.
+        $html = (string) preg_replace('#<a\b[^>]*>\s*Continue reading\W*</a>#iu', '', $html);
+        if (preg_match_all('#<p\b[^>]*>(.*?)</p>#isu', $html, $paragraphs) >= 2) {
+            foreach ($paragraphs[1] as $paragraph) {
+                if (trim(strip_tags($paragraph)) !== '') {
+                    $html = $paragraph;
+                    break;
+                }
+            }
+        }
+
+        // Keep words from neighbouring blocks apart once the tags are gone.
+        $text = strip_tags((string) preg_replace('#<(?:br\s*/?|/p|/li|/div|/h\d)>#i', ' ', $html));
+
+        return (string) preg_replace('/\s+/u', ' ', $this->decode($text));
     }
 
     private function decode(string $raw): string
@@ -377,8 +393,27 @@ class FeedIngestionService
         $namespaces = $item->getNamespaces(true);
         if (isset($namespaces['media'])) {
             $media = $item->children($namespaces['media']);
-            if (isset($media->content['url'])) {
-                return (string) $media->content['url'];
+            // The Guardian lists several sizes and the first is a tiny thumbnail: take the widest.
+            $best = null;
+            $bestWidth = -1;
+            // Plain attributes on a namespaced element must be read through attributes(): $node['url'] looks in the media namespace.
+            foreach ($media->content as $content) {
+                $attrs = $content->attributes();
+                $url = (string) ($attrs['url'] ?? '');
+                $width = (int) ($attrs['width'] ?? 0);
+                if ($url !== '' && $width > $bestWidth) {
+                    $best = $url;
+                    $bestWidth = $width;
+                }
+            }
+            if ($best !== null) {
+                return $best;
+            }
+            // BBC uses media:thumbnail.
+            $thumbnail = isset($media->thumbnail) ? (string) ($media->thumbnail->attributes()['url'] ?? '') : '';
+            if ($thumbnail !== '') {
+                // BBC thumbnails are 240px; its image service serves the same picture at 976px.
+                return (string) preg_replace('#^(https://ichef\.bbci\.co\.uk/(?:ace|news)/standard/)\d+/#', '${1}976/', $thumbnail);
             }
         }
 

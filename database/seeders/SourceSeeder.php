@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Content\Edition;
 use App\Models\Category;
 use App\Models\Source;
 use Illuminate\Database\Seeder;
@@ -231,6 +232,134 @@ class SourceSeeder extends Seeder
                 'category_slug' => 'cong-nghe',
                 'prestige' => 4,
             ],
+
+            // ── Ấn bản Quốc tế: public RSS of international papers (ADR 0001) ──
+            [
+                'name' => 'BBC – Thế giới',
+                'url' => 'https://www.bbc.com',
+                'feed_url' => 'https://feeds.bbci.co.uk/news/world/rss.xml',
+                'logo_url' => null,
+                'category_slug' => 'the-gioi',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'BBC – Kinh doanh',
+                'url' => 'https://www.bbc.com',
+                'feed_url' => 'https://feeds.bbci.co.uk/news/business/rss.xml',
+                'logo_url' => null,
+                'category_slug' => 'kinh-doanh',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'BBC – Công nghệ',
+                'url' => 'https://www.bbc.com',
+                'feed_url' => 'https://feeds.bbci.co.uk/news/technology/rss.xml',
+                'logo_url' => null,
+                'category_slug' => 'cong-nghe',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'BBC – Sức khỏe',
+                'url' => 'https://www.bbc.com',
+                'feed_url' => 'https://feeds.bbci.co.uk/news/health/rss.xml',
+                'logo_url' => null,
+                'category_slug' => 'suc-khoe',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'BBC – Giải trí',
+                'url' => 'https://www.bbc.com',
+                'feed_url' => 'https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml',
+                'logo_url' => null,
+                'category_slug' => 'giai-tri',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'BBC – Thể thao',
+                'url' => 'https://www.bbc.com',
+                'feed_url' => 'https://feeds.bbci.co.uk/sport/rss.xml',
+                'logo_url' => null,
+                'category_slug' => 'the-thao',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'The Guardian – Thế giới',
+                'url' => 'https://www.theguardian.com',
+                'feed_url' => 'https://www.theguardian.com/world/rss',
+                'logo_url' => null,
+                'category_slug' => 'the-gioi',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'The Guardian – Công nghệ',
+                'url' => 'https://www.theguardian.com',
+                'feed_url' => 'https://www.theguardian.com/technology/rss',
+                'logo_url' => null,
+                'category_slug' => 'cong-nghe',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'The Guardian – Kinh doanh',
+                'url' => 'https://www.theguardian.com',
+                'feed_url' => 'https://www.theguardian.com/business/rss',
+                'logo_url' => null,
+                'category_slug' => 'kinh-doanh',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'The Guardian – Thể thao',
+                'url' => 'https://www.theguardian.com',
+                'feed_url' => 'https://www.theguardian.com/sport/rss',
+                'logo_url' => null,
+                'category_slug' => 'the-thao',
+                'prestige' => 4,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'The Guardian – Giáo dục',
+                'url' => 'https://www.theguardian.com',
+                'feed_url' => 'https://www.theguardian.com/education/rss',
+                'logo_url' => null,
+                'category_slug' => 'giao-duc',
+                'prestige' => 4,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'The New York Times – Thế giới',
+                'url' => 'https://www.nytimes.com',
+                'feed_url' => 'https://rss.nytimes.com/services/xml/rss/nyt/World.xml',
+                'logo_url' => null,
+                'category_slug' => 'the-gioi',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'The New York Times – Công nghệ',
+                'url' => 'https://www.nytimes.com',
+                'feed_url' => 'https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml',
+                'logo_url' => null,
+                'category_slug' => 'cong-nghe',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
+            [
+                'name' => 'The New York Times – Sức khỏe',
+                'url' => 'https://www.nytimes.com',
+                'feed_url' => 'https://rss.nytimes.com/services/xml/rss/nyt/Health.xml',
+                'logo_url' => null,
+                'category_slug' => 'suc-khoe',
+                'prestige' => 5,
+                'edition' => Edition::QUOC_TE,
+            ],
         ];
 
         foreach ($sources as $data) {
@@ -248,6 +377,7 @@ class SourceSeeder extends Seeder
                     'category_id' => $categoryId,
                     'is_active' => true,
                     'prestige' => $data['prestige'] ?? 3,
+                    'edition' => $data['edition'] ?? Edition::VIET_NAM,
                 ]
             );
         }

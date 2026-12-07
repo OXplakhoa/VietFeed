@@ -3,20 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Content\ArticleCounts;
+use App\Content\HomeEdition;
 use App\Models\Article;
 use App\Models\Category;
-use App\Models\Source;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 class CategoryController extends Controller
 {
+    public function __construct(private HomeEdition $edition) {}
+
     public function show(string $slug)
     {
         $category = Category::active()->where('slug', $slug)->firstOrFail();
 
         $articles = Article::where('category_id', $category->id)
-            ->whereIn('source_id', Source::active()->pluck('id'))
+            ->whereIn('source_id', array_keys($this->edition->catalog()['sources']))
             ->with(['source', 'category'])
             ->latest('published_at')
             ->paginate(12);

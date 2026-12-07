@@ -19,6 +19,7 @@ use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\BoostController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CommentController;
+use App\Http\Controllers\EditionController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\ProfileController;
@@ -48,6 +49,7 @@ Route::get('/stories/{story}', [StoryController::class, 'show'])->whereUuid('sto
 Route::get('/stories/{story}/sections', [StoryController::class, 'sections'])->whereUuid('story')->name('stories.sections');
 Route::view('/dieu-khoan', 'legal.terms')->middleware('throttle:public-pages')->name('terms');
 Route::view('/quyen-rieng-tu', 'legal.privacy')->middleware('throttle:public-pages')->name('privacy');
+Route::post('/an-ban', [EditionController::class, 'update'])->middleware('throttle:public-pages')->name('edition.switch');
 
 // Banned page
 Route::get('/banned', function () {

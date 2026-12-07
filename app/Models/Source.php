@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Content\Edition;
 use App\Models\Concerns\NormalizesConfigTypes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -36,6 +37,7 @@ class Source extends Model
         'category_id',
         'is_active',
         'prestige',
+        'edition',
         'last_fetched_at',
         'last_fetch_outcome',
         'last_error_type',
@@ -69,6 +71,16 @@ class Source extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * Sources of one edition. Older Vietnamese rows have no `edition` field, so Việt Nam means "not Quốc tế".
+     */
+    public function scopeOfEdition(Builder $query, string $edition): Builder
+    {
+        return $edition === Edition::QUOC_TE
+            ? $query->where('edition', Edition::QUOC_TE)
+            : $query->where('edition', '!=', Edition::QUOC_TE);
     }
 
     public function category()

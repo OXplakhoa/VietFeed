@@ -45,7 +45,21 @@
             </div>
         </div>
 
-        <p class="vf-mast__folio">{{ $vfFolio }} <span aria-hidden="true">·</span> Ấn bản Việt Nam</p>
+        @php $vfEdition = $currentEdition ?? \App\Content\Edition::VIET_NAM; @endphp
+        <div class="vf-mast__folio">
+            <span>{{ $vfFolio }}</span>
+            <span class="vf-mast__dot" aria-hidden="true">·</span>
+            <form method="POST" action="{{ route('edition.switch') }}" class="vf-edition" aria-label="Chọn ấn bản">
+                @csrf
+                <input type="hidden" name="back" value="{{ request()->getRequestUri() }}">
+                <span class="vf-edition__label">Ấn bản</span>
+                @foreach(\App\Content\Edition::LABELS as $vfKey => $vfLabel)
+                    <button type="submit" name="edition" value="{{ $vfKey }}"
+                            class="vf-edition__opt {{ $vfEdition === $vfKey ? 'is-on' : '' }}"
+                            aria-pressed="{{ $vfEdition === $vfKey ? 'true' : 'false' }}">{{ $vfLabel }}</button>
+                @endforeach
+            </form>
+        </div>
         <span class="vf-mast__sentinel" id="vf-mast-sentinel" aria-hidden="true"></span>
 
         @unless(request()->routeIs('admin.*'))

@@ -36,7 +36,7 @@
     <script type="speculationrules">
     {"prefetch":[{"where":{"and":[
         {"href_matches":"/*"},
-        {"not":{"href_matches":["/articles/*","/api/*","/logout","/billing/*","/admin/*","/stripe/*","/auth/*","/email/*","/account/*","/stories/*","/verify-email/*","/reset-password/*","/dashboard"]}},
+        {"not":{"href_matches":["/articles/*","/api/*","/logout","/an-ban","/billing/*","/admin/*","/stripe/*","/auth/*","/email/*","/account/*","/stories/*","/verify-email/*","/reset-password/*","/dashboard"]}},
         {"not":{"selector_matches":"[data-no-prefetch], [rel~=nofollow]"}}
     ]},"eagerness":"moderate"}]}
     </script>
@@ -190,11 +190,14 @@
         <div>
             <h3>Các tờ báo</h3>
             <ul class="vf-foot-list">
-                <li><a href="https://vnexpress.net" target="_blank" rel="noopener noreferrer">VnExpress</a></li>
-                <li><a href="https://tuoitre.vn" target="_blank" rel="noopener noreferrer">Tuổi Trẻ</a></li>
-                <li><a href="https://thanhnien.vn" target="_blank" rel="noopener noreferrer">Thanh Niên</a></li>
-                <li><a href="https://dantri.com.vn" target="_blank" rel="noopener noreferrer">Dân Trí</a></li>
-                <li><a href="https://vietnamnet.vn" target="_blank" rel="noopener noreferrer">VietNamNet</a></li>
+                @php
+                    $vfPapers = ($currentEdition ?? null) === \App\Content\Edition::QUOC_TE
+                        ? ['https://www.bbc.com' => 'BBC', 'https://www.theguardian.com' => 'The Guardian', 'https://www.nytimes.com' => 'The New York Times']
+                        : ['https://vnexpress.net' => 'VnExpress', 'https://tuoitre.vn' => 'Tuổi Trẻ', 'https://thanhnien.vn' => 'Thanh Niên', 'https://dantri.com.vn' => 'Dân Trí', 'https://vietnamnet.vn' => 'VietNamNet'];
+                @endphp
+                @foreach($vfPapers as $vfHref => $vfPaper)
+                    <li><a href="{{ $vfHref }}" target="_blank" rel="noopener noreferrer">{{ $vfPaper }}</a></li>
+                @endforeach
             </ul>
         </div>
     </div>

@@ -12,6 +12,30 @@
     ];
 @endphp
 
+@php $editionNow = app(\App\Content\Edition::class)->current(); @endphp
+<section class="vf-p-panel" aria-labelledby="edition-heading">
+    <div class="vf-p-panel__head">
+        <div>
+            <p class="vf-p-eyebrow">Ấn bản</p>
+            <h2 class="vf-p-heading" id="edition-heading">Bạn muốn đọc ấn bản nào?</h2>
+            <p class="vf-p-lead">
+                Ấn bản Việt Nam tổng hợp báo chí trong nước. Ấn bản Quốc tế mang đến tin từ BBC, The Guardian và The New York Times, giữ nguyên tiêu đề tiếng Anh.
+            </p>
+        </div>
+    </div>
+    <form method="POST" action="{{ route('edition.switch') }}" class="vf-p-actions">
+        @csrf
+        <input type="hidden" name="back" value="{{ route('profile.edit', ['tab' => 'so-thich'], false) }}">
+        @foreach(\App\Content\Edition::LABELS as $key => $label)
+            <button type="submit" name="edition" value="{{ $key }}"
+                    class="vf-p-btn {{ $editionNow === $key ? 'vf-p-btn--primary' : 'vf-p-btn--ghost' }}"
+                    aria-pressed="{{ $editionNow === $key ? 'true' : 'false' }}">
+                @if($editionNow === $key)<i class="bi bi-check2" aria-hidden="true"></i>@endif{{ $label }}
+            </button>
+        @endforeach
+    </form>
+</section>
+
 <section class="vf-p-panel" aria-labelledby="preferences-heading">
     <div class="vf-p-panel__head">
         <div>

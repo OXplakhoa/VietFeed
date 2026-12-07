@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Content\Edition;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Support\Str;
 use MongoDB\Laravel\Eloquent\Model;
@@ -43,6 +44,15 @@ class Article extends Model
             'published_at' => 'datetime',
             'reading_minutes' => 'integer',
         ];
+    }
+
+    /**
+     * ` lang="en"` for stories from the Quốc tế edition (published in English), so screen readers
+     * and hyphenation use the right language; empty for Vietnamese stories.
+     */
+    public function langAttr(): string
+    {
+        return ($this->source?->edition ?? null) === Edition::QUOC_TE ? ' lang="en"' : '';
     }
 
     public function source()
