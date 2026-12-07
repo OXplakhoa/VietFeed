@@ -35,11 +35,11 @@ Route::post('/stripe/webhook', [BillingController::class, 'webhook'])
     ->withoutMiddleware('web')->name('stripe.webhook');
 
 // ── Public routes ──────────────────────────────────────────────
-Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/', [HomeController::class, 'index'])->middleware('throttle:public-pages')->name('home');
 Route::get('/articles', [ArticleController::class, 'index'])->name('articles.index');
 Route::get('/articles/{slug}', [ArticleController::class, 'show'])->name('articles.show');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
-Route::get('/search', [SearchController::class, 'index'])->name('search');
+Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:public-pages')->name('search');
 Route::get('/pricing', [BillingController::class, 'pricing'])->name('pricing');
 Route::get('/stories/{story}', [StoryController::class, 'show'])->whereUuid('story')->name('stories.show');
 Route::get('/stories/{story}/sections', [StoryController::class, 'sections'])->whereUuid('story')->name('stories.sections');
@@ -52,9 +52,9 @@ Route::get('/banned', function () {
 })->middleware('auth')->name('sanctions.banned');
 
 // ── AJAX API routes (no auth required for search) ──────────────
-Route::get('/api/live-search', [SearchController::class, 'liveSearch'])->name('search.live');
-Route::get('/api/articles', [HomeController::class, 'loadMore'])->name('api.articles.load');
-Route::get('/api/ticker', [TickerController::class, 'index'])->name('api.ticker');
+Route::get('/api/live-search', [SearchController::class, 'liveSearch'])->middleware('throttle:public-search')->name('search.live');
+Route::get('/api/articles', [HomeController::class, 'loadMore'])->middleware('throttle:public-feed')->name('api.articles.load');
+Route::get('/api/ticker', [TickerController::class, 'index'])->middleware('throttle:public-ticker')->name('api.ticker');
 
 // ── Auth-only (controller handles its own verified check for friendlier UX) ──
 Route::middleware('auth')->group(function () {

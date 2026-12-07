@@ -1,7 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.add('vf-page-ready');
     initDarkMode();
-    initNavbarScroll();
+    initMasthead();
+    initSearchOverlay();
     initBookmarkToggle();
     initBoostToggle();
     initLiveSearch();
@@ -36,46 +37,64 @@ function initDarkMode() {
     }
 }
 
-// ── Auto-Hide Navbar + sticky category tabs ────────────────────
-function initNavbarScroll() {
-    const navbar = document.querySelector('.vf-navbar');
-    const tabs   = document.querySelector('.category-tabs-bar');
-    if (!navbar) return;
+// ── Masthead hand-off (DESIGN.md › Interaction) ────────────────
+// The nameplate scrolls away; once it is gone the compact bar (search · wordmark ·
+// account) fades in. The section row never comes back on scroll-up.
+function initMasthead() {
+    const bar = document.getElementById('vf-bar');
+    const sentinel = document.getElementById('vf-mast-sentinel');
+    if (!bar || !sentinel || !('IntersectionObserver' in window)) return;
 
-    let lastScrollY = window.scrollY;
-    let ticking     = false;
+    new IntersectionObserver(([entry]) => {
+        const on = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+        bar.classList.toggle('is-on', on);
+        bar.inert = !on;
+    }).observe(sentinel);
+}
 
-    const syncNavbarState = () => {
-        const y               = window.scrollY;
-        const delta           = y - lastScrollY;
-        const collapseStartAt = navbar.offsetHeight;
+// ── Search overlay ("/" opens it instantly; keyboard actions are not animated) ──
+function initSearchOverlay() {
+    const box = document.getElementById('vf-search');
+    const input = document.getElementById('live-search-input');
+    if (!box || !input) return;
+    let returnTo = null;
+    let hideTimer;
+    // aria-modal: everything behind the overlay is inert while searching (the bar's state belongs to the scroll observer).
+    const behind = () => [...document.body.children].filter(el => el !== box && el.tagName !== 'SCRIPT');
 
-        document.documentElement.style.setProperty('--vf-navbar-height', `${collapseStartAt}px`);
-        navbar.classList.toggle('scrolled', y > 50);
-
-        if (y <= collapseStartAt) {
-            navbar.classList.remove('navbar-hidden');
-            tabs?.classList.remove('navbar-collapsed');
-        } else if (delta > 0) {
-            navbar.classList.add('navbar-hidden');
-            tabs?.classList.add('navbar-collapsed');
-        } else if (delta < 0) {
-            navbar.classList.remove('navbar-hidden');
-            tabs?.classList.remove('navbar-collapsed');
-        }
-
-        lastScrollY = y;
-        ticking = false;
+    const open = (instant) => {
+        clearTimeout(hideTimer);
+        returnTo = document.activeElement;
+        box.hidden = false;
+        box.classList.toggle('is-instant', !!instant);
+        void box.offsetWidth; // commit the hidden→shown frame so the fade runs
+        box.classList.add('is-open');
+        behind().forEach(el => { el.inert = true; });
+        input.focus({ preventScroll: true });
+        input.select();
+        document.documentElement.classList.add('vf-search-open');
+    };
+    const close = (instant) => {
+        box.classList.toggle('is-instant', !!instant);
+        box.classList.remove('is-open');
+        document.documentElement.classList.remove('vf-search-open');
+        behind().forEach(el => { el.inert = el.id === 'vf-bar' && !el.classList.contains('is-on'); });
+        const done = () => { box.hidden = true; };
+        clearTimeout(hideTimer);
+        if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else hideTimer = setTimeout(done, 160);
+        returnTo?.focus?.({ preventScroll: true });
     };
 
-    window.addEventListener('scroll', () => {
-        if (ticking) return;
-        ticking = true;
-        requestAnimationFrame(syncNavbarState);
-    }, { passive: true });
-
-    window.addEventListener('resize', syncNavbarState, { passive: true });
-    syncNavbarState();
+    document.querySelectorAll('[data-search-open]').forEach(b => b.addEventListener('click', () => open(false)));
+    box.querySelector('[data-search-close]')?.addEventListener('click', () => close(false));
+    box.addEventListener('click', e => { if (e.target === box) close(false); });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !box.hidden) { e.preventDefault(); close(true); return; }
+        if (e.key === '/' && box.hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea, select, [contenteditable="true"]')) {
+            e.preventDefault();
+            open(true);
+        }
+    });
 }
 
 // ── Bookmark Toggle (AJAX) ─────────────────────────────────────
@@ -290,6 +309,7 @@ function initInfiniteScroll() {
 
         try {
             const res  = await fetch(`/api/articles?page=${page}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!res.ok) { skeletons.forEach(s => s.remove()); loading = false; return; }
             const data = await res.json();
             skeletons.forEach(s => s.remove());
 
@@ -511,9 +531,8 @@ function initTicker() {
 
     renderTicker(_tickerData);
 
-    // Fire immediately, then poll every 60s
-    _pollTicker();
-    setInterval(_pollTicker, 60_000);
+    // The page already carries fresh data; poll every 60s only while the tab is visible.
+    setInterval(() => { if (!document.hidden) _pollTicker(); }, 60_000);
 
     document.querySelectorAll('.vf-ticker-pill').forEach(pill => {
         pill.addEventListener('click', () => _toggleTickerPopover(pill));
@@ -539,6 +558,7 @@ function initTicker() {
 async function _pollTicker() {
     try {
         const res  = await fetch('/api/ticker', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!res.ok) return;
         const data = await res.json();
         _flashTickerChanges(_tickerData, data);
         _tickerData = data;
@@ -574,6 +594,8 @@ function _renderPill(metric, d) {
 
     if (valueEl)   valueEl.textContent  = metric === 'usd' ? _fmtVND(d.value) : _fmtGold(d.sell);
     if (deltaSpan) deltaSpan.textContent = (d.delta_pct >= 0 ? '+' : '') + (d.delta_pct ?? 0).toFixed(2) + '%';
+    // Hide what's weak: a flat day shows no "+0.00%" (DESIGN.md › Copy).
+    pill.querySelector('.vf-ticker-pill__delta')?.toggleAttribute('hidden', Math.abs(d.delta_pct ?? 0) < 0.005);
     if (arrowIcon) arrowIcon.className  = `vf-ticker-arrow bi bi-arrow-${d.trend === 'up' ? 'up' : 'down'}-short`;
 
     _drawSparkline(pill.querySelector('.vf-ticker-spark'), d.history, 48, 20, 2.5);

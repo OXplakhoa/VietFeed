@@ -30,7 +30,7 @@
                 ['name' => 'Khách', 'quota' => '5 lượt/ngày', 'note' => 'Theo phiên trình duyệt, đặt lại lúc nửa đêm Việt Nam.'],
                 ['name' => 'Tài khoản', 'quota' => '8 lượt/ngày', 'note' => 'Đăng ký tài khoản để giữ lượt mở theo người dùng.'],
                 ['name' => 'Đã xác minh', 'quota' => '15 lượt/5 giờ', 'note' => 'Cửa sổ cuộn 5 giờ cho người dùng đã xác minh email.'],
-                ['name' => 'Pro', 'quota' => 'Không giới hạn', 'note' => 'Nâng cấp qua Stripe sandbox; quản lý/hủy trong Billing Portal.'],
+                ['name' => 'Pro', 'quota' => 'Không giới hạn', 'note' => 'Đọc không giới hạn; quản lý hoặc hủy gói bất cứ lúc nào.'],
             ] as $tier)
             <div class="col-md-6">
                 <div class="h-100 p-3" style="background:var(--surface);border:1px solid var(--border);border-radius:14px">
@@ -48,7 +48,7 @@
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <div>
                     <h5 class="serif mb-1" style="color:var(--text)">VietFeed Pro</h5>
-                    <p class="mb-0" style="color:var(--text-muted);font-size:.9rem">Mở bài không giới hạn qua Stripe sandbox.</p>
+                    <p class="mb-0" style="color:var(--text-muted);font-size:.9rem">Đọc không giới hạn, hủy bất cứ lúc nào.</p>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
                     @if(auth()->user()->isPro() || $paymentFailed)
