@@ -28,6 +28,9 @@
             @if($article->published_at)
                 <span class="sep">{{ $article->published_at->diffForHumans() }}</span>
             @endif
+            @if($article->reading_time)
+                <span class="sep">{{ $article->reading_time }}&nbsp;phút đọc</span>
+            @endif
             <button class="boost-btn {{ $boosted ? 'active' : '' }}"
                     data-article-id="{{ $article->id }}"
                     @guest data-login-url="{{ route('login') }}" @endguest

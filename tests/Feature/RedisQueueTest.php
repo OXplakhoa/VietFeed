@@ -131,7 +131,8 @@ class RedisQueueTest extends TestCase
         $this->assertSame($job->attempt->id, $log->attempt_id);
         $this->assertSame('success', $log->status);
         $this->assertSame(2, (int) $log->items_found);
-        $this->assertSame(0, Queue::size());
+        // The fetch job itself is gone; each new article queued one reading-time measurement.
+        $this->assertSame(2, Queue::size());
         $this->assertSame([], app('queue.failer')->all()); // Gate 9.5 slice 5: failed jobs live in MongoDB
     }
 

@@ -24,7 +24,7 @@ class NoInternalCopyTest extends TestCase
         }
     }
 
-    public function test_home_and_latest_omit_reading_time_copy(): void
+    public function test_home_and_latest_omit_reading_time_when_unknown(): void
     {
         $category = Category::create(['name' => 'Thời sự', 'slug' => 'thoi-su']);
         $source = Source::create([
@@ -44,6 +44,7 @@ class NoInternalCopyTest extends TestCase
             'image_url' => 'https://vnexpress.net/img.jpg',
             'original_url' => 'https://vnexpress.net/bai-viet',
             'published_at' => now(),
+            'reading_minutes' => null,
         ]);
         Cache::forget('home:v2:shared');
         Cache::forget('home:v2:catalog');

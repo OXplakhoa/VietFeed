@@ -36,7 +36,9 @@
                     @if($article->published_at)
                     <span><i class="bi bi-clock me-1"></i>{{ $article->published_at->format('d/m/Y H:i') }}</span>
                     @endif
-                    <span><i class="bi bi-book me-1"></i>{{ $article->reading_time }} phút đọc</span>
+                    @if($article->reading_time)
+                    <span><i class="bi bi-book me-1"></i>{{ $article->reading_time }}&nbsp;phút đọc</span>
+                    @endif
                     <span><i class="bi bi-bookmark me-1"></i>{{ $article->bookmarks_count }} lượt lưu</span>
                     <span><i class="bi bi-lightning-charge me-1"></i><span class="boost-count">{{ $article->boosts_count }}</span> Boost</span>
                     @if(isset($readingPassAllowance) && $readingPassAllowance['limit'] !== -1)

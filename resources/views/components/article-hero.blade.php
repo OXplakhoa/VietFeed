@@ -16,6 +16,9 @@
             @if($article->published_at)
                 &middot; {{ $article->published_at->diffForHumans() }}
             @endif
+            @if($article->reading_time)
+                &middot; {{ $article->reading_time }}&nbsp;phút đọc
+            @endif
         </div>
     </div>
 </a>
