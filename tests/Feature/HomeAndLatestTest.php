@@ -35,7 +35,7 @@ class HomeAndLatestTest extends TestCase
             'published_at' => now(),
         ]);
         Cache::forget('home:v2:shared');
-        Cache::forget('home:v2:storylens');
+        Cache::forget('home:v3:storylens');
         Cache::forget('home:v2:catalog');
 
         $this->get('/')
@@ -97,7 +97,7 @@ class HomeAndLatestTest extends TestCase
             'updated_at' => now()->subMinutes(5),
         ]);
         Cache::forget('home:v2:shared');
-        Cache::forget('home:v2:storylens');
+        Cache::forget('home:v3:storylens');
         Cache::forget('home:v2:catalog');
 
         $this->get('/')
@@ -122,7 +122,7 @@ class HomeAndLatestTest extends TestCase
             'updated_at' => now()->addMinute(),
         ]);
         Cache::forget('home:v2:shared');
-        Cache::forget('home:v2:storylens');
+        Cache::forget('home:v3:storylens');
 
         $this->get('/')
             ->assertOk()
@@ -139,7 +139,7 @@ class HomeAndLatestTest extends TestCase
             'updated_at' => now()->addMinutes(2),
         ]);
         Cache::forget('home:v2:shared');
-        Cache::forget('home:v2:storylens');
+        Cache::forget('home:v3:storylens');
 
         $this->get('/')
             ->assertOk()
@@ -174,7 +174,7 @@ class HomeAndLatestTest extends TestCase
             'published_at' => now(),
         ]);
         Cache::forget('home:v2:shared');
-        Cache::forget('home:v2:storylens');
+        Cache::forget('home:v3:storylens');
         Cache::forget('home:v2:catalog');
 
         $this->get('/')
@@ -231,7 +231,7 @@ class HomeAndLatestTest extends TestCase
             'published_at' => now()->subMinute(),
         ]);
         Cache::forget('home:v2:shared');
-        Cache::forget('home:v2:storylens');
+        Cache::forget('home:v3:storylens');
         Cache::forget('home:v2:catalog');
 
         $this->get('/moi-nhat')
