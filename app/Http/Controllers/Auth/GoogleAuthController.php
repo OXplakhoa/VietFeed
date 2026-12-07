@@ -78,6 +78,7 @@ class GoogleAuthController extends Controller
                     'google_id' => $googleId,
                     'email_verified_at' => now(),
                 ]);
+                $user->forceFill(['has_password' => false])->save();
             } else {
                 $updates = [];
                 if ($googleUser->getAvatar()) {

@@ -22,6 +22,8 @@ use App\Http\Controllers\CommentController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfileDevicesController;
+use App\Http\Controllers\ProfileEmailController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SanctionAppealController;
 use App\Http\Controllers\SearchController;
@@ -79,6 +81,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::post('/profile/email/old-code', [ProfileEmailController::class, 'requestOldCode'])->middleware('throttle:6,1,profile-email-old')->name('profile.email.old-code');
+    Route::post('/profile/email/request', [ProfileEmailController::class, 'requestChange'])->middleware('throttle:6,1,profile-email-request')->name('profile.email.request');
+    Route::post('/profile/email/confirm', [ProfileEmailController::class, 'confirmChange'])->middleware('throttle:10,1,profile-email-confirm')->name('profile.email.confirm');
+    Route::post('/profile/email/cancel', [ProfileEmailController::class, 'cancelChange'])->name('profile.email.cancel');
+    Route::post('/profile/devices/logout-others', [ProfileDevicesController::class, 'destroyOthers'])->middleware('throttle:6,1,profile-devices')->name('profile.devices.logout-others');
 });
 
 Route::get('/dashboard', function () {

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\ApiTokens\ApiTokenService;
 use App\ApiTokens\TokenException;
+use App\Auth\UserSessionIndex;
 use App\Authorization\Permissions;
 use App\Http\Middleware\ApiBearer;
 use App\Interaction\InteractionStream;
@@ -1111,7 +1112,8 @@ class ApiTokensTest extends TestCase
         $this->assertSame(0, Sanction::count());
         $this->assertEquals($beforeComment, $comment->fresh()->getAttributes()); // Gate 9.5: comment on Mongo, same reason as below
         $this->assertEquals($beforeReport, $report->fresh()->getAttributes()); // Gate 9b: Mongo dates hydrate as new Carbon instances
-        $this->assertSame(count($beforeTokens), count($redis->keys('*')));
+        // The signed-in admin's device list (user-sessions:*) is written by every request; it is not ban state.
+        $this->assertSame(count($beforeTokens), count(array_filter($redis->keys('*'), fn ($k) => ! str_contains($k, UserSessionIndex::PREFIX))));
         foreach ($beforeTokens as $key => $value) {
             $this->assertSame($value, $redis->dump($key));
         }
