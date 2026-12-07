@@ -79,6 +79,14 @@ class Article extends Model
         return Attribute::make(get: fn () => $this->source?->name ?? $this->source_snapshot['name'] ?? '—');
     }
 
+    protected function publisherName(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->source?->publisher
+                ?? Source::publisherOf((string) ($this->source_snapshot['name'] ?? '')),
+        );
+    }
+
     protected function categoryName(): Attribute
     {
         return Attribute::make(get: fn () => $this->category?->name ?? $this->category_snapshot['name'] ?? '—');

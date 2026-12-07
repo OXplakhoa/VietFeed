@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\NormalizesConfigTypes;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Support\Str;
 use MongoDB\Laravel\Eloquent\Model;
 
@@ -78,6 +79,23 @@ class Source extends Model
     public function articles()
     {
         return $this->hasMany(Article::class, 'source_id', '_id');
+    }
+
+    public static function publisherOf(string $name): string
+    {
+        $trimmed = trim($name);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        return trim(explode(' – ', $trimmed, 2)[0]);
+    }
+
+    protected function publisher(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => self::publisherOf((string) ($this->name ?? '')),
+        );
     }
 
     public function getHealthStatusAttribute(): string

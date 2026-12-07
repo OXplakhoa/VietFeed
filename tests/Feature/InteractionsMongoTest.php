@@ -389,7 +389,7 @@ class InteractionsMongoTest extends TestCase
     // The home page caches its shared parts for a minute; this test changes boosts between requests.
     private function freshHome()
     {
-        Cache::forget('home:v1:shared');
+        Cache::forget('home:v2:shared');
 
         return $this->get('/');
     }

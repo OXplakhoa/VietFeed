@@ -1,0 +1,22 @@
+<x-app-layout>
+    <x-slot name="title">Quyền riêng tư — VietFeed</x-slot>
+
+    <div class="container-xl">
+        <article class="vf-prose">
+            <h1>Quyền riêng tư</h1>
+            <p class="vf-prose__lead">VietFeed chỉ lưu những thông tin thực sự cần thiết để vận hành tài khoản và trải nghiệm đọc báo của bạn.</p>
+
+            <h2>1. Thông tin chúng tôi lưu khi bạn có tài khoản</h2>
+            <p>Khi bạn đăng ký và sử dụng tài khoản VietFeed, chúng tôi lưu: địa chỉ email, tên hiển thị, danh sách bài viết đã lưu, các bình luận bạn đăng, những chuyên mục bạn chọn quan tâm, cùng trạng thái lượt đọc và gói Pro của bạn. Nếu bạn chỉ ghé đọc mà không đăng nhập, VietFeed không yêu cầu thông tin cá nhân nào.</p>
+
+            <h2>2. Email và thanh toán qua bên thứ ba</h2>
+            <p>Các thư xác minh tài khoản, đặt lại mật khẩu và thông báo tài khoản được gửi qua dịch vụ gửi thư Brevo — chúng tôi chỉ chuyển địa chỉ email và nội dung thư cần gửi. Khi bạn nâng cấp lên gói Pro, toàn bộ quy trình thanh toán do Stripe xử lý trực tiếp; số thẻ ngân hàng của bạn không bao giờ đi qua hay lưu trên máy chủ của VietFeed.</p>
+
+            <h2>3. Quyền kiểm soát và xóa tài khoản</h2>
+            <p>Bạn có thể xem, cập nhật thông tin cá nhân hoặc chọn xóa tài khoản ngay tại trang Hồ sơ (sau khi đăng nhập). Khi tài khoản bị xóa, thông tin cá nhân gắn với tài khoản đó sẽ được gỡ bỏ theo quy trình xóa tài khoản của VietFeed.</p>
+
+            <h2>4. Liên hệ</h2>
+            <p>VietFeed là dự án mã nguồn mở phát hành theo giấy phép MIT. Nếu có câu hỏi về dữ liệu cá nhân hoặc quyền riêng tư, bạn có thể gửi phản hồi trực tiếp qua trang <a href="https://github.com/OXplakhoa/VietFeed" target="_blank" rel="noopener noreferrer">GitHub</a> của dự án.</p>
+        </article>
+    </div>
+</x-app-layout>
