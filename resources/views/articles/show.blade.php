@@ -25,7 +25,7 @@
                 <a href="{{ route('categories.show', $article->category->slug) }}" class="category-badge mb-2 d-inline-block">
                     {{ $article->category->name }}
                 </a>
-                <h1 class="serif mb-3" style="font-size:clamp(1.5rem,4vw,2.2rem);font-weight:700;line-height:1.3;color:var(--text)">
+                <h1 class="serif mb-3" style="font-size:clamp(1.5rem,4vw,2.2rem);font-weight:700;line-height:1.3;color:var(--text)"{!! $article->langAttr() !!}>
                     {{ $article->title }}
                 </h1>
 
@@ -54,7 +54,7 @@
 
                 {{-- Description --}}
                 @if($article->description)
-                <div class="article-detail-body mb-4">
+                <div class="article-detail-body mb-4"{!! $article->langAttr() !!}>
                     {!! nl2br(e($article->description)) !!}
                 </div>
                 @endif

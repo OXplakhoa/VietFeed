@@ -28,16 +28,27 @@ class HomeEdition
 
     public const STORYLENS_TTL = 600;
 
-    public function __construct(private Trending $ranking, private StoryLens $storyLens) {}
+    public function __construct(private Trending $ranking, private StoryLens $storyLens, private Edition $edition) {}
 
     /**
-     * Active source metadata and active category ids, cached briefly: every home/feed request needs them.
-     *
-     * @return array{sources: array<string, array{name: string, prestige: int}>, categories: list<string>}
+     * Cache key for one edition. Việt Nam keeps the original keys; Quốc tế gets a suffix.
      */
-    public function catalog(): array
+    public static function key(string $base, string $edition): string
     {
-        return Cache::flexible(self::CATALOG_KEY, [self::TTL, self::TTL * 2], fn () => $this->buildCatalog());
+        return $edition === Edition::QUOC_TE ? "{$base}:{$edition}" : $base;
+    }
+
+    /**
+     * Active source metadata and the active categories those sources cover, for one edition,
+     * cached briefly: every home/feed request (and the section nav) needs them.
+     *
+     * @return array{sources: array<string, array{name: string, prestige: int}>, categories: list<string>, sections: list<string>}
+     */
+    public function catalog(?string $edition = null): array
+    {
+        $edition ??= $this->edition->current();
+
+        return Cache::flexible(self::key(self::CATALOG_KEY, $edition), [self::TTL, self::TTL * 2], fn () => $this->buildCatalog($edition));
     }
 
     /**
@@ -60,13 +71,18 @@ class HomeEdition
      * The non-user-specific part of the home page, computed once per minute and cached as plain
      * ids/scalars (no models): lead, ranked pools, category rows, morning strip, trending, StoryLens and counts.
      */
-    public function shared(): array
+    public function shared(?string $edition = null): array
     {
-        // flexible(): serve the stale copy for up to another minute while one request rebuilds (no stampede).
-        return Cache::flexible(self::SHARED_KEY, [self::TTL, self::TTL * 2], function () {
-            $catalog = $this->catalog();
+        $edition ??= $this->edition->current();
 
-            return $this->buildShared($catalog, $this->storyLens($catalog['sources']));
+        // flexible(): serve the stale copy for up to another minute while one request rebuilds (no stampede).
+        return Cache::flexible(self::key(self::SHARED_KEY, $edition), [self::TTL, self::TTL * 2], function () use ($edition) {
+            $catalog = $this->catalog($edition);
+
+            // StoryLens follows Vietnamese stories only.
+            $storyLens = $edition === Edition::QUOC_TE ? null : $this->storyLens($catalog['sources']);
+
+            return $this->buildShared($catalog, $storyLens);
         });
     }
 
@@ -75,7 +91,7 @@ class HomeEdition
      */
     public function warm(): void
     {
-        $catalog = $this->buildCatalog();
+        $catalog = $this->buildCatalog(Edition::VIET_NAM);
         $this->putFlexible(self::CATALOG_KEY, $catalog, self::TTL * 2);
 
         // StoryLens reads the slower derived stores: refresh it only once its 10 minutes are up.
@@ -90,6 +106,10 @@ class HomeEdition
 
         $shared = $this->buildShared($catalog, $storyLens);
         $this->putFlexible(self::SHARED_KEY, $shared, self::TTL * 2);
+
+        $world = $this->buildCatalog(Edition::QUOC_TE);
+        $this->putFlexible(self::key(self::CATALOG_KEY, Edition::QUOC_TE), $world, self::TTL * 2);
+        $this->putFlexible(self::key(self::SHARED_KEY, Edition::QUOC_TE), $this->buildShared($world, null), self::TTL * 2);
     }
 
     private function putFlexible(string $key, mixed $value, int $staleTtl): void
@@ -101,19 +121,28 @@ class HomeEdition
     }
 
     /**
-     * @return array{sources: array<string, array{name: string, prestige: int}>, categories: list<string>}
+     * @return array{sources: array<string, array{name: string, prestige: int}>, categories: list<string>, sections: list<string>}
      */
-    private function buildCatalog(): array
+    private function buildCatalog(string $edition): array
     {
+        $sources = Source::active()->ofEdition($edition)->get(['_id', 'name', 'prestige', 'category_id']);
+        $categories = Category::active()->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $covered = $sources->pluck('category_id')->map(fn ($id) => (string) $id)->unique()->all();
+
         return [
-            'sources' => Source::active()->get(['_id', 'name', 'prestige'])
+            'sources' => $sources
                 ->mapWithKeys(fn (Source $source) => [
                     (string) $source->getKey() => [
                         'name' => (string) ($source->name ?? ''),
                         'prestige' => (int) ($source->prestige ?? 3),
                     ],
                 ])->all(),
-            'categories' => Category::active()->pluck('id')->all(),
+            'categories' => $categories,
+            // Sections offered in the nav. Quốc tế lists only those its papers cover (no Thời sự),
+            // so the nav never leads to an empty page; Việt Nam keeps every active section.
+            'sections' => $edition === Edition::QUOC_TE
+                ? array_values(array_intersect($categories, $covered))
+                : $categories,
         ];
     }
 

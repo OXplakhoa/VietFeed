@@ -31,10 +31,10 @@
                             @else
                                 <div class="vf-media img-err"></div>
                             @endif
-                            <h2 class="{{ trim($vfHang($lead->title)) }}"><span class="vf-t">{{ $lead->title }}</span></h2>
+                            <h2 class="{{ trim($vfHang($lead->title)) }}"><span class="vf-t"{!! $lead->langAttr() !!}>{{ $lead->title }}</span></h2>
                         </a>
                         @if(filled($lead->description))
-                            <p class="vf-lead__dek">{{ $lead->description }}</p>
+                            <p class="vf-lead__dek"{!! $lead->langAttr() !!}>{{ $lead->description }}</p>
                         @endif
                         <div class="vf-lead__foot">
                             <span class="vf-meta">
@@ -73,9 +73,9 @@
                                 @else
                                     <div class="vf-media img-err"></div>
                                 @endif
-                                <h3 class="{{ trim($vfHang($sideLead->title)) }}"><span class="vf-t">{{ $sideLead->title }}</span></h3>
+                                <h3 class="{{ trim($vfHang($sideLead->title)) }}"><span class="vf-t"{!! $sideLead->langAttr() !!}>{{ $sideLead->title }}</span></h3>
                                 @if(filled($sideLead->description))
-                                    <p>{{ $sideLead->description }}</p>
+                                    <p{!! $sideLead->langAttr() !!}>{{ $sideLead->description }}</p>
                                 @endif
                                 <span class="vf-meta">
                                     @if($sideLead->category)<span class="vf-meta__tag">{{ $sideLead->category->name }}</span>@endif
@@ -88,7 +88,7 @@
                             @foreach($sideArticles->slice(1) as $item)
                                 <a href="{{ route('articles.show', $item->slug) }}" class="vf-si vf-card">
                                     <div>
-                                        <h3 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t">{{ $item->title }}</span></h3>
+                                        <h3 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t"{!! $item->langAttr() !!}>{{ $item->title }}</span></h3>
                                         <span class="vf-meta">
                                             @if($item->category)<span class="vf-meta__tag">{{ $item->category->name }}</span>@endif
                                             @if($item->publisher_name)@if($item->category)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
@@ -120,7 +120,7 @@
                     <div class="container-xl">
                         <div class="vf-morning-head">
                             <h2 id="vf-morning-h">Một buổi sáng, nhiều góc nhìn</h2>
-                            <p>Cùng một ngày mới qua góc nhìn của những tờ báo lớn trong nước.</p>
+                            <p>{{ app(\App\Content\Edition::class)->isInternational() ? 'Cùng một ngày qua góc nhìn của những tờ báo quốc tế.' : 'Cùng một ngày mới qua góc nhìn của những tờ báo lớn trong nước.' }}</p>
                         </div>
                         <ul class="vf-morning-grid" style="--vf-morning-cols: {{ min(5, $morningItems->count()) }}">
                             @foreach($morningItems->take(5) as $row)
@@ -128,7 +128,7 @@
                                 <li class="vf-morning-item">
                                     <a href="{{ route('articles.show', $mArticle->slug) }}" class="vf-card">
                                         <span class="vf-morning-pub">{{ $row['publisher'] }}</span>
-                                        <h3 class="{{ trim($vfHang($mArticle->title)) }}"><span class="vf-t">{{ $mArticle->title }}</span></h3>
+                                        <h3 class="{{ trim($vfHang($mArticle->title)) }}"><span class="vf-t"{!! $mArticle->langAttr() !!}>{{ $mArticle->title }}</span></h3>
                                         <span class="vf-meta">
                                             @if($mArticle->category)<span>{{ $mArticle->category->name }}</span>@endif
                                             @if($mArticle->published_at)@if($mArticle->category)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $mArticle->published_at->diffForHumans() }}</span>@endif
@@ -240,10 +240,10 @@
                                 </div>
                                 <div class="vf-feature-body">
                                     <a href="{{ route('articles.show', $trendLead->slug) }}">
-                                        <h3 class="{{ trim($vfHang($trendLead->title)) }}"><span class="vf-t">{{ $trendLead->title }}</span></h3>
+                                        <h3 class="{{ trim($vfHang($trendLead->title)) }}"><span class="vf-t"{!! $trendLead->langAttr() !!}>{{ $trendLead->title }}</span></h3>
                                     </a>
                                     @if(filled($trendLead->description))
-                                        <p class="vf-dek">{{ $trendLead->description }}</p>
+                                        <p class="vf-dek"{!! $trendLead->langAttr() !!}>{{ $trendLead->description }}</p>
                                     @endif
                                     <div class="vf-feature-foot">
                                         <span class="vf-meta">
@@ -271,10 +271,10 @@
                                             <div>
                                                 <span class="vf-rank">{{ str_pad((string) ($idx + 2), 2, '0', STR_PAD_LEFT) }}</span>
                                                 <a href="{{ route('articles.show', $item->slug) }}">
-                                                    <h4 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t">{{ $item->title }}</span></h4>
+                                                    <h4 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t"{!! $item->langAttr() !!}>{{ $item->title }}</span></h4>
                                                 </a>
                                                 @if(filled($item->description))
-                                                    <p>{{ $item->description }}</p>
+                                                    <p{!! $item->langAttr() !!}>{{ $item->description }}</p>
                                                 @endif
                                                 <span class="vf-meta">
                                                     @if($item->category)<a href="{{ route('categories.show', $item->category->slug) }}" class="vf-meta__tag">{{ $item->category->name }}</a>@endif
@@ -341,9 +341,9 @@
                                         @else
                                             <div class="vf-media img-err"></div>
                                         @endif
-                                        <h3 class="{{ trim($vfHang($cLead->title)) }}"><span class="vf-t">{{ $cLead->title }}</span></h3>
+                                        <h3 class="{{ trim($vfHang($cLead->title)) }}"><span class="vf-t"{!! $cLead->langAttr() !!}>{{ $cLead->title }}</span></h3>
                                         @if(filled($cLead->description))
-                                            <p>{{ $cLead->description }}</p>
+                                            <p{!! $cLead->langAttr() !!}>{{ $cLead->description }}</p>
                                         @endif
                                         <span class="vf-meta">
                                             @if($cLead->publisher_name)<span class="vf-pub">{{ $cLead->publisher_name }}</span>@endif
@@ -358,7 +358,7 @@
                                         @foreach($items->slice(1) as $item)
                                             <a href="{{ route('articles.show', $item->slug) }}" class="vf-si vf-card">
                                                 <div>
-                                                    <h3 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t">{{ $item->title }}</span></h3>
+                                                    <h3 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t"{!! $item->langAttr() !!}>{{ $item->title }}</span></h3>
                                                     <span class="vf-meta">
                                                         @if($item->publisher_name)<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
                                                         @if($item->published_at)@if($item->publisher_name)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
@@ -405,10 +405,10 @@
                                     </div>
                                     <div>
                                         <a href="{{ route('articles.show', $cLead->slug) }}">
-                                            <h3 class="{{ trim($vfHang($cLead->title)) }}"><span class="vf-t">{{ $cLead->title }}</span></h3>
+                                            <h3 class="{{ trim($vfHang($cLead->title)) }}"><span class="vf-t"{!! $cLead->langAttr() !!}>{{ $cLead->title }}</span></h3>
                                         </a>
                                         @if(filled($cLead->description))
-                                            <p>{{ $cLead->description }}</p>
+                                            <p{!! $cLead->langAttr() !!}>{{ $cLead->description }}</p>
                                         @endif
                                         <span class="vf-meta">
                                             @if($cLead->publisher_name)<span class="vf-pub">{{ $cLead->publisher_name }}</span>@endif
@@ -424,7 +424,7 @@
                                         @foreach($stripItems as $item)
                                             <li>
                                                 <a href="{{ route('articles.show', $item->slug) }}" class="vf-card">
-                                                    <h4 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t">{{ $item->title }}</span></h4>
+                                                    <h4 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t"{!! $item->langAttr() !!}>{{ $item->title }}</span></h4>
                                                     <span class="vf-meta">
                                                         @if($item->publisher_name)<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
                                                         @if($item->published_at)@if($item->publisher_name)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
@@ -456,7 +456,7 @@
                                                 @else
                                                     <div class="vf-media img-err"></div>
                                                 @endif
-                                                <h3 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t">{{ $item->title }}</span></h3>
+                                                <h3 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t"{!! $item->langAttr() !!}>{{ $item->title }}</span></h3>
                                                 <span class="vf-meta">
                                                     @if($item->publisher_name)<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
                                                     @if($item->published_at)@if($item->publisher_name)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif
@@ -481,7 +481,7 @@
                                                 @else
                                                     <div class="vf-media img-err"></div>
                                                 @endif
-                                                <h3 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t">{{ $item->title }}</span></h3>
+                                                <h3 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t"{!! $item->langAttr() !!}>{{ $item->title }}</span></h3>
                                                 <span class="vf-meta">
                                                     @if($item->publisher_name)<span class="vf-pub">{{ $item->publisher_name }}</span>@endif
                                                     @if($item->published_at)@if($item->publisher_name)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $item->published_at->diffForHumans() }}</span>@endif

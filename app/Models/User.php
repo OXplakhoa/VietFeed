@@ -75,6 +75,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'email_verified_at',
         'favorite_category_ids',
         'stripe_customer_id',
+        'edition',
     ];
 
     protected $hidden = [

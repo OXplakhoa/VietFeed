@@ -10,7 +10,7 @@
     </div>
     <div class="article-hero-body">
         <span class="category-badge mb-2 d-inline-block">{{ $article->category_name }}</span>
-        <div class="article-hero-title">{{ $article->title }}</div>
+        <div class="article-hero-title"{!! $article->langAttr() !!}>{{ $article->title }}</div>
         <div class="article-hero-meta mt-2">
             {{ $article->publisher_name ?: $article->source_name }}
             @if($article->published_at)

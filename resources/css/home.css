@@ -1443,3 +1443,14 @@ html.js .vf-media.img-err img {
 
 /* Reading time never splits across lines ("4 / phút đọc"). */
 .vf-rt { white-space: nowrap; }
+
+/* Summaries come straight from the papers and some run long: keep every dek to a few lines. */
+.vf-lead__dek,
+.vf-dek,
+.vf-side p {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+}
