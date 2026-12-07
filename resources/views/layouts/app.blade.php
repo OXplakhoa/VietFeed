@@ -4,6 +4,7 @@
     {{-- Apply theme BEFORE any CSS loads to prevent FOUC (flash of dark on light pages, or vice versa) --}}
     <script>
         (function () {
+            document.documentElement.classList.add('js');
             try {
                 var t = localStorage.getItem('vf-theme') || 'dark';
                 document.documentElement.setAttribute('data-theme', t);
@@ -14,7 +15,7 @@
     </script>
 
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? config('app.name', 'VietFeed') }}</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=laravel-2">
@@ -22,7 +23,7 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600..800;1,500..600&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -164,18 +165,42 @@
 
 {{-- Footer --}}
 <footer class="vf-footer" id="vf-footer">
-    <div class="container-xl">
-        <div class="row align-items-center">
-            <div class="col-md-6">
-                <span class="serif fw-bold" style="color:var(--text)">
-                    Viet<span style="color:var(--accent)">Feed</span>
-                </span>
-                <span class="ms-2">— Tin tức chọn lọc mỗi sáng</span>
-            </div>
-            <div class="col-md-6 text-md-end mt-2 mt-md-0">
-                <span>&copy; {{ date('Y') }} OXplakhoa &middot; Mã nguồn mở theo giấy phép MIT</span>
-            </div>
+    <div class="container-xl vf-foot">
+        <div>
+            <p class="vf-wordmark vf-foot__wm">Viet<span>Feed</span></p>
+            <p>Nội dung thuộc về các tờ báo gốc; mỗi bài viết đều dẫn trực tiếp về trang của tờ báo.</p>
         </div>
+        <div>
+            <h3>Chuyên mục</h3>
+            <ul class="vf-foot-cats">
+                @foreach($navigationCategories ?? [] as $cat)
+                    <li><a href="{{ route('categories.show', $cat->slug) }}">{{ $cat->name }}</a></li>
+                @endforeach
+            </ul>
+        </div>
+        <div>
+            <h3>VietFeed</h3>
+            <ul class="vf-foot-list">
+                <li><a href="{{ route('latest') }}">Tin mới nhất</a></li>
+                <li><a href="{{ route('pricing') }}">VietFeed Pro</a></li>
+                <li><a href="{{ route('terms') }}">Điều khoản</a></li>
+                <li><a href="{{ route('privacy') }}">Quyền riêng tư</a></li>
+            </ul>
+        </div>
+        <div>
+            <h3>Các tờ báo</h3>
+            <ul class="vf-foot-list">
+                <li><a href="https://vnexpress.net" target="_blank" rel="noopener noreferrer">VnExpress</a></li>
+                <li><a href="https://tuoitre.vn" target="_blank" rel="noopener noreferrer">Tuổi Trẻ</a></li>
+                <li><a href="https://thanhnien.vn" target="_blank" rel="noopener noreferrer">Thanh Niên</a></li>
+                <li><a href="https://dantri.com.vn" target="_blank" rel="noopener noreferrer">Dân Trí</a></li>
+                <li><a href="https://vietnamnet.vn" target="_blank" rel="noopener noreferrer">VietNamNet</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="container-xl vf-foot-legal">
+        <span>&copy; {{ date('Y') }} OXplakhoa &middot; Mã nguồn mở theo giấy phép MIT</span>
+        <a href="https://github.com/OXplakhoa/VietFeed" target="_blank" rel="noopener noreferrer">GitHub</a>
     </div>
 </footer>
 

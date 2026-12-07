@@ -24,11 +24,10 @@
             <a href="{{ route('articles.show', $article->slug) }}">{{ $article->title }}</a>
         </h3>
         <div class="article-card-meta">
-            <span>{{ $article->source_name }}</span>
+            <span>{{ $article->publisher_name ?: $article->source_name }}</span>
             @if($article->published_at)
                 <span class="sep">{{ $article->published_at->diffForHumans() }}</span>
             @endif
-            <span class="sep">{{ $article->reading_time }} phút</span>
             <button class="boost-btn {{ $boosted ? 'active' : '' }}"
                     data-article-id="{{ $article->id }}"
                     @guest data-login-url="{{ route('login') }}" @endguest
@@ -39,6 +38,7 @@
             @auth
             <button class="bookmark-btn ms-auto {{ $bookmarked ? 'active' : '' }}"
                     data-article-id="{{ $article->id }}"
+                    aria-pressed="{{ $bookmarked ? 'true' : 'false' }}"
                     title="{{ $bookmarked ? 'Bỏ lưu' : 'Lưu bài viết' }}">
                 <i class="bi {{ $bookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}"></i>
             </button>

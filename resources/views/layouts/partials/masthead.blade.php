@@ -53,7 +53,7 @@
             <a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? 'is-active' : '' }}"
                @if(request()->routeIs('home')) aria-current="page" @endif>Trang chủ</a>
             @foreach($navigationCategories as $cat)
-                @php($vfOn = request()->is('categories/'.$cat->slug))
+                @php $vfOn = request()->is('categories/'.$cat->slug); @endphp
                 <a href="{{ route('categories.show', $cat->slug) }}" class="{{ $vfOn ? 'is-active' : '' }}"
                    @if($vfOn) aria-current="page" @endif>{{ $cat->name }}</a>
             @endforeach
