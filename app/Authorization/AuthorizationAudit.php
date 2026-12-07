@@ -5,6 +5,7 @@ namespace App\Authorization;
 use App\Models\User;
 use App\StoryProcessing\CassandraClient;
 use Cassandra\Exception\ValueException;
+use Cassandra\Value\Int32;
 use Cassandra\Value\Timestamp;
 use Cassandra\Value\Uuid;
 use DateTimeImmutable;
@@ -345,8 +346,9 @@ final class AuthorizationAudit
             if ($deadline !== null && hrtime(true) >= $deadline) {
                 return false;
             }
-            $this->client->execute('INSERT INTO '.$keyspace.'.'.self::BY_DAY." (day, $columns) VALUES (?, ?, ?, ?, ?, ?, ?, ?) USING TTL $ttl",
-                [$day, ...$values])->asVoidResult();
+            // TTL as a bind marker so one prepared statement serves every write.
+            $this->client->execute('INSERT INTO '.$keyspace.'.'.self::BY_DAY." (day, $columns) VALUES (?, ?, ?, ?, ?, ?, ?, ?) USING TTL ?",
+                [$day, ...$values, new Int32($ttl)])->asVoidResult();
         }
 
         return true;
