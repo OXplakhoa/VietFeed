@@ -48,8 +48,12 @@ function initSearchHighlight() {
     if (!root) return;
     let terms;
     try { terms = JSON.parse(root.dataset.searchHighlight || '[]'); } catch { return; }
+    markTerms(root.querySelectorAll('.article-card-title, .vf-compare a'), terms);
+}
+
+function markTerms(elements, rawTerms) {
     const norm = (t) => t.normalize('NFC').toLocaleLowerCase();
-    terms = [...new Set(terms.map((t) => norm(String(t)).trim()).filter((t) => t.length >= 1))];
+    const terms = [...new Set((rawTerms || []).map((t) => norm(String(t)).trim()).filter(Boolean))];
     if (!terms.length) return;
     const cjk = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/u;
     const word = /[\p{L}\p{N}]/u;
@@ -67,7 +71,7 @@ function initSearchHighlight() {
                 out.push([i, end]);
             }
         }
-        out.sort((a, b) => a[0] - b[0]);
+        out.sort((x, y) => x[0] - y[0]);
         const merged = [];
         for (const r of out) {
             const last = merged[merged.length - 1];
@@ -77,7 +81,7 @@ function initSearchHighlight() {
         return merged;
     };
 
-    root.querySelectorAll('.article-card-title, .article-card-excerpt, .vf-compare a').forEach((el) => {
+    elements.forEach((el) => {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         const nodes = [];
         while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -87,13 +91,13 @@ function initSearchHighlight() {
             if (!hits.length) return;
             const frag = document.createDocumentFragment();
             let at = 0;
-            for (const [a, b] of hits) {
-                if (a > at) frag.append(text.slice(at, a));
+            for (const [x, y] of hits) {
+                if (x > at) frag.append(text.slice(at, x));
                 const mark = document.createElement('mark');
                 mark.className = 'vf-hl';
-                mark.textContent = text.slice(a, b);
+                mark.textContent = text.slice(x, y);
                 frag.append(mark);
-                at = b;
+                at = y;
             }
             if (at < text.length) frag.append(text.slice(at));
             node.replaceWith(frag);
@@ -431,7 +435,11 @@ function initLiveSearch() {
         timer = setTimeout(async () => {
             try {
                 const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                if (input.value.trim() !== q) return; // a newer query is on its way
                 renderSearchResults(container, await res.json(), q);
+                let terms = [];
+                try { terms = JSON.parse(decodeURIComponent(res.headers.get('X-Search-Terms') || '%5B%5D')); } catch { /* no highlight */ }
+                markTerms(container.querySelectorAll('.ls-title'), terms);
             } catch { container.style.display = 'none'; }
         }, 300);
     });

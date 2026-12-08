@@ -148,6 +148,18 @@ class RankedSearchTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_live_search_ranks_first_then_fills_with_title_like(): void
+    {
+        // Ranked hits first, then LIKE title matches the service did not return (newest first).
+        $this->fakeService([$this->a['new']->id]);
+        $response = $this->getJson('/api/live-search?q='.urlencode('Giá'))->assertOk();
+        $this->assertSame(['Thị trường sáng nay', 'Giá xăng giảm', 'Giá vàng tuần trước'], array_column($response->json(), 'title'));
+        $this->assertContains('giá', json_decode(rawurldecode($response->headers->get('X-Search-Terms')), true));
+
+        Http::fake([self::URL.'/*' => Http::failedConnection()]);
+        $this->assertSame(['Giá xăng giảm', 'Giá vàng tuần trước'], array_column($this->getJson('/api/live-search?q='.urlencode('Giá'))->json(), 'title'));
+    }
+
     public function test_related_articles_use_service_order(): void
     {
         $this->fakeService([], [$this->a['xang']->id, $this->a['old']->id]);

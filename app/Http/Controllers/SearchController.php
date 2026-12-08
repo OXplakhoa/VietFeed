@@ -25,6 +25,8 @@ class SearchController extends Controller
 
     private const COMPARE_K = 10;
 
+    private const LIVE_LIMIT = 6;
+
     public function index(Request $request, RankedSearchClient $ranked)
     {
         $q = trim($request->get('q', ''));
@@ -32,8 +34,7 @@ class SearchController extends Controller
         // Feature flag off: the page behaves exactly like the old LIKE search.
         // Japanese is indexed as kanji/katakana bigrams; hiragana is not indexed, so a
         // query written only in hiragana (and nothing else) stays on LIKE.
-        $hiraganaOnly = preg_match('/\p{Hiragana}/u', $q) && ! preg_match('/[^\p{Hiragana}\s\p{P}ー]/u', $q);
-        $rankable = $ranked->enabled() && ! $hiraganaOnly;
+        $rankable = $ranked->enabled() && ! self::hiraganaOnly($q);
         $requested = $rankable ? $request->get('ranker', 'bm25') : 'like';
         $ranker = array_key_exists($requested, self::RANKERS) ? $requested : 'like';
         $compare = $rankable && $request->boolean('compare');
@@ -95,7 +96,7 @@ class SearchController extends Controller
         ) + ['highlight' => array_values(array_unique($highlight))]);
     }
 
-    public function liveSearch(Request $request)
+    public function liveSearch(Request $request, RankedSearchClient $ranked)
     {
         $q = trim($request->get('q', ''));
 
@@ -103,21 +104,41 @@ class SearchController extends Controller
             return response()->json([]);
         }
 
-        $results = Article::whereIn('category_id', Category::active()->pluck('id'))
-            ->whereIn('source_id', Source::active()->pluck('id'))
-            ->where('title', 'LIKE', "%{$q}%")
-            ->with('category')
-            ->latest('published_at')
-            ->take(6)
-            ->get(['id', 'title', 'slug', 'image_url', 'published_at', 'category_id']);
+        // Ranked first (unaccented "gia vang" finds "Giá vàng"), then LIKE on titles fills
+        // the rest, which also covers a word that is still being typed.
+        $items = collect();
+        $terms = preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($ranked->enabled() && ! self::hiraganaOnly($q)) {
+            $result = $ranked->search($q, 'bm25', self::LIVE_LIMIT * 2);
+            if ($result !== null) {
+                $items = OrderedArticles::load(array_column($result['results'], 'doc_id'))->take(self::LIVE_LIMIT);
+                $terms = [...$terms, ...$result['terms']];
+            }
+        }
+        if ($items->count() < self::LIVE_LIMIT) {
+            $items = $items->concat(Article::with('category')
+                ->whereIn('category_id', Category::active()->pluck('id'))
+                ->whereIn('source_id', Source::active()->pluck('id'))
+                ->whereNotIn('id', $items->pluck('id')->all())
+                ->where('title', 'LIKE', "%{$q}%")
+                ->latest('published_at')
+                ->take(self::LIVE_LIMIT - $items->count())
+                ->get(['id', 'title', 'slug', 'image_url', 'published_at', 'category_id']));
+        }
 
-        return response()->json($results->map(fn ($a) => [
+        return response()->json($items->map(fn ($a) => [
             'title' => $a->title,
             'url' => route('articles.show', $a->slug),
             'image' => $a->image_url,
             'category' => $a->category ? __($a->category->name) : null,
             'date' => $a->published_at?->diffForHumans(),
-        ]));
+        ])->values())->header('X-Search-Terms', rawurlencode(json_encode(array_values(array_unique($terms)), JSON_UNESCAPED_UNICODE)));
+    }
+
+    /** Hiragana is not indexed (Japanese is indexed as kanji/katakana bigrams). */
+    private static function hiraganaOnly(string $q): bool
+    {
+        return preg_match('/\p{Hiragana}/u', $q) && ! preg_match('/[^\p{Hiragana}\s\p{P}ー]/u', $q);
     }
 
     /** The original search: LIKE on title/description, newest first, active sources and categories only. */
