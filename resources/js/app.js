@@ -33,11 +33,73 @@ document.addEventListener('DOMContentLoaded', () => {
     initTicker();
     initStoryLens();
     initProCtaSheen();
+    initSearchHighlight();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
     }
 });
+
+// ── Search: mark the words the index matched inside result titles/summaries.
+//    Works on text nodes only (no HTML injection); whole words for Latin
+//    scripts, any position for Japanese/Chinese.
+function initSearchHighlight() {
+    const root = document.querySelector('[data-search-highlight]');
+    if (!root) return;
+    let terms;
+    try { terms = JSON.parse(root.dataset.searchHighlight || '[]'); } catch { return; }
+    const norm = (t) => t.normalize('NFC').toLocaleLowerCase();
+    terms = [...new Set(terms.map((t) => norm(String(t)).trim()).filter((t) => t.length >= 1))];
+    if (!terms.length) return;
+    const cjk = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/u;
+    const word = /[\p{L}\p{N}]/u;
+
+    const ranges = (text) => {
+        const low = norm(text);
+        // NFC lower-casing keeps length for the scripts we index; bail out if not.
+        if (low.length !== text.length) return [];
+        const out = [];
+        for (const t of terms) {
+            if (!cjk.test(t) && t.length < 2) continue;
+            for (let i = low.indexOf(t); i !== -1; i = low.indexOf(t, i + 1)) {
+                const end = i + t.length;
+                if (!cjk.test(t) && ((i > 0 && word.test(low[i - 1])) || (end < low.length && word.test(low[end])))) continue;
+                out.push([i, end]);
+            }
+        }
+        out.sort((a, b) => a[0] - b[0]);
+        const merged = [];
+        for (const r of out) {
+            const last = merged[merged.length - 1];
+            if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+            else merged.push([...r]);
+        }
+        return merged;
+    };
+
+    root.querySelectorAll('.article-card-title, .article-card-excerpt, .vf-compare a').forEach((el) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach((node) => {
+            const text = node.nodeValue;
+            const hits = ranges(text);
+            if (!hits.length) return;
+            const frag = document.createDocumentFragment();
+            let at = 0;
+            for (const [a, b] of hits) {
+                if (a > at) frag.append(text.slice(at, a));
+                const mark = document.createElement('mark');
+                mark.className = 'vf-hl';
+                mark.textContent = text.slice(a, b);
+                frag.append(mark);
+                at = b;
+            }
+            if (at < text.length) frag.append(text.slice(at));
+            node.replaceWith(frag);
+        });
+    });
+}
 
 // ── Edition switch: slide the underline and dim the page at once,
 //    then let the normal form POST + View Transition load the new edition.
