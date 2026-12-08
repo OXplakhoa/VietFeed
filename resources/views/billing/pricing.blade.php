@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-slot name="title">VietFeed Pro — Gói đọc không giới hạn</x-slot>
+    <x-slot name="title">{{ __('VietFeed Pro — Gói đọc không giới hạn') }}</x-slot>
 
     @push('styles')
     <style>
@@ -85,44 +85,44 @@
         <div class="pricing-press p-4 p-lg-5 mb-4">
             <div class="row align-items-center g-4 position-relative" style="z-index:1">
                 <div class="col-lg-7">
-                    <div class="pricing-plan__stamp mb-3"><i class="bi bi-stars"></i> Gói thành viên</div>
+                    <div class="pricing-plan__stamp mb-3"><i class="bi bi-stars"></i> {{ __('Gói thành viên') }}</div>
                     <h1 class="serif mb-3" style="font-size:clamp(2.4rem,7vw,5.5rem);line-height:1.02;color:var(--text)">
                         VietFeed Pro
                     </h1>
                     <p class="pricing-lead mb-4" style="color:var(--text-secondary);font-size:1.02rem;max-width:620px">
-                        Mở bài không giới hạn trong VietFeed: không phải chờ làm mới lượt đọc, không gián đoạn mạch đọc, vẫn giữ tinh thần báo chí gọn gàng.
+                        {{ __('Mở bài không giới hạn trong VietFeed: không phải chờ làm mới lượt đọc, không gián đoạn mạch đọc, vẫn giữ tinh thần báo chí gọn gàng.') }}
                     </p>
                     <div class="d-flex flex-wrap gap-2 pricing-actions">
                         @auth
                             @if($isPro || $paymentFailed)
                             <a href="{{ route('billing.portal') }}" class="btn-accent" style="text-decoration:none">
-                                <i class="bi bi-credit-card me-1"></i>Quản lý thanh toán
+                                <i class="bi bi-credit-card me-1"></i>{{ __('Quản lý thanh toán') }}
                             </a>
                             @elseif(auth()->user()->hasVerifiedEmail())
                             <form method="POST" action="{{ route('billing.checkout') }}" class="m-0">
                                 @csrf
                                 <button type="submit" class="btn-accent" @disabled(! $priceIdConfigured)>
-                                    <i class="bi bi-lock-fill me-1"></i>Nâng cấp lên Pro
+                                    <i class="bi bi-lock-fill me-1"></i>{{ __('Nâng cấp lên Pro') }}
                                 </button>
                             </form>
                             @else
                             <a href="{{ route('verification.notice') }}" class="btn-accent" style="text-decoration:none">
-                                Xác minh email để nâng cấp
+                                {{ __('Xác minh email để nâng cấp') }}
                             </a>
                             @endif
                         @else
-                        <a href="{{ route('register') }}" class="btn-accent" style="text-decoration:none">Tạo tài khoản để nâng cấp</a>
-                        <a href="{{ route('login') }}" class="btn-outline-accent" style="text-decoration:none">Đăng nhập</a>
+                        <a href="{{ route('register') }}" class="btn-accent" style="text-decoration:none">{{ __('Tạo tài khoản để nâng cấp') }}</a>
+                        <a href="{{ route('login') }}" class="btn-outline-accent" style="text-decoration:none">{{ __('Đăng nhập') }}</a>
                         @endauth
                     </div>
                     @if($paymentFailed)
-                    <div class="mt-3" style="color:#f59e0b;font-size:.9rem"><i class="bi bi-exclamation-triangle me-1"></i>Thanh toán gia hạn thất bại — cập nhật phương thức thanh toán để tiếp tục dùng Pro.</div>
+                    <div class="mt-3" style="color:#f59e0b;font-size:.9rem"><i class="bi bi-exclamation-triangle me-1"></i>{{ __('Thanh toán gia hạn thất bại — cập nhật phương thức thanh toán để tiếp tục dùng Pro.') }}</div>
                     @elseif($cancelsAt)
-                    <div class="mt-3" style="color:#f59e0b;font-size:.9rem"><i class="bi bi-calendar-x me-1"></i>VietFeed Pro đến hết ngày {{ $cancelsAt->format('d/m/Y') }} — đã hủy gia hạn.</div>
+                    <div class="mt-3" style="color:#f59e0b;font-size:.9rem"><i class="bi bi-calendar-x me-1"></i>{{ __('VietFeed Pro đến hết ngày :date — đã hủy gia hạn.', ['date' => $cancelsAt->format(app()->getLocale() === 'en' ? 'M j, Y' : 'd/m/Y')]) }}</div>
                     @endif
                     @unless($priceIdConfigured)
                     <div class="mt-3" style="color:#f59e0b;font-size:.86rem">
-                        <i class="bi bi-exclamation-triangle me-1"></i>Gói VietFeed Pro hiện tạm ngừng mở đăng ký mới. Vui lòng quay lại sau.
+                        <i class="bi bi-exclamation-triangle me-1"></i>{{ __('Gói VietFeed Pro hiện tạm ngừng mở đăng ký mới. Vui lòng quay lại sau.') }}
                     </div>
                     @endunless
                 </div>
@@ -131,19 +131,19 @@
                     <div class="pricing-plan p-4">
                         <div class="d-flex justify-content-between align-items-start mb-3">
                             <div>
-                                <div style="color:var(--text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.1em">Gói tháng</div>
+                                <div style="color:var(--text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.1em">{{ __('Gói tháng') }}</div>
                                 <h2 class="serif mb-0" style="font-size:1.75rem;color:var(--text)">Pro</h2>
                             </div>
                         </div>
                         <div class="mb-3">
                             <span class="serif pricing-price" style="font-size:2.8rem;color:var(--text);line-height:1">49.000₫</span>
-                            <span style="color:var(--text-muted)">/ tháng</span>
+                            <span style="color:var(--text-muted)">{{ __('/ tháng') }}</span>
                         </div>
                         <ul class="list-unstyled m-0" style="color:var(--text-secondary);font-size:.92rem">
-                            <li class="mb-2"><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>Không giới hạn lượt mở bài</li>
-                            <li class="mb-2"><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>Huy hiệu Pro trên hồ sơ và bình luận</li>
-                            <li class="mb-2"><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>Hủy gói bất cứ lúc nào</li>
-                            <li><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>Tóm tắt so sánh cách các báo đưa tin</li>
+                            <li class="mb-2"><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>{{ __('Không giới hạn lượt mở bài') }}</li>
+                            <li class="mb-2"><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>{{ __('Huy hiệu Pro trên hồ sơ và bình luận') }}</li>
+                            <li class="mb-2"><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>{{ __('Hủy gói bất cứ lúc nào') }}</li>
+                            <li><i class="bi bi-check2-circle me-2" style="color:#22c55e"></i>{{ __('Tóm tắt so sánh cách các báo đưa tin') }}</li>
                         </ul>
                     </div>
                 </div>
@@ -152,9 +152,9 @@
 
         <div class="row g-3">
             @foreach([
-                ['icon' => 'bi-ticket-perforated', 'title' => 'Không đếm lượt', 'body' => 'Đọc thoải mái mọi bài viết trên VietFeed mà không bị giới hạn số lượt mỗi ngày.'],
-                ['icon' => 'bi-shield-check', 'title' => 'Thanh toán an toàn', 'body' => 'Gói Pro được kích hoạt ngay sau khi thanh toán; bạn có thể quản lý hoặc hủy gói bất cứ lúc nào trong mục Gói Pro & thanh toán của hồ sơ.'],
-                ['icon' => 'bi-newspaper', 'title' => 'Đúng chất VietFeed', 'body' => 'Đọc đầy đủ tin tức tổng hợp trong VietFeed và luôn có liên kết dẫn trực tiếp tới trang gốc của tờ báo.'],
+                ['icon' => 'bi-ticket-perforated', 'title' => __('Không đếm lượt'), 'body' => __('Đọc thoải mái mọi bài viết trên VietFeed mà không bị giới hạn số lượt mỗi ngày.')],
+                ['icon' => 'bi-shield-check', 'title' => __('Thanh toán an toàn'), 'body' => __('Gói Pro được kích hoạt ngay sau khi thanh toán; bạn có thể quản lý hoặc hủy gói bất cứ lúc nào trong mục Gói Pro & thanh toán của hồ sơ.')],
+                ['icon' => 'bi-newspaper', 'title' => __('Đúng chất VietFeed'), 'body' => __('Đọc đầy đủ tin tức tổng hợp trong VietFeed và luôn có liên kết dẫn trực tiếp tới trang gốc của tờ báo.')],
             ] as $item)
             <div class="col-md-4">
                 <div class="pricing-proof h-100 p-3">

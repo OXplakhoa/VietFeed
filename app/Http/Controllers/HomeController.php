@@ -51,7 +51,7 @@ class HomeController extends Controller
         $skipForSide = fn ($id) => $taken($id) || isset($alreadyRead[$id]);
 
         if (! empty($userCatIds)) {
-            $sideHeading = 'Dành cho bạn';
+            $sideHeading = __('Dành cho bạn');
             $sideIds = collect($userCatIds)
                 ->flatMap(fn ($id) => $shared['byCategory'][$id] ?? [])
                 ->sortByDesc('score')
@@ -73,7 +73,7 @@ class HomeController extends Controller
                 }
             }
         } else {
-            $sideHeading = 'Đáng chú ý';
+            $sideHeading = __('Đáng chú ý');
             $sideIds = collect($shared['ranked'])
                 ->pluck('id')
                 ->reject($skipForSide)
@@ -213,7 +213,7 @@ class HomeController extends Controller
 
         $leadCompanionsData = $lead
             ? app(LeadCompanions::class)->forWithLabel($lead, $usedIds)
-            : ['items' => collect(), 'label' => LeadCompanions::LABEL_STORY];
+            : ['items' => collect(), 'label' => __(LeadCompanions::LABEL_STORY)];
 
         return view('home.index', [
             'lead' => $lead,

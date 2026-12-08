@@ -1,9 +1,15 @@
 @props([
-    'title' => 'Đăng nhập',
-    'eyebrow' => 'Phiên bản tuyển chọn',
-    'headline' => 'Đọc tin Việt theo gu của bạn.',
-    'manifesto' => 'Một không gian đọc tin được biên tập chỉn chu — ít nhiễu, nhiều chiều sâu, và luôn đúng nhịp thời sự.',
+    'title' => null,
+    'eyebrow' => null,
+    'headline' => null,
+    'manifesto' => null,
 ])
+@php
+    $title ??= __('Đăng nhập');
+    $eyebrow ??= __('Phiên bản tuyển chọn');
+    $headline ??= __('Đọc tin Việt theo gu của bạn.');
+    $manifesto ??= __('Một không gian đọc tin được biên tập chỉn chu — ít nhiễu, nhiều chiều sâu, và luôn đúng nhịp thời sự.');
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="light">
 <head>
@@ -38,7 +44,7 @@
 
                 <div class="vf-auth-editorial-note">
                     <div class="vf-auth-note-line"></div>
-                    <p>Tin nóng, bình luận và các chuyển động đáng chú ý được gom lại trong một nhịp đọc gọn, sang và dễ theo dõi.</p>
+                    <p>{{ __('Tin nóng, bình luận và các chuyển động đáng chú ý được gom lại trong một nhịp đọc gọn, sang và dễ theo dõi.') }}</p>
                 </div>
             </aside>
 

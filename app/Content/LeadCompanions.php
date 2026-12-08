@@ -20,7 +20,7 @@ class LeadCompanions
 
     public function lastLabel(): string
     {
-        return $this->lastLabel;
+        return __($this->lastLabel);
     }
 
     /**
@@ -30,7 +30,6 @@ class LeadCompanions
     public function for(Article $lead, array $excludeIds = [], int $limit = 3): Collection
     {
         $result = $this->forWithLabel($lead, $excludeIds, $limit);
-        $this->lastLabel = $result['label'];
 
         return $result['items'];
     }
@@ -45,7 +44,7 @@ class LeadCompanions
             if ($limit <= 0) {
                 $this->lastLabel = self::LABEL_STORY;
 
-                return ['items' => collect(), 'label' => self::LABEL_STORY];
+                return ['items' => collect(), 'label' => __(self::LABEL_STORY)];
             }
 
             $edition = app(Edition::class)->current();
@@ -54,7 +53,7 @@ class LeadCompanions
             if ($leadId === '') {
                 $this->lastLabel = self::LABEL_STORY;
 
-                return ['items' => collect(), 'label' => self::LABEL_STORY];
+                return ['items' => collect(), 'label' => __(self::LABEL_STORY)];
             }
 
             $cached = Cache::remember(
@@ -107,7 +106,7 @@ class LeadCompanions
             if (! is_array($cached)) {
                 $this->lastLabel = self::LABEL_STORY;
 
-                return ['items' => collect(), 'label' => self::LABEL_STORY];
+                return ['items' => collect(), 'label' => __(self::LABEL_STORY)];
             }
 
             $excluded = [$leadId => true];
@@ -137,7 +136,7 @@ class LeadCompanions
             if ($ids === []) {
                 $this->lastLabel = self::LABEL_STORY;
 
-                return ['items' => collect(), 'label' => self::LABEL_STORY];
+                return ['items' => collect(), 'label' => __(self::LABEL_STORY)];
             }
 
             $byId = Article::with('source')
@@ -153,16 +152,16 @@ class LeadCompanions
             if ($items->isEmpty()) {
                 $this->lastLabel = self::LABEL_STORY;
 
-                return ['items' => collect(), 'label' => self::LABEL_STORY];
+                return ['items' => collect(), 'label' => __(self::LABEL_STORY)];
             }
 
             $this->lastLabel = $label;
 
-            return ['items' => $items, 'label' => $label];
+            return ['items' => $items, 'label' => __($label)];
         } catch (Throwable) {
             $this->lastLabel = self::LABEL_STORY;
 
-            return ['items' => collect(), 'label' => self::LABEL_STORY];
+            return ['items' => collect(), 'label' => __(self::LABEL_STORY)];
         }
     }
 }

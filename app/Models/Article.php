@@ -47,12 +47,15 @@ class Article extends Model
     }
 
     /**
-     * ` lang="en"` for stories from the Quốc tế edition (published in English), so screen readers
-     * and hyphenation use the right language; empty for Vietnamese stories.
+     * Add ` lang="..."` only when the story's language differs from the current page language,
+     * so screen readers and hyphenation switch languages only when needed.
      */
     public function langAttr(): string
     {
-        return ($this->source?->edition ?? null) === Edition::QUOC_TE ? ' lang="en"' : '';
+        $articleLang = ($this->source?->edition ?? null) === Edition::QUOC_TE ? 'en' : 'vi';
+        $pageLang = str_starts_with(app()->getLocale(), 'en') ? 'en' : 'vi';
+
+        return $articleLang !== $pageLang ? ' lang="'.$articleLang.'"' : '';
     }
 
     public function source()

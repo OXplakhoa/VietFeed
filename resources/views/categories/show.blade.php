@@ -1,18 +1,18 @@
 <x-app-layout>
-    <x-slot name="title">{{ $category->name }} — VietFeed</x-slot>
+    <x-slot name="title">{{ __($category->name) }} — VietFeed</x-slot>
 
     <div class="container-xl py-4">
         <div class="section-header">
-            <h2>{{ $category->name }}</h2>
+            <h2>{{ __($category->name) }}</h2>
             <span style="font-size:.85rem;color:var(--text-muted);margin-left:auto">
-                {{ $articles->total() }} bài viết
+                {{ trans_choice(':count bài viết', $articles->total(), ['count' => $articles->total()]) }}
             </span>
         </div>
 
         @if($articles->isEmpty())
         <div class="text-center py-5" style="color:var(--text-muted)">
             <i class="bi bi-inbox" style="font-size:2.5rem;display:block;margin-bottom:1rem"></i>
-            <p>Chưa có bài viết trong chủ đề này.</p>
+            <p>{{ __('Chưa có bài viết trong chủ đề này.') }}</p>
         </div>
         @else
         <div class="row g-3">

@@ -1,5 +1,5 @@
 {{-- USD/VND pill --}}
-<div class="vf-ticker-pill" data-metric="usd" role="button" tabindex="0" aria-label="Tỷ giá USD/VND">
+<div class="vf-ticker-pill" data-metric="usd" role="button" tabindex="0" aria-label="{{ __('Tỷ giá USD/VND') }}">
     <i class="bi bi-currency-dollar vf-ticker-pill__icon"></i>
     <span class="vf-ticker-pill__label">USD</span>
     <span class="vf-ticker-pill__value"><span class="vf-ticker-sk" aria-hidden="true"></span></span>
@@ -15,7 +15,7 @@
 </div>
 
 {{-- SJC Gold pill --}}
-<div class="vf-ticker-pill" data-metric="sjc" role="button" tabindex="0" aria-label="Giá vàng SJC">
+<div class="vf-ticker-pill" data-metric="sjc" role="button" tabindex="0" aria-label="{{ __('Giá vàng SJC') }}">
     <i class="bi bi-gem vf-ticker-pill__icon"></i>
     <span class="vf-ticker-pill__label">SJC</span>
     <span class="vf-ticker-pill__value"><span class="vf-ticker-sk" aria-hidden="true"></span></span>

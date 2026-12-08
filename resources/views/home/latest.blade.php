@@ -1,22 +1,22 @@
 <x-app-layout>
-    <x-slot name="title">{{ $isPersonalized ? 'Dành cho bạn' : 'Tin mới nhất' }} — VietFeed</x-slot>
+    <x-slot name="title">{{ $isPersonalized ? __('Dành cho bạn') : __('Tin mới nhất') }} — VietFeed</x-slot>
 
     <div class="container-xl py-4">
         <header class="vf-latest-head">
             <div>
-                <h1>{{ $isPersonalized ? 'Dành cho bạn' : 'Tin mới nhất' }}</h1>
+                <h1>{{ $isPersonalized ? __('Dành cho bạn') : __('Tin mới nhất') }}</h1>
                 <p class="vf-latest-head__sub">
                     @if($isPersonalized)
-                        Tin mới nhất từ các chuyên mục bạn quan tâm.
+                        {{ __('Tin mới nhất từ các chuyên mục bạn quan tâm.') }}
                     @else
-                        Toàn bộ tin mới nhất từ các tờ báo, xếp theo thời gian phát hành.
+                        {{ __('Toàn bộ tin mới nhất từ các tờ báo, xếp theo thời gian phát hành.') }}
                     @endif
                 </p>
             </div>
             @auth
                 @if(!$isPersonalized)
                     <a href="{{ route('onboarding.interests') }}" class="vf-latest-head__action">
-                        Chọn chuyên mục quan tâm
+                        {{ __('Chọn chuyên mục quan tâm') }}
                     </a>
                 @endif
             @endauth
@@ -24,9 +24,9 @@
 
         @if($articles->isEmpty())
             <div class="vf-latest-empty">
-                <p class="mb-2">Chưa có bài viết nào trong chuyên mục đã chọn.</p>
+                <p class="mb-2">{{ __('Chưa có bài viết nào trong chuyên mục đã chọn.') }}</p>
                 @auth
-                    <a href="{{ route('onboarding.interests') }}">Chọn chuyên mục quan tâm</a>
+                    <a href="{{ route('onboarding.interests') }}">{{ __('Chọn chuyên mục quan tâm') }}</a>
                 @endauth
             </div>
         @else

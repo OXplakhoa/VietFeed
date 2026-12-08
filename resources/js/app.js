@@ -1,3 +1,21 @@
+const t = (key, params = {}) => {
+    let str = (window.VF_I18N || {})[key] ?? key;
+    for (const [k, v] of Object.entries(params)) {
+        str = str.replaceAll(`:${k}`, () => String(v));
+    }
+    return str;
+};
+
+const tChoice = (key, count, params = {}) => {
+    const raw = (window.VF_I18N || {})[key] ?? key;
+    const parts = raw.split('|');
+    let str = parts.length > 1 ? (count === 1 ? parts[0] : parts[1]) : parts[0];
+    for (const [k, v] of Object.entries({ count, ...params })) {
+        str = str.replaceAll(`:${k}`, () => String(v));
+    }
+    return str;
+};
+
 document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.add('vf-page-ready');
     initDarkMode();
@@ -31,7 +49,7 @@ function initDarkMode() {
     const saved = localStorage.getItem('vf-theme') || 'dark';
     html.setAttribute('data-theme', saved);
     const updateTitles = (theme) => {
-        const title = theme === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối';
+        const title = theme === 'dark' ? t('Chuyển sang chế độ sáng') : t('Chuyển sang chế độ tối');
         toggles.forEach(t => { t.title = title; });
     };
     updateTitles(saved);
@@ -172,7 +190,7 @@ function initBookmarkToggle() {
             }
 
             if (!res.ok) {
-                showToast(data.message || 'Có lỗi xảy ra, vui lòng thử lại', 'error');
+                showToast(data.message || t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
                 return;
             }
 
@@ -181,9 +199,9 @@ function initBookmarkToggle() {
                 const icon = targetBtn.querySelector('.bi');
                 targetBtn.classList.toggle('active', added);
                 targetBtn.setAttribute('aria-pressed', added ? 'true' : 'false');
-                targetBtn.setAttribute('aria-label', added ? 'Bỏ lưu bài viết' : 'Lưu bài viết');
+                targetBtn.setAttribute('aria-label', added ? t('Bỏ lưu bài viết') : t('Lưu bài viết'));
                 if (targetBtn.hasAttribute('title')) {
-                    targetBtn.title = added ? 'Bỏ lưu' : 'Lưu bài viết';
+                    targetBtn.title = added ? t('Bỏ lưu') : t('Lưu bài viết');
                 }
                 if (icon) {
                     icon.className = added ? 'bi bi-bookmark-fill' : 'bi bi-bookmark';
@@ -191,8 +209,8 @@ function initBookmarkToggle() {
                 const labelEl = targetBtn.querySelector('.bookmark-label');
                 if (labelEl) {
                     labelEl.textContent = added
-                        ? (targetBtn.dataset.savedLabel || 'Đã lưu bài viết')
-                        : (targetBtn.dataset.unsavedLabel || 'Lưu bài viết');
+                        ? (targetBtn.dataset.savedLabel || t('Đã lưu bài viết'))
+                        : (targetBtn.dataset.unsavedLabel || t('Lưu bài viết'));
                 }
                 if (targetBtn.classList.contains('vf-save')) {
                     targetBtn.classList.remove('is-pop');
@@ -204,9 +222,9 @@ function initBookmarkToggle() {
                 if (countEl && data.count !== undefined) countEl.textContent = data.count;
             });
 
-            showToast(added ? 'Đã lưu bài viết' : 'Đã bỏ lưu bài viết', added ? 'success' : 'info');
+            showToast(added ? t('Đã lưu bài viết') : t('Đã bỏ lưu bài viết'), added ? 'success' : 'info');
         } catch {
-            showToast('Có lỗi xảy ra, vui lòng thử lại', 'error');
+            showToast(t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
         }
     });
 }
@@ -245,7 +263,7 @@ function initBoostToggle() {
 
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                showToast(data.message || 'Không thể Boost bài viết lúc này', 'error');
+                showToast(data.message || t('Không thể Boost bài viết lúc này'), 'error');
                 return;
             }
 
@@ -253,7 +271,7 @@ function initBoostToggle() {
             syncBoostButtons(articleId, boosted, data.count);
             showBoostSpark(btn, boosted);
         } catch {
-            showToast('Có lỗi xảy ra, vui lòng thử lại', 'error');
+            showToast(t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
         } finally {
             btn.disabled = false;
         }
@@ -328,7 +346,7 @@ function showSearchSkeleton(container) {
 
 function renderSearchResults(container, results, q) {
     if (!results.length) {
-        container.innerHTML = `<div class="p-3 text-center" style="color:var(--text-muted);font-size:.85rem">Không có kết quả cho "<strong>${escHtml(q)}</strong>"</div>`;
+        container.innerHTML = `<div class="p-3 text-center" style="color:var(--text-muted);font-size:.85rem">${t('Không có kết quả cho ":query"', { query: `<strong>${escHtml(q)}</strong>` })}</div>`;
         container.style.display = 'block';
         return;
     }
@@ -342,7 +360,7 @@ function renderSearchResults(container, results, q) {
                 <div class="ls-meta">${r.category ? escHtml(r.category) + ' · ' : ''}${r.date ? escHtml(r.date) : ''}</div>
             </div>
         </a>`).join('')
-        + `<a href="/search?q=${encodeURIComponent(q)}" class="ls-see-all">Xem tất cả kết quả →</a>`;
+        + `<a href="/search?q=${encodeURIComponent(q)}" class="ls-see-all">${escHtml(t('Xem tất cả kết quả →'))}</a>`;
     container.style.display = 'block';
 }
 
@@ -376,11 +394,11 @@ function initInfiniteScroll() {
         statusEl.hidden = false;
         statusEl.innerHTML = '';
         const msg = document.createElement('span');
-        msg.textContent = 'Không thể tải thêm tin lúc này.';
+        msg.textContent = t('Không thể tải thêm tin lúc này.');
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'vf-retry-btn';
-        btn.textContent = 'Thử lại';
+        btn.textContent = t('Thử lại');
         btn.addEventListener('click', () => {
             failed = false;
             statusEl.hidden = true;
@@ -522,18 +540,18 @@ function initVerificationModal() {
     btn?.addEventListener('click', async () => {
         if (btn.classList.contains('sent')) return;
         btn.disabled = true;
-        btn.textContent = 'Đang gửi…';
+        btn.textContent = t('Đang gửi…');
         try {
             await fetch('/email/verification-notification', {
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
             });
-            btn.textContent = '✓ Đã gửi! Kiểm tra hộp thư';
+            btn.textContent = t('✓ Đã gửi! Kiểm tra hộp thư');
             btn.classList.add('sent');
             setTimeout(() => closeVerifyModal(), 4000);
         } catch {
             btn.disabled = false;
-            btn.textContent = 'Gửi lại email xác minh';
+            btn.textContent = t('Gửi lại email xác minh');
         }
     });
 }
@@ -561,9 +579,9 @@ function showVerifyToast() {
             <button type="button" class="btn-close btn-close-white" onclick="this.closest('.toast').remove()"></button>
         </div>
         <div class="toast-body">
-            Xác minh email để sử dụng tính năng này.
+            ${escHtml(t('Xác minh email để sử dụng tính năng này.'))}
             <a href="#" onclick="event.preventDefault();openVerifyModal();this.closest('.toast').remove()"
-               style="color:var(--accent);text-decoration:underline;margin-left:4px">Xác minh ngay →</a>
+               style="color:var(--accent);text-decoration:underline;margin-left:4px">${escHtml(t('Xác minh ngay →'))}</a>
         </div>`;
     container.appendChild(el);
     setTimeout(() => el.remove(), 8000);
@@ -608,9 +626,9 @@ function vfConfirm({ title, message, confirmText, icon, onConfirm }) {
     if (!backdrop) { if (typeof onConfirm === 'function') onConfirm(); return; }
 
     document.getElementById('vf-confirm-icon').textContent    = icon        || '🗑️';
-    document.getElementById('vf-confirm-title').textContent   = title       || 'Xác nhận xóa';
-    document.getElementById('vf-confirm-message').textContent = message     || 'Bạn có chắc muốn thực hiện hành động này?';
-    document.getElementById('vf-confirm-btn').textContent     = confirmText || 'Xóa';
+    document.getElementById('vf-confirm-title').textContent   = title       || t('Xác nhận xóa');
+    document.getElementById('vf-confirm-message').textContent = message     || t('Bạn có chắc muốn thực hiện hành động này?');
+    document.getElementById('vf-confirm-btn').textContent     = confirmText || t('Xóa');
     _confirmCallback = onConfirm;
     backdrop.classList.add('open');
     setTimeout(() => document.getElementById('vf-cancel-btn')?.focus(), 50);
@@ -792,10 +810,10 @@ function _populatePopover(pill, data) {
     popover.style.setProperty('--spark-color', color);
 
     popover.querySelector('.vf-ticker-popover__title').textContent =
-        metric === 'usd' ? 'Tỷ giá USD / VND' : 'Vàng SJC 9999';
+        metric === 'usd' ? t('Tỷ giá USD / VND') : t('Vàng SJC 9999');
 
     popover.querySelector('.vf-ticker-popover__badge').innerHTML =
-        d.stale ? '<span class="vf-ticker-stale-tag">Dữ liệu cũ</span>' : '';
+        d.stale ? `<span class="vf-ticker-stale-tag">${escHtml(t('Dữ liệu cũ'))}</span>` : '';
 
     const valuesEl  = popover.querySelector('.vf-ticker-popover__values');
     const hideDelta = Math.abs(d.delta_pct ?? 0) < 0.005;
@@ -803,7 +821,7 @@ function _populatePopover(pill, data) {
     const pctStr    = `${sign}${(d.delta_pct ?? 0).toFixed(4)}%`;
     const deltaRow  = hideDelta ? '' : `
             <div class="vf-ticker-pop-row">
-                <span class="vf-ticker-pop-label">Thay đổi</span>
+                <span class="vf-ticker-pop-label">${escHtml(t('Thay đổi'))}</span>
                 <span class="vf-ticker-pop-delta" style="color:${color}">${pctStr}</span>
             </div>`;
 
@@ -816,11 +834,11 @@ function _populatePopover(pill, data) {
     } else {
         valuesEl.innerHTML = `
             <div class="vf-ticker-pop-row">
-                <span class="vf-ticker-pop-label">Mua vào</span>
+                <span class="vf-ticker-pop-label">${escHtml(t('Mua vào'))}</span>
                 <span class="vf-ticker-pop-val">${_fmtGoldFull(d.buy)}</span>
             </div>
             <div class="vf-ticker-pop-row">
-                <span class="vf-ticker-pop-label">Bán ra</span>
+                <span class="vf-ticker-pop-label">${escHtml(t('Bán ra'))}</span>
                 <span class="vf-ticker-pop-val">${_fmtGoldFull(d.sell)}</span>
             </div>${deltaRow}`;
     }
@@ -828,8 +846,8 @@ function _populatePopover(pill, data) {
     _drawSparkline(popover.querySelector('.vf-ticker-popover__chart'), d.history, 300, 80, 4);
 
     popover.querySelector('.vf-ticker-popover__meta').innerHTML =
-        `<span class="vf-ticker-pop-updated">Cập nhật: ${_viTimeAgo(d.updated_at)}</span>` +
-        `<span class="vf-ticker-pop-source">Nguồn: ${escHtml(d.source)}</span>`;
+        `<span class="vf-ticker-pop-updated">${escHtml(t('Cập nhật: :time', { time: _timeAgo(d.updated_at) }))}</span>` +
+        `<span class="vf-ticker-pop-source">${escHtml(t('Nguồn: :source', { source: d.source }))}</span>`;
 }
 
 function _closeTickerPopover() {
@@ -859,25 +877,27 @@ function _flashTickerChanges(prev, next) {
     });
 }
 
+const _numLocale = () => (document.documentElement.lang || '').startsWith('en') ? 'en-US' : 'vi-VN';
+
 function _fmtVND(v) {
     if (!v) return '';
-    return new Intl.NumberFormat('vi-VN').format(v) + ' ₫';
+    return new Intl.NumberFormat(_numLocale()).format(v) + ' ₫';
 }
 function _fmtGold(v) {
     if (!v) return '';
-    return (v / 1_000_000).toFixed(1) + ' tr';
+    return t(':value tr', { value: (v / 1_000_000).toFixed(1) });
 }
 function _fmtGoldFull(v) {
     if (!v) return '';
-    return new Intl.NumberFormat('vi-VN').format(v) + ' ₫';
+    return new Intl.NumberFormat(_numLocale()).format(v) + ' ₫';
 }
-function _viTimeAgo(iso) {
-    if (!iso) return 'vừa xong';
+function _timeAgo(iso) {
+    if (!iso) return t('vừa xong');
     const diff = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
-    if (diff < 60)    return 'vừa xong';
-    if (diff < 3600)  return `${Math.floor(diff / 60)} phút trước`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)} giờ trước`;
-    return `${Math.floor(diff / 86400)} ngày trước`;
+    if (diff < 60)    return t('vừa xong');
+    if (diff < 3600)  return tChoice(':count phút trước', Math.floor(diff / 60));
+    if (diff < 86400) return tChoice(':count giờ trước', Math.floor(diff / 3600));
+    return tChoice(':count ngày trước', Math.floor(diff / 86400));
 }
 
 // StoryLens owns a single timer/request and never replaces canonical evidence.
@@ -886,7 +906,11 @@ function initStoryLens() {
     if (!root) return;
     const names = ['timeline', 'graph'];
     const elements = Object.fromEntries(names.map(name => [name, root.querySelector(`[data-section="${name}"]`)]));
-    const labels = { pending: 'Đang xử lý', ready: 'Sẵn sàng', failed: 'Tạm thời chưa thể tải mục này. Hệ thống sẽ thử lại.' };
+    const labels = {
+        pending: t('Đang xử lý'),
+        ready: t('Sẵn sàng'),
+        failed: t('Tạm thời chưa thể tải mục này. Hệ thống sẽ thử lại.'),
+    };
     let timer;
     let request;
     let stopped = names.every(name => elements[name].dataset.state === 'ready');
@@ -925,15 +949,15 @@ function initStoryLens() {
                         const time = document.createElement('time');
                         time.dateTime = row.occurred_at;
                         time.textContent = row.occurred_at_display;
-                        item.append(time, ` · Bổ sung bài viết · ${row.article_title}`);
+                        item.append(time, ` · ${t('Bổ sung bài viết')} · ${row.article_title}`);
                     } else {
-                        item.textContent = `${row.name} · ${row.article_count} bài viết`;
+                        item.textContent = `${row.name} · ${tChoice(':count bài viết', row.article_count)}`;
                     }
                     return item;
                 }) : [];
                 if (section.state === 'ready' && !items.length) {
                     const item = document.createElement('li');
-                    item.textContent = 'Chưa có dữ liệu.';
+                    item.textContent = t('Chưa có dữ liệu.');
                     items.push(item);
                 }
                 return { name, section, items };

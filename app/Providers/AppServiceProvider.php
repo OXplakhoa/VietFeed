@@ -70,7 +70,7 @@ class AppServiceProvider extends ServiceProvider
             $limiter->for('interaction-toggles', fn (Request $request) => Limit::perMinute(30)
                 ->by((string) $request->user()->getAuthIdentifier())
                 ->response(fn (Request $request, array $headers) => response()->json([
-                    'message' => 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.',
+                    'message' => __('Bạn thao tác quá nhanh. Vui lòng thử lại sau.'),
                 ], 429, $headers)));
 
             // Generous limits for public reads: a human reader never hits them. Keyed by user id, else real client IP.
@@ -78,7 +78,7 @@ class AppServiceProvider extends ServiceProvider
                 $limiter->for($name, fn (Request $request) => Limit::perMinute($perMinute)
                     ->by($name.':'.($request->user()?->getAuthIdentifier() ?? ClientIp::of($request)))
                     ->response(function (Request $request, array $headers) {
-                        $message = 'Bạn thao tác hơi nhanh, thử lại sau ít giây nhé.';
+                        $message = __('Bạn thao tác hơi nhanh, thử lại sau ít giây nhé.');
 
                         return $request->expectsJson() || $request->is('api/*')
                             ? response()->json(['message' => $message], 429, $headers)
