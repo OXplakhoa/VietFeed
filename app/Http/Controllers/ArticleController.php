@@ -6,6 +6,7 @@ use App\Content\ArticleCounts;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\Source;
+use App\Models\Story;
 use App\Models\User;
 use App\Search\OrderedArticles;
 use App\Search\RankedSearchClient;
@@ -13,6 +14,7 @@ use App\Services\ReadingPassService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 class ArticleController extends Controller
 {
@@ -98,6 +100,38 @@ class ArticleController extends Controller
         // the newest articles of the same category when the service is off, down or has nothing.
         $related = $this->rankedRelated($article, $ranked) ?? $this->categoryRelated($article);
 
+        $story = null;
+        $storySiblings = collect();
+        try {
+            $foundStory = Story::where('article_ids', (string) $article->id)
+                ->orderByDesc('updated_at')
+                ->first(['_id', 'title', 'article_ids', 'updated_at']);
+            if ($foundStory !== null) {
+                $siblingIds = collect((array) ($foundStory->article_ids ?? []))
+                    ->map(fn ($id) => (string) $id)
+                    ->reject(fn ($id) => $id === (string) $article->id)
+                    ->unique()
+                    ->values()
+                    ->all();
+                if (count($siblingIds) >= 2) {
+                    $siblings = Article::with('source')
+                        ->whereIn('_id', $siblingIds)
+                        ->orderByDesc('published_at')
+                        ->take(5)
+                        ->get(['_id', 'title', 'slug', 'source_id', 'published_at'])
+                        ->sortBy(fn (Article $a) => $a->published_at?->getTimestamp() ?? 0)
+                        ->values();
+                    if ($siblings->count() >= 2) {
+                        $story = $foundStory;
+                        $storySiblings = $siblings;
+                    }
+                }
+            }
+        } catch (Throwable) {
+            $story = null;
+            $storySiblings = collect();
+        }
+
         ArticleCounts::attach(collect([$article])->concat($related));
 
         // Per-viewer sanction checks run once per request, never per rendered comment.
@@ -105,7 +139,7 @@ class ArticleController extends Controller
         $viewerCanComment = $user !== null && $blockingSanction === null;
         $viewerCanReport = $user?->canReport() ?? false;
 
-        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'blockingSanction'));
+        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'blockingSanction', 'story', 'storySiblings'));
     }
 
     private function rankedRelated(Article $article, RankedSearchClient $ranked): ?Collection

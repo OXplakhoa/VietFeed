@@ -150,7 +150,7 @@ class ReadingPassNosqlTest extends TestCase
         $denied = $service->accessOrLock($articles[15], $user);
         $this->assertFalse($denied['canAccess']);
         $this->assertSame(['tier' => 'verified', 'limit' => 15, 'used' => 15, 'remaining' => 0, 'window' => 'Đã dùng 15/15 lượt trong 5 giờ qua',
-            'reset_label' => 'Cửa sổ 5 giờ gần nhất', 'next_unlock_label' => 'Lượt kế tiếp sau 3 giờ 0 phút'], $denied['allowance']);
+            'reset_label' => 'Lượt đọc được làm mới dần sau 5 giờ', 'next_unlock_label' => 'Lượt kế tiếp sau 3 giờ 0 phút'], $denied['allowance']);
         $this->assertSame($denied['allowance'], $service->allowance($user));
 
         // The window start is inclusive (same as the SQL `>=`): at exactly 15:00 the 10:00 unlock still counts.
