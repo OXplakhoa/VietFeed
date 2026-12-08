@@ -364,5 +364,16 @@
     "Ẩn nguồn này": "このソースを非表示",
     "Đăng nhập để chọn nguồn yêu thích": "ログインしてソースを選ぶ",
     "Đã cập nhật nguồn báo của bạn.": "ソース設定を更新しました。",
-    "Lên đầu trang": "ページの先頭へ"
+    "Lên đầu trang": "ページの先頭へ",
+    "Đang offline": "オフライン",
+    "Bạn đang offline": "オフラインです",
+    "Kiểm tra kết nối mạng rồi thử lại. Những bài bạn mở gần đây vẫn đọc lại được.": "接続を確認して、もう一度お試しください。最近開いた記事はオフラインでも読めます。",
+    "Đọc lại khi offline": "オフラインで読む",
+    "Đã kết nối lại.": "再接続しました。",
+    "Mất kết nối — bài đã mở gần đây vẫn đọc được.": "接続がありません — 最近開いた記事は読めます。",
+    "Cài VietFeed": "VietFeed をインストール",
+    "Để sau": "あとで",
+    "Cài đặt": "インストール",
+    "Bấm nút Chia sẻ rồi chọn “Thêm vào MH chính”.": "共有ボタンから「ホーム画面に追加」を選んでください。",
+    "Mở nhanh như một ứng dụng, đọc lại bài khi mất mạng.": "アプリのようにすばやく開き、オフラインでも記事を読み返せます。"
 }

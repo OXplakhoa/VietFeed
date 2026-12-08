@@ -20,6 +20,7 @@
     <title>{{ $title ?? config('app.name', 'VietFeed') }}</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=laravel-2">
     <link rel="alternate icon" href="{{ asset('favicon.ico') }}?v=laravel-2" sizes="32x32">
+    @include('layouts.partials.pwa-head')
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -229,6 +230,13 @@ $vfI18n = [
     'Không thể tải thêm tin lúc này.' => __('Không thể tải thêm tin lúc này.'),
     'Thử lại' => __('Thử lại'),
     'Lên đầu trang' => __('Lên đầu trang'),
+    'Đã kết nối lại.' => __('Đã kết nối lại.'),
+    'Mất kết nối — bài đã mở gần đây vẫn đọc được.' => __('Mất kết nối — bài đã mở gần đây vẫn đọc được.'),
+    'Cài VietFeed' => __('Cài VietFeed'),
+    'Để sau' => __('Để sau'),
+    'Cài đặt' => __('Cài đặt'),
+    'Bấm nút Chia sẻ rồi chọn “Thêm vào MH chính”.' => __('Bấm nút Chia sẻ rồi chọn “Thêm vào MH chính”.'),
+    'Mở nhanh như một ứng dụng, đọc lại bài khi mất mạng.' => __('Mở nhanh như một ứng dụng, đọc lại bài khi mất mạng.'),
     'Đang gửi…' => __('Đang gửi…'),
     '✓ Đã gửi! Kiểm tra hộp thư' => __('✓ Đã gửi! Kiểm tra hộp thư'),
     'Gửi lại email xác minh' => __('Gửi lại email xác minh'),

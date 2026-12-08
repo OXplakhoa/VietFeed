@@ -36,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initSearchHighlight();
     initReadProgress();
     initBackToTop();
+    initInstallableApp();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
@@ -108,6 +109,108 @@ function markTerms(elements, rawTerms) {
 }
 
 // ── Article page: a thin bar showing how far down the page the reader is.
+// ── Installable app: service worker, offline notice, install hint ──
+function initInstallableApp() {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    document.documentElement.classList.toggle('vf-standalone', standalone);
+
+    if ('serviceWorker' in navigator && !import.meta.env.DEV) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}), { once: true });
+    }
+
+    // Logging out drops the pages kept for offline reading (they show the account).
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement) || !/\/logout$/.test(new URL(form.action, location.href).pathname)) return;
+        navigator.serviceWorker?.controller?.postMessage('vf:clear-pages');
+        if ('caches' in window) caches.delete('vf-pages').catch(() => {});
+    }, true);
+
+    // Connection notice
+    const note = document.createElement('div');
+    note.className = 'vf-net';
+    note.setAttribute('role', 'status');
+    note.setAttribute('aria-live', 'polite');
+    document.body.append(note);
+    let hideTimer;
+    const showNet = (online) => {
+        clearTimeout(hideTimer);
+        note.textContent = online ? t('Đã kết nối lại.') : t('Mất kết nối — bài đã mở gần đây vẫn đọc được.');
+        note.classList.toggle('is-offline', !online);
+        note.classList.add('is-on');
+        if (online) hideTimer = setTimeout(() => note.classList.remove('is-on'), 2200);
+    };
+    window.addEventListener('offline', () => showNet(false));
+    window.addEventListener('online', () => showNet(true));
+    if (!navigator.onLine || document.documentElement.dataset.vfCached) showNet(false);
+
+    // Install hint: from the 3rd visit, once per 30 days, never inside the app.
+    if (standalone) return;
+    const KEY = 'vf-install';
+    let state = {};
+    try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+    state.visits = (state.visits || 0) + 1;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    if (state.visits < 3 || (state.dismissedAt && Date.now() - state.dismissedAt < 30 * 864e5)) return;
+
+    const ua = navigator.userAgent;
+    const iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let deferred = null;
+
+    const show = () => {
+        if (document.querySelector('.vf-install')) return;
+        const card = document.createElement('div');
+        card.className = 'vf-install';
+        card.setAttribute('role', 'dialog');
+        card.setAttribute('aria-label', t('Cài VietFeed'));
+        card.innerHTML = `
+            <img src="/icons/icon-192.png" alt="" width="44" height="44">
+            <div class="vf-install__txt">
+                <strong>${t('Cài VietFeed')}</strong>
+                <span></span>
+            </div>
+            <div class="vf-install__act">
+                <button type="button" class="vf-install__later">${t('Để sau')}</button>
+            </div>`;
+        card.querySelector('span').textContent = iOS && !deferred
+            ? t('Bấm nút Chia sẻ rồi chọn “Thêm vào MH chính”.')
+            : t('Mở nhanh như một ứng dụng, đọc lại bài khi mất mạng.');
+        if (deferred) {
+            const go = document.createElement('button');
+            go.type = 'button';
+            go.className = 'vf-install__go';
+            go.textContent = t('Cài đặt');
+            go.addEventListener('click', async () => {
+                deferred.prompt();
+                await deferred.userChoice.catch(() => {});
+                deferred = null;
+                close();
+            });
+            card.querySelector('.vf-install__act').append(go);
+        }
+        const close = () => {
+            card.classList.remove('is-on');
+            setTimeout(() => card.remove(), 400);
+        };
+        card.querySelector('.vf-install__later').addEventListener('click', () => {
+            state.dismissedAt = Date.now();
+            try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+            close();
+        });
+        document.body.append(card);
+        requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('is-on')));
+    };
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferred = e;
+        setTimeout(show, 1500);
+    });
+    window.addEventListener('appinstalled', () => document.querySelector('.vf-install')?.remove());
+    const safari = iOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+    if (safari) setTimeout(show, 2500);
+}
+
 // ── Back to top: shows once the reader is far down and starts scrolling up.
 function initBackToTop() {
     const btn = document.createElement('button');
@@ -215,6 +318,7 @@ function initDarkMode() {
     const updateTitles = (theme) => {
         const title = theme === 'dark' ? t('Chuyển sang chế độ sáng') : t('Chuyển sang chế độ tối');
         toggles.forEach(t => { t.title = title; });
+        document.getElementById('vf-theme-color')?.setAttribute('content', theme === 'dark' ? '#0B0B0F' : '#F5F5F0');
     };
     updateTitles(saved);
 

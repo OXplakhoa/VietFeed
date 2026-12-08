@@ -40,6 +40,7 @@ Route::post('/stripe/webhook', [BillingController::class, 'webhook'])
 
 // ── Public routes ──────────────────────────────────────────────
 Route::get('/', [HomeController::class, 'index'])->middleware('throttle:public-pages')->name('home');
+Route::view('/offline', 'offline')->name('offline');
 Route::get('/moi-nhat', [HomeController::class, 'latest'])->middleware('throttle:public-feed')->name('latest');
 Route::get('/articles', [ArticleController::class, 'index'])->name('articles.index');
 Route::get('/articles/{slug}', [ArticleController::class, 'show'])->name('articles.show');

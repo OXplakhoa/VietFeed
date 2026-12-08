@@ -354,5 +354,16 @@
     "Ẩn nguồn này": "Hide this source",
     "Đăng nhập để chọn nguồn yêu thích": "Sign in to pick your sources",
     "Đã cập nhật nguồn báo của bạn.": "Your sources were updated.",
-    "Lên đầu trang": "Back to top"
+    "Lên đầu trang": "Back to top",
+    "Đang offline": "Offline",
+    "Bạn đang offline": "You're offline",
+    "Kiểm tra kết nối mạng rồi thử lại. Những bài bạn mở gần đây vẫn đọc lại được.": "Check your connection and try again. Articles you opened recently can still be read.",
+    "Đọc lại khi offline": "Read offline",
+    "Đã kết nối lại.": "Back online.",
+    "Mất kết nối — bài đã mở gần đây vẫn đọc được.": "No connection — recently opened articles still work.",
+    "Cài VietFeed": "Install VietFeed",
+    "Để sau": "Not now",
+    "Cài đặt": "Install",
+    "Bấm nút Chia sẻ rồi chọn “Thêm vào MH chính”.": "Tap Share, then “Add to Home Screen”.",
+    "Mở nhanh như một ứng dụng, đọc lại bài khi mất mạng.": "Opens like an app, and rereads articles offline."
 }
