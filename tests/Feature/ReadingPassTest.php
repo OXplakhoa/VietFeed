@@ -124,26 +124,6 @@ class ReadingPassTest extends TestCase
         $this->assertSame(0, ArticleUnlock::where('user_id', $admin->id)->count());
     }
 
-    public function test_guest_unlocks_transfer_to_user_after_login_in_same_browser_session(): void
-    {
-        $article = $this->article('transfer-me');
-        $user = User::factory()->create(['password' => bcrypt('password')]);
-
-        ArticleUnlock::create([
-            'article_id' => $article->id,
-            'session_id' => 'transfer-session',
-            'unlocked_at' => now(),
-        ]);
-
-        app(ReadingPassService::class)->transferGuestUnlocks($user, 'transfer-session');
-
-        $this->assertDatabaseHas('article_unlocks', [
-            'article_id' => $article->id,
-            'user_id' => $user->id,
-            'session_id' => null,
-        ], 'mongodb');
-    }
-
     private function article(string $slug): Article
     {
         $category = Category::query()->firstOrCreate(

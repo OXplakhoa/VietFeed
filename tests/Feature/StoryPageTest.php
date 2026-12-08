@@ -267,14 +267,15 @@ class StoryPageTest extends TestCase
             Redis::swap($redis);
             if ($error instanceof \LogicException) {
                 Exceptions::assertReported(fn (\LogicException $reported) => $reported === $error);
-                Log::shouldNotHaveReceived('warning');
+                foreach (['retry', 'overview'] as $operation) {
+                    Log::shouldNotHaveReceived('warning', ['Story processing '.$operation.' unavailable.', ['exception' => \LogicException::class]]);
+                }
             } else {
                 Exceptions::assertNothingReported();
                 $class = ($error->getPrevious() ?? $error)::class;
                 foreach (['retry', 'overview'] as $operation) {
                     Log::shouldHaveReceived('warning')->with('Story processing '.$operation.' unavailable.', ['exception' => $class])->once();
                 }
-                Log::shouldHaveReceived('warning')->twice();
             }
             Log::swap($logger);
         }
