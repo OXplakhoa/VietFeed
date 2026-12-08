@@ -148,6 +148,8 @@ class CatalogArticlePagesTest extends TestCase
         // Keep the authenticated user's entitlement snapshot equally warm.
         app(BillingGateway::class)->primeEntitlements([auth()->user()]);
         app(CategoryList::class)->active();
+        // Warm the cached nav/filter lists (active sources, categories) once.
+        $this->get('/admin/articles')->assertOk();
         $measurements = [];
         $hydrated = 0;
         Article::retrieved(function () use (&$hydrated) {

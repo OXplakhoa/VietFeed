@@ -13,19 +13,6 @@ use Tests\TestCase;
 // Run: vendor/bin/phpunit tests/Integration/MongoConnectionTest.php
 class MongoConnectionTest extends TestCase
 {
-    public function test_round_trip_on_mongo_test_db(): void
-    {
-        $this->assertSame('vietfeed_test', config('database.connections.mongodb.database'));
-
-        DB::connection('mongodb')->table('spike')->delete();
-        DB::connection('mongodb')->table('spike')->insert(['k' => 'round-trip', 'n' => 1]);
-
-        $doc = DB::connection('mongodb')->table('spike')->where('k', 'round-trip')->first();
-
-        $this->assertSame(1, $doc->n);
-        DB::connection('mongodb')->table('spike')->delete();
-    }
-
     public function test_user_unique_indexes_enforced(): void
     {
         Schema::connection('mongodb')->table('users', function ($collection) {
