@@ -64,7 +64,12 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $primaryKey = '_id';
 
     // Replaces the SQL column default ('user') — Mongo has no schema defaults.
-    protected $attributes = ['role' => Permissions::USER, 'permissions' => [], 'api_token_epoch' => 0];
+    protected $attributes = [
+        'role' => Permissions::USER,
+        'permissions' => [],
+        'api_token_epoch' => 0,
+        'reading_history_enabled' => true,
+    ];
 
     protected $fillable = [
         'name',
@@ -76,6 +81,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'favorite_category_ids',
         'stripe_customer_id',
         'edition',
+        'reading_history_enabled',
     ];
 
     protected $hidden = [
@@ -91,7 +97,13 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'has_password' => 'boolean',
             'api_token_epoch' => 'integer',
+            'reading_history_enabled' => 'boolean',
         ];
+    }
+
+    public function readingHistoryEnabled(): bool
+    {
+        return $this->getAttribute('reading_history_enabled') !== false;
     }
 
     public function hasPassword(): bool

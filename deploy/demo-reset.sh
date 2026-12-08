@@ -111,6 +111,7 @@ art storylens schema
 art interactions schema
 art reading-pass schema
 art sources:history-manage bootstrap
+art reading-history bootstrap
 art moderation:audit schema
 art rbac:audit schema
 

@@ -3,6 +3,91 @@
 {{-- Sanctions & Appeals --}}
 @include('profile._sanctions')
 
+@if(!empty($yearInReview))
+<section class="vf-p-panel" aria-labelledby="activity-year-review-heading">
+    <div class="vf-p-panel__head">
+        <div>
+            <p class="vf-p-eyebrow">Nhìn lại một năm đọc báo</p>
+            <h2 class="vf-p-heading" id="activity-year-review-heading">Năm {{ $yearInReview['year'] }} của bạn</h2>
+            @if(!empty($yearInReview['busiest_month']))
+                <p class="vf-p-lead">Tháng {{ $yearInReview['busiest_month'] }} là tháng bạn đọc nhiều nhất.</p>
+            @endif
+        </div>
+    </div>
+
+    <div class="vf-p-metrics vf-p-metrics--two">
+        <div class="vf-p-metric">
+            <span class="vf-p-metric__val">{{ number_format($yearInReview['total_reads']) }}</span>
+            <span class="vf-p-metric__label">Bài đã đọc</span>
+        </div>
+        <div class="vf-p-metric">
+            <span class="vf-p-metric__val">{{ number_format($yearInReview['distinct_days']) }}</span>
+            <span class="vf-p-metric__label">Ngày đọc báo</span>
+        </div>
+    </div>
+
+    @if(!empty($yearInReview['top_categories']) || !empty($yearInReview['top_publishers']))
+        <div class="vf-p-yir-grid">
+            @if(!empty($yearInReview['top_categories']))
+                @php
+                    $topCats = collect($yearInReview['top_categories'])->take(3);
+                    $maxCatCount = max(1, (int) $topCats->max('count'));
+                @endphp
+                <div class="vf-p-yir-col">
+                    <h3 class="vf-p-subheading">Chuyên mục đọc nhiều</h3>
+                    <div class="vf-p-cats-taste">
+                        @foreach($topCats as $cat)
+                            @php
+                                $catPct = $cat['pct'] ?? (int) round(((int) $cat['count'] / $maxCatCount) * 100);
+                            @endphp
+                            <div>
+                                <div class="vf-p-taste-row__head">
+                                    @if(!empty($cat['slug']))
+                                        <a href="{{ route('categories.show', $cat['slug']) }}" class="vf-p-taste-row__name">{{ $cat['name'] }}</a>
+                                    @else
+                                        <span class="vf-p-taste-row__name">{{ $cat['name'] }}</span>
+                                    @endif
+                                    <span class="vf-p-taste-row__count">{{ number_format($cat['count']) }} bài</span>
+                                </div>
+                                <div class="vf-p-taste-bar" aria-hidden="true">
+                                    <div class="vf-p-taste-bar__fill" style="width: {{ max(12, min(100, (int) $catPct)) }}%"></div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            @if(!empty($yearInReview['top_publishers']))
+                @php
+                    $topPubs = collect($yearInReview['top_publishers'])->take(3);
+                    $maxPubCount = max(1, (int) $topPubs->max('count'));
+                @endphp
+                <div class="vf-p-yir-col">
+                    <h3 class="vf-p-subheading">Tờ báo đọc nhiều</h3>
+                    <div class="vf-p-cats-taste">
+                        @foreach($topPubs as $pub)
+                            @php
+                                $pubPct = $pub['pct'] ?? (int) round(((int) $pub['count'] / $maxPubCount) * 100);
+                            @endphp
+                            <div>
+                                <div class="vf-p-taste-row__head">
+                                    <span class="vf-p-taste-row__name">{{ $pub['name'] }}</span>
+                                    <span class="vf-p-taste-row__count">{{ number_format($pub['count']) }} bài</span>
+                                </div>
+                                <div class="vf-p-taste-bar" aria-hidden="true">
+                                    <div class="vf-p-taste-bar__fill" style="width: {{ max(12, min(100, (int) $pubPct)) }}%"></div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+        </div>
+    @endif
+</section>
+@endif
+
 {{-- Comments --}}
 <section class="vf-p-panel" aria-labelledby="activity-comments-heading">
     <div class="vf-p-panel__head">

@@ -109,4 +109,46 @@
     </div>
 </section>
 
-{{-- Slot: Lịch sử đọc (PR 6) --}}
+<section class="vf-p-panel" aria-labelledby="overview-history-heading">
+    <div class="vf-p-panel__head">
+        <div>
+            <p class="vf-p-eyebrow">Lịch sử đọc</p>
+            <h2 class="vf-p-heading" id="overview-history-heading">Đọc gần đây</h2>
+        </div>
+        @if($readingHistoryEnabled && $readingStreak >= 2)
+            <span class="vf-p-streak">Chuỗi đọc: {{ $readingStreak }} ngày liên tiếp</span>
+        @endif
+    </div>
+
+    @if(!$readingHistoryEnabled)
+        <p class="vf-p-history-off">
+            Lịch sử đọc đang tạm tắt.
+            <a href="{{ route('profile.edit', ['tab' => 'so-thich']) }}" class="vf-p-link vf-p-link--inline">Bật lại trong Sở thích</a>
+        </p>
+    @elseif($recentReads->isEmpty())
+        <div class="vf-p-empty">
+            <p class="mb-0">Những bài bạn đọc sẽ hiện ở đây.</p>
+        </div>
+    @else
+        <ul class="vf-p-reads">
+            @foreach($recentReads->take(6) as $read)
+                @php
+                    $readArticle = $read['article'];
+                    $readAt = $read['read_at'];
+                @endphp
+                <li class="vf-p-reads__item">
+                    <a href="{{ route('articles.show', $readArticle->slug) }}" class="vf-p-reads__link"{!! $readArticle->langAttr() !!}>
+                        <span class="vf-p-reads__title">{{ $readArticle->title }}</span>
+                        <span class="vf-p-reads__meta">
+                            @if(!empty($readArticle->publisher_name))
+                                <span class="vf-p-reads__pub">{{ $readArticle->publisher_name }}</span>
+                                <span aria-hidden="true">&middot;</span>
+                            @endif
+                            <time datetime="{{ $readAt->toIso8601String() }}">{{ $readAt->locale('vi')->diffForHumans() }}</time>
+                        </span>
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+    @endif
+</section>

@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Source;
 use App\Models\Story;
 use App\Models\User;
+use App\ReadingHistory\ReadingHistory;
 use App\Search\OrderedArticles;
 use App\Search\RankedSearchClient;
 use App\Services\ReadingPassService;
@@ -60,7 +61,7 @@ class ArticleController extends Controller
         return view('articles.index', compact('articles', 'bookmarkedIds', 'boostedIds', 'categories', 'sources'));
     }
 
-    public function show(string $slug, ReadingPassService $readingPass, RankedSearchClient $ranked)
+    public function show(string $slug, ReadingPassService $readingPass, RankedSearchClient $ranked, ReadingHistory $readingHistory)
     {
         // Gate 3: articles live on Mongo — withCount SQL subqueries can't join;
         // attach the same counts with native per-store queries.
@@ -76,6 +77,15 @@ class ArticleController extends Controller
         $readingPassState = $readingPass->accessOrLock($article, $user);
         $canAccessArticle = $readingPassState['canAccess'];
         $readingPassAllowance = $readingPassState['allowance'];
+
+        if ($user !== null && $user->reading_history_enabled !== false && $canAccessArticle) {
+            $userId = (string) $user->id;
+            $articleId = (string) $article->id;
+            $readAt = now();
+            app()->terminating(static function () use ($readingHistory, $userId, $articleId, $readAt): void {
+                $readingHistory->recordOnce($userId, $articleId, $readAt);
+            });
+        }
 
         if ($canAccessArticle) {
             $article->load([
