@@ -416,8 +416,20 @@ class ProfileController extends Controller
         ]);
         $known = Source::active()->get(['name'])->map(fn (Source $source) => $source->publisher)->filter()->unique()->all();
         $choices = array_intersect_key((array) $request->input('publishers', []), array_flip($known));
+        // From an article page only that one paper changes; the profile form sends them all.
+        if ($request->boolean('merge')) {
+            $current = [];
+            foreach ((array) ($request->user()->publisher_prefs ?? []) as $row) {
+                $current[(string) ($row['publisher'] ?? '')] = $row['level'] ?? '';
+            }
+            $choices = array_replace($current, $choices);
+        }
 
         $request->user()->update(['publisher_prefs' => PublisherPreferences::normalize($choices)]);
+
+        if ($request->boolean('merge')) {
+            return back()->with('status', 'publishers-updated');
+        }
 
         return redirect()->to(route('profile.edit', ['tab' => 'so-thich'], false).'#publishers-heading')->with('status', 'publishers-updated');
     }

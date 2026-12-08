@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Content\ArticleCounts;
+use App\Content\PublisherPreferences;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\Source;
@@ -12,6 +13,8 @@ use App\ReadingHistory\ReadingHistory;
 use App\Search\OrderedArticles;
 use App\Search\RankedSearchClient;
 use App\Services\ReadingPassService;
+use App\StoryLens\Brief\BriefEvidence;
+use App\StoryLens\Brief\Briefs;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -109,6 +112,8 @@ class ArticleController extends Controller
         // Ranked related articles from vietfeed-search (BM25 on the article's top terms); falls back to
         // the newest articles of the same category when the service is off, down or has nothing.
         $related = $this->rankedRelated($article, $ranked) ?? $this->categoryRelated($article);
+        $publisherPrefs = PublisherPreferences::for($user);
+        $related = $related->reject(fn (Article $r) => $publisherPrefs->level($r->source?->publisher) === PublisherPreferences::HIDDEN)->values();
 
         $story = null;
         $storySiblings = collect();
@@ -144,12 +149,61 @@ class ArticleController extends Controller
 
         ArticleCounts::attach(collect([$article])->concat($related));
 
+        // Depth without copying the publisher's text: what other papers wrote, the cited
+        // key points of the story, and who this paper is.
+        $ownPublisher = $article->source?->publisher;
+        $coverage = $canAccessArticle ? $this->coverage($ownPublisher, $storySiblings->concat($related), $publisherPrefs) : collect();
+        $storyPoints = $canAccessArticle && $story !== null ? $this->storyPoints((string) $story->id) : [];
+        $sourceBox = $canAccessArticle && $ownPublisher ? $this->sourceBox($ownPublisher, $user) : null;
+
         // Per-viewer sanction checks run once per request, never per rendered comment.
         $blockingSanction = $user?->blockingCommentSanction();
         $viewerCanComment = $user !== null && $blockingSanction === null;
         $viewerCanReport = $user?->canReport() ?? false;
 
-        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'blockingSanction', 'story', 'storySiblings'));
+        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
+    }
+
+    /** One recent article per other publisher (story siblings first, then BM25-related), at most 4. */
+    private function coverage(?string $ownPublisher, Collection $candidates, PublisherPreferences $prefs): Collection
+    {
+        return $candidates
+            ->filter(fn (Article $a) => ($a->source?->publisher ?? '') !== '' && $a->source->publisher !== $ownPublisher
+                && $prefs->level($a->source->publisher) !== PublisherPreferences::HIDDEN)
+            ->unique(fn (Article $a) => mb_strtolower($a->source->publisher))
+            ->take(4)
+            ->values();
+    }
+
+    /** Cited key points of the story (accepted brief or extractive), [] when unavailable. */
+    private function storyPoints(string $storyId): array
+    {
+        try {
+            $story = Story::find($storyId);
+            if ($story === null) {
+                return [];
+            }
+            $brief = app(Briefs::class)->present($story, BriefEvidence::read($story));
+
+            return array_slice(array_values(array_filter(
+                (array) ($brief['points'] ?? []),
+                fn ($point) => is_array($point) && filled($point['text'] ?? null),
+            )), 0, 4);
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /** @return array{publisher: string, week_count: int, level: ?string} */
+    private function sourceBox(string $publisher, ?User $user): array
+    {
+        $sourceIds = Source::active()->get(['_id', 'name'])
+            ->filter(fn (Source $s) => $s->publisher === $publisher)
+            ->map(fn (Source $s) => (string) $s->getKey())->values()->all();
+        $weekCount = $sourceIds === [] ? 0 : Article::whereIn('source_id', $sourceIds)
+            ->where('published_at', '>=', now()->subDays(7))->count();
+
+        return ['publisher' => $publisher, 'week_count' => $weekCount, 'level' => PublisherPreferences::for($user)->level($publisher)];
     }
 
     private function rankedRelated(Article $article, RankedSearchClient $ranked): ?Collection
