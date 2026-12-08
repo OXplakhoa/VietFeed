@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly rebuild of the vietfeed-search production index
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

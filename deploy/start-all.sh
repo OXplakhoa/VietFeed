@@ -17,6 +17,7 @@ cd "$DEMO_DIR"
 if [ "$MODE" = "--stop" ]; then
   step "Stopping demo services"
   sudo systemctl stop $UNITS
+  if systemctl cat vietfeed-search >/dev/null 2>&1; then sudo systemctl stop vietfeed-search; fi
   docker compose -p vietfeed-demo -f deploy/docker-compose.demo.yml --env-file .env stop || true
   echo "Stopped. https://vietfeed.app now returns an error page until the next start."
   exit 0
@@ -61,6 +62,8 @@ fi
 
 step "Services (sudo; a password prompt appears unless install-system.sh --passwordless-start was used)"
 sudo systemctl start $UNITS
+# Ranked search is optional: start it only once install-system.sh has installed its unit.
+if systemctl cat vietfeed-search >/dev/null 2>&1; then sudo systemctl start vietfeed-search; fi
 
 step "Health"
 deploy/health.sh --public
