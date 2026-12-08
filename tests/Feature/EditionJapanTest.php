@@ -183,7 +183,7 @@ XML;
         $this->assertStringStartsWith('bai-viet-', $second->slug);
 
         Queue::assertPushed(FetchArticleImage::class, 2);
-        Queue::assertPushed(FetchArticleImage::class, fn (FetchArticleImage $job): bool => $job->articleId === (string) $first->getKey());
+        Queue::assertPushed(FetchArticleImage::class, fn (FetchArticleImage $job): bool => $job->articleId === (string) $first->getKey() && $job->queue === 'images');
         Queue::assertPushed(FetchArticleImage::class, fn (FetchArticleImage $job): bool => $job->articleId === (string) $second->getKey());
     }
 

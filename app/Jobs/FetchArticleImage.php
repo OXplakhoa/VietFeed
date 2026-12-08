@@ -18,7 +18,11 @@ class FetchArticleImage implements ShouldBeUnique, ShouldQueue
 
     public array $backoff = [60, 300, 900];
 
-    public function __construct(public string $articleId) {}
+    public function __construct(public string $articleId)
+    {
+        // Own queue: slow publisher pages must never hold up feed fetches on `default`.
+        $this->onQueue('images');
+    }
 
     public function uniqueId(): string
     {
