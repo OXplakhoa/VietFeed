@@ -1786,9 +1786,17 @@ main nav:has(.pagination) > div {
     .vf-auth-card {
         padding: 1.25rem;
     }
+    /* The decorative frame sits inside the panel; keep text clear of it. */
+    .vf-auth-editorial-panel {
+        padding: 2rem 1.75rem;
+    }
+    .vf-auth-editorial-panel::after {
+        inset: 10px;
+        border-radius: 18px;
+    }
     .vf-auth-headline {
         max-width: 100%;
-        font-size: 2.5rem;
+        font-size: clamp(2rem, 9vw, 2.5rem);
     }
     .vf-auth-form-panel {
         background: rgba(255,255,255,.88);
