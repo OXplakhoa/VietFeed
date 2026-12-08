@@ -546,7 +546,7 @@ function initInfiniteScroll() {
         const skeletons = appendSkeletons(grid, count);
 
         try {
-            const res = await fetch(`/api/articles?page=${page}`, {
+            const res = await fetch(`/api/articles?page=${page}${anchor.dataset.query || ''}`, {
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
             if (!res.ok) {

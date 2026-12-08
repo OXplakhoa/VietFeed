@@ -2222,3 +2222,25 @@ html.js .vf-media.img-err img {
     line-clamp: 4;
     overflow: hidden;
 }
+
+/* Tin mới nhất: all papers / my papers */
+.vf-latest-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin: -4px 0 18px;
+    font-size: 13px;
+}
+.vf-latest-filter__opt {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 160ms, border-color 160ms, background-color 160ms;
+}
+.vf-latest-filter__opt:hover { color: var(--text); border-color: var(--text-muted); }
+.vf-latest-filter__opt.is-on { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+.vf-latest-filter__edit { color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; }
+.vf-latest-filter__edit:hover { color: var(--text); }

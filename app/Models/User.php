@@ -79,6 +79,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'google_id',
         'email_verified_at',
         'favorite_category_ids',
+        'publisher_prefs',
         'stripe_customer_id',
         'edition',
         'reading_history_enabled',
@@ -94,6 +95,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'favorite_category_ids' => 'array',
+            'publisher_prefs' => 'array',
             'password' => 'hashed',
             'has_password' => 'boolean',
             'api_token_epoch' => 'integer',
