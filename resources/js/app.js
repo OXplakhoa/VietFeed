@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.add('vf-page-ready');
     initDarkMode();
     initMasthead();
+    initEditionSwitch();
     initSearchOverlay();
     initMediaFade();
     initBookmarkToggle();
@@ -37,6 +38,54 @@ document.addEventListener('DOMContentLoaded', () => {
         initInfiniteScroll();
     }
 });
+
+// ── Edition switch: slide the underline and dim the page at once,
+//    then let the normal form POST + View Transition load the new edition.
+function initEditionSwitch() {
+    const form = document.querySelector('.vf-edition');
+    if (!form) return;
+    const opts = [...form.querySelectorAll('.vf-edition__opt')];
+    const ind = document.createElement('span');
+    ind.className = 'vf-edition__ind';
+    ind.setAttribute('aria-hidden', 'true');
+    form.appendChild(ind);
+
+    const place = (btn, animate) => {
+        if (!btn) return;
+        ind.classList.toggle('is-still', !animate);
+        ind.style.width = `${btn.offsetWidth - 14}px`;
+        ind.style.transform = `translateX(${btn.offsetLeft + 7}px)`;
+        ind.classList.add('is-ready');
+    };
+    const current = () => form.querySelector('.vf-edition__opt.is-on');
+    place(current(), false);
+    window.addEventListener('resize', () => place(current(), false), { passive: true });
+    document.fonts?.ready.then(() => place(current(), false));
+
+    let sent = false;
+    form.addEventListener('submit', (e) => {
+        const btn = e.submitter;
+        if (sent || !btn || btn.classList.contains('is-on')) {
+            e.preventDefault();
+            return;
+        }
+        sent = true;
+        opts.forEach((o) => {
+            o.classList.toggle('is-on', o === btn);
+            o.setAttribute('aria-pressed', o === btn ? 'true' : 'false');
+        });
+        place(btn, true);
+        form.setAttribute('aria-busy', 'true');
+        document.documentElement.classList.add('vf-switching');
+    });
+    // Back/forward cache restores the old page: undo the pending state.
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        sent = false;
+        form.removeAttribute('aria-busy');
+        document.documentElement.classList.remove('vf-switching');
+    });
+}
 
 // ── Dark Mode (CSS-driven sun/moon rotation swap) ──────────────
 function initDarkMode() {

@@ -267,6 +267,42 @@
     text-underline-offset: 5px;
 }
 .vf-edition__opt:focus-visible { outline: 2px solid var(--text); outline-offset: -6px; }
+/* With JS, one underline slides between options instead of jumping. */
+.vf-edition { position: relative; }
+.vf-edition__ind {
+    position: absolute;
+    left: 0;
+    bottom: 9px;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 2px;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 320ms cubic-bezier(.2, .8, .2, 1), width 320ms cubic-bezier(.2, .8, .2, 1), opacity 150ms;
+}
+.vf-edition__ind.is-ready { opacity: 1; }
+.vf-edition__ind.is-still { transition: none; }
+html.js .vf-edition__opt.is-on { text-decoration: none; }
+html.js .vf-edition__opt { transition: color 200ms var(--ease); }
+/* While the new edition loads: content steps back, a thin bar runs on top. */
+#vf-main { transition: opacity 220ms var(--ease), filter 220ms var(--ease); }
+html.vf-switching #vf-main { opacity: .35; filter: saturate(.6); pointer-events: none; }
+html.vf-switching::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 2px;
+    z-index: 2000;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    background-size: 40% 100%;
+    background-repeat: no-repeat;
+    animation: vf-switch-bar 900ms linear infinite;
+}
+@keyframes vf-switch-bar { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .vf-edition__ind, #vf-main { transition: none; }
+    html.vf-switching::before { animation: none; background: var(--accent); }
+}
 @media (max-width: 767.98px) {
     .vf-edition {
         gap: 0;
@@ -470,6 +506,10 @@ html.vf-search-open { overflow: hidden; }
 
 /* ── Page changes: cross-document View Transitions (progressive) ─── */
 @view-transition { navigation: auto; }
+/* The nameplate stays put across pages (only its words cross-fade, e.g. on a
+   language change); the page body below does the fade/slide. */
+.vf-mast { view-transition-name: vf-mast; }
+::view-transition-group(vf-mast) { animation-duration: 240ms; }
 ::view-transition-old(root) { animation: vf-page-out 160ms var(--ease) both; }
 ::view-transition-new(root) { animation: vf-page-in 260ms var(--ease) 60ms both; }
 @keyframes vf-page-out { to { opacity: 0; } }
