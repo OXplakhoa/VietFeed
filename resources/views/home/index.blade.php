@@ -144,7 +144,12 @@
                     <div class="container-xl">
                         <div class="vf-morning-head">
                             <h2 id="vf-morning-h">{{ __('Một buổi sáng, nhiều góc nhìn') }}</h2>
-                            <p>{{ app(\App\Content\Edition::class)->isInternational() ? __('Cùng một ngày qua góc nhìn của những tờ báo quốc tế.') : __('Cùng một ngày mới qua góc nhìn của những tờ báo lớn trong nước.') }}</p>
+                            @php $vfMorningEdition = app(\App\Content\Edition::class); @endphp
+                            <p>{{ match (true) {
+                                $vfMorningEdition->isInternational() => __('Cùng một ngày qua góc nhìn của những tờ báo quốc tế.'),
+                                $vfMorningEdition->isJapan() => __('Cùng một ngày qua góc nhìn của những tờ báo Nhật Bản.'),
+                                default => __('Cùng một ngày mới qua góc nhìn của những tờ báo lớn trong nước.'),
+                            } }}</p>
                         </div>
                         <ul class="vf-morning-grid" style="--vf-morning-cols: {{ min(5, $morningItems->count()) }}">
                             @foreach($morningItems->take(5) as $row)

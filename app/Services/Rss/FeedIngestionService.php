@@ -2,12 +2,14 @@
 
 namespace App\Services\Rss;
 
+use App\Jobs\FetchArticleImage;
 use App\Jobs\MeasureReadingTime;
 use App\Models\Article;
 use App\Models\Source;
 use App\Services\Rss\Exceptions\FeedFetchException;
 use App\SourceHistory\SourceFetchAttempt;
 use App\SourceHistory\SourceFetchHistory;
+use App\Support\ArticleSlug;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -15,6 +17,10 @@ use Illuminate\Support\Str;
 
 class FeedIngestionService
 {
+    private const RSS_1_NS = 'http://purl.org/rss/1.0/';
+
+    private const DC_NS = 'http://purl.org/dc/elements/1.1/';
+
     public function __construct(private SourceFetchHistory $history) {}
 
     public function fetchSource(Source $source, string $runType = 'scheduled_fetch', ?SourceFetchAttempt $attempt = null, int $execution = 1): FeedRunResult
@@ -28,8 +34,8 @@ class FeedIngestionService
         ]);
 
         try {
-            [$response, $items] = $this->requestFeedItems($source);
-            $metrics = $this->buildMetrics($items, $source, false);
+            [$response, $items, $isRdf] = $this->requestFeedItems($source);
+            $metrics = $this->buildMetrics($items, $source, false, $isRdf);
             $durationMs = $this->durationMs($startedAt);
 
             if ($metrics['valid_items'] === 0) {
@@ -73,8 +79,8 @@ class FeedIngestionService
         $this->history->publish($attempt, 1, ['status' => 'running', 'fetch_started_at' => $startedAt]);
 
         try {
-            [$response, $items] = $this->requestFeedItems($source);
-            $metrics = $this->buildMetrics($items, $source, true);
+            [$response, $items, $isRdf] = $this->requestFeedItems($source);
+            $metrics = $this->buildMetrics($items, $source, true, $isRdf);
             $durationMs = $this->durationMs($startedAt);
             $status = $metrics['valid_items'] > 0 ? $this->determineOutcomeStatus($metrics, $durationMs) : 'failed';
 
@@ -167,14 +173,21 @@ class FeedIngestionService
             throw new FeedFetchException('HTTP 200 but XML could not be parsed.', 'invalid_xml', false, $response->status());
         }
 
-        $items = $xml->channel->item ?? [];
+        $items = $xml->channel->item ?? null;
         $itemsArray = is_iterable($items) ? iterator_to_array($items, false) : [];
+        $isRdf = false;
+
+        if ($itemsArray === []) {
+            $rdfItems = $xml->children(self::RSS_1_NS)->item ?? null;
+            $itemsArray = is_iterable($rdfItems) ? iterator_to_array($rdfItems, false) : [];
+            $isRdf = $itemsArray !== [];
+        }
 
         if (count($itemsArray) === 0) {
             throw new FeedFetchException('Feed returned zero items.', 'empty_feed', false, $response->status());
         }
 
-        return [$response, $itemsArray];
+        return [$response, $itemsArray, $isRdf];
     }
 
     private function extractJavascriptCookie(string $body): ?string
@@ -190,7 +203,7 @@ class FeedIngestionService
         return null;
     }
 
-    private function buildMetrics(array $items, Source $source, bool $dryRun): array
+    private function buildMetrics(array $items, Source $source, bool $dryRun, bool $isRdf = false): array
     {
         $metrics = [
             'items_found' => count($items),
@@ -205,8 +218,9 @@ class FeedIngestionService
         ];
 
         foreach ($items as $item) {
-            $url = trim((string) $item->link);
-            $title = $this->decode((string) $item->title);
+            $rss = $isRdf ? $item->children(self::RSS_1_NS) : $item;
+            $url = trim((string) $rss->link);
+            $title = $this->decode((string) $rss->title);
 
             if (blank($url) || blank($title)) {
                 $metrics['invalid_items']++;
@@ -214,15 +228,21 @@ class FeedIngestionService
                 continue;
             }
 
-            $description = $this->extractDescription($item);
-            $imageUrl = $this->extractImage($item);
-            $publishedAt = $this->parseDate((string) $item->pubDate);
+            $url = $this->normalizeArticleUrl($url);
+
+            $description = $this->extractDescription($rss);
+            $imageUrl = $this->extractImage($item, $rss);
+            $rawDate = (string) $rss->pubDate;
+            if (blank($rawDate)) {
+                $rawDate = (string) $item->children(self::DC_NS)->date;
+            }
+            $publishedAt = $this->parseDate($rawDate);
 
             if ($imageUrl === null) {
                 $metrics['missing_image_count']++;
             }
 
-            if (filled((string) $item->pubDate) && $publishedAt === null) {
+            if (filled($rawDate) && $publishedAt === null) {
                 $metrics['date_parse_error_count']++;
             }
 
@@ -248,7 +268,7 @@ class FeedIngestionService
                     'title' => $title,
                     'slug' => $this->uniqueSlug($title, $url),
                     'description' => $description,
-                    'image_url' => $imageUrl,
+                    'image_url' => $imageUrl ?? $existing?->image_url,
                     'published_at' => $publishedAt,
                 ]
             );
@@ -259,10 +279,57 @@ class FeedIngestionService
             } else {
                 $metrics['items_created']++;
                 MeasureReadingTime::dispatch((string) $article->getKey());
+                if (blank($imageUrl) && $this->isImageFetchAllowlisted($url)) {
+                    FetchArticleImage::dispatch((string) $article->getKey());
+                }
             }
         }
 
         return $metrics;
+    }
+
+    private function normalizeArticleUrl(string $url): string
+    {
+        $parts = parse_url($url);
+        if (! is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'http') {
+            return $url;
+        }
+
+        $host = strtolower(rtrim((string) ($parts['host'] ?? ''), '.'));
+        $allowedHosts = array_map(
+            static fn (mixed $h): string => strtolower(rtrim((string) $h, '.')),
+            (array) config('article_images.hosts', [])
+        );
+
+        if ($host === '' || ! in_array($host, $allowedHosts, true)) {
+            return $url;
+        }
+
+        return (string) preg_replace('/^http:\/\//i', 'https://', $url, 1);
+    }
+
+    private function isImageFetchAllowlisted(string $url): bool
+    {
+        $parts = parse_url($url);
+        if (! is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https') {
+            return false;
+        }
+
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
+
+        if (isset($parts['port']) && (int) $parts['port'] !== 443) {
+            return false;
+        }
+
+        $host = strtolower(rtrim((string) ($parts['host'] ?? ''), '.'));
+        $allowedHosts = array_map(
+            static fn (mixed $h): string => strtolower(rtrim((string) $h, '.')),
+            (array) config('article_images.hosts', [])
+        );
+
+        return $host !== '' && in_array($host, $allowedHosts, true);
     }
 
     private function syncSuccessfulRun(Source $source, SourceFetchAttempt $attempt, Carbon $startedAt, FeedRunResult $result, int $revision): void
@@ -355,12 +422,12 @@ class FeedIngestionService
 
     private function uniqueSlug(string $title, string $url): string
     {
-        return Str::slug($title).'-'.substr(md5($url), 0, 8);
+        return ArticleSlug::base($title).'-'.substr(md5($url), 0, 8);
     }
 
-    private function extractDescription(\SimpleXMLElement $item): string
+    private function extractDescription(\SimpleXMLElement $rss): string
     {
-        $html = (string) $item->description;
+        $html = (string) $rss->description;
 
         // The Guardian sends several paragraphs plus a "Continue reading..." link: the first paragraph is the standfirst.
         $html = (string) preg_replace('#<a\b[^>]*>\s*Continue reading\W*</a>#iu', '', $html);
@@ -384,10 +451,10 @@ class FeedIngestionService
         return trim(html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
-    private function extractImage(\SimpleXMLElement $item): ?string
+    private function extractImage(\SimpleXMLElement $item, \SimpleXMLElement $rss): ?string
     {
-        if (! empty($item->enclosure['url']) && str_contains((string) $item->enclosure['type'], 'image')) {
-            return (string) $item->enclosure['url'];
+        if (! empty($rss->enclosure['url']) && str_contains((string) $rss->enclosure['type'], 'image')) {
+            return (string) $rss->enclosure['url'];
         }
 
         $namespaces = $item->getNamespaces(true);
@@ -417,7 +484,7 @@ class FeedIngestionService
             }
         }
 
-        $desc = (string) $item->description;
+        $desc = (string) $rss->description;
         if (preg_match('/<img[^>]+src=["\']([^"\']+)["\']/', $desc, $matches)) {
             return $matches[1];
         }

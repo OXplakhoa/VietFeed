@@ -31,11 +31,11 @@ class HomeEdition
     public function __construct(private Trending $ranking, private StoryLens $storyLens, private Edition $edition) {}
 
     /**
-     * Cache key for one edition. Việt Nam keeps the original keys; Quốc tế gets a suffix.
+     * Cache key for one edition. Việt Nam keeps the original keys; other editions get a suffix.
      */
     public static function key(string $base, string $edition): string
     {
-        return $edition === Edition::QUOC_TE ? "{$base}:{$edition}" : $base;
+        return $edition === Edition::VIET_NAM ? $base : "{$base}:{$edition}";
     }
 
     /**
@@ -80,7 +80,7 @@ class HomeEdition
             $catalog = $this->catalog($edition);
 
             // StoryLens follows Vietnamese stories only.
-            $storyLens = $edition === Edition::QUOC_TE ? null : $this->storyLens($catalog['sources']);
+            $storyLens = $edition === Edition::VIET_NAM ? $this->storyLens($catalog['sources']) : null;
 
             return $this->buildShared($catalog, $storyLens);
         });
@@ -107,9 +107,15 @@ class HomeEdition
         $shared = $this->buildShared($catalog, $storyLens);
         $this->putFlexible(self::SHARED_KEY, $shared, self::TTL * 2);
 
-        $world = $this->buildCatalog(Edition::QUOC_TE);
-        $this->putFlexible(self::key(self::CATALOG_KEY, Edition::QUOC_TE), $world, self::TTL * 2);
-        $this->putFlexible(self::key(self::SHARED_KEY, Edition::QUOC_TE), $this->buildShared($world, null), self::TTL * 2);
+        foreach (array_keys(Edition::LABELS) as $edition) {
+            if ($edition === Edition::VIET_NAM) {
+                continue;
+            }
+
+            $editionCatalog = $this->buildCatalog($edition);
+            $this->putFlexible(self::key(self::CATALOG_KEY, $edition), $editionCatalog, self::TTL * 2);
+            $this->putFlexible(self::key(self::SHARED_KEY, $edition), $this->buildShared($editionCatalog, null), self::TTL * 2);
+        }
     }
 
     private function putFlexible(string $key, mixed $value, int $staleTtl): void
@@ -138,11 +144,11 @@ class HomeEdition
                     ],
                 ])->all(),
             'categories' => $categories,
-            // Sections offered in the nav. Quốc tế lists only those its papers cover (no Thời sự),
+            // Sections offered in the nav. Non-Việt Nam editions list only those their papers cover,
             // so the nav never leads to an empty page; Việt Nam keeps every active section.
-            'sections' => $edition === Edition::QUOC_TE
-                ? array_values(array_intersect($categories, $covered))
-                : $categories,
+            'sections' => $edition === Edition::VIET_NAM
+                ? $categories
+                : array_values(array_intersect($categories, $covered)),
         ];
     }
 

@@ -331,7 +331,7 @@ class ConfigMongoTest extends TestCase
         $ids = Source::pluck('id', 'feed_url')->all();
         $this->seed([CategorySeeder::class, SourceSeeder::class]);
         $this->assertSame(8, Category::active()->count());
-        $this->assertSame(40, Source::active()->count());
+        $this->assertSame(48, Source::active()->count());
         $this->assertSame($ids, Source::pluck('id', 'feed_url')->all());
         foreach (DB::connection('mongodb')->getCollection('sources')->find() as $source) {
             $this->assertIsBool($source['is_active']);

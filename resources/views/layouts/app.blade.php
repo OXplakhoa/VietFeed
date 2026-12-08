@@ -24,6 +24,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600..800;1,500..600&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    @if (app()->getLocale() === 'ja')
+        <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    @endif
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -191,9 +194,11 @@
             <h3>{{ __('Các tờ báo') }}</h3>
             <ul class="vf-foot-list">
                 @php
-                    $vfPapers = ($currentEdition ?? null) === \App\Content\Edition::QUOC_TE
-                        ? ['https://www.bbc.com' => 'BBC', 'https://www.theguardian.com' => 'The Guardian', 'https://www.nytimes.com' => 'The New York Times']
-                        : ['https://vnexpress.net' => 'VnExpress', 'https://tuoitre.vn' => 'Tuổi Trẻ', 'https://thanhnien.vn' => 'Thanh Niên', 'https://dantri.com.vn' => 'Dân Trí', 'https://vietnamnet.vn' => 'VietNamNet'];
+                    $vfPapers = match ($currentEdition ?? null) {
+                        \App\Content\Edition::QUOC_TE => ['https://www.bbc.com' => 'BBC', 'https://www.theguardian.com' => 'The Guardian', 'https://www.nytimes.com' => 'The New York Times'],
+                        \App\Content\Edition::NHAT_BAN => ['https://news.web.nhk' => 'NHK', 'https://www.asahi.com' => '朝日新聞', 'https://www.jiji.com' => '時事通信'],
+                        default => ['https://vnexpress.net' => 'VnExpress', 'https://tuoitre.vn' => 'Tuổi Trẻ', 'https://thanhnien.vn' => 'Thanh Niên', 'https://dantri.com.vn' => 'Dân Trí', 'https://vietnamnet.vn' => 'VietNamNet'],
+                    };
                 @endphp
                 @foreach($vfPapers as $vfHref => $vfPaper)
                     <li><a href="{{ $vfHref }}" target="_blank" rel="noopener noreferrer">{{ $vfPaper }}</a></li>

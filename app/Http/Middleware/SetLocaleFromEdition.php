@@ -15,7 +15,7 @@ class SetLocaleFromEdition
 
     public function handle(Request $request, Closure $next): Response
     {
-        $locale = $this->edition->isInternational() ? 'en' : 'vi';
+        $locale = $this->edition->locale();
 
         app()->setLocale($locale);
         app()->setFallbackLocale($locale);

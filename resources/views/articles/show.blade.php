@@ -3,6 +3,16 @@
 
     @php
         $vnToday = now('Asia/Ho_Chi_Minh')->format('Y-m-d');
+        $vfDateTimeFormat = match (app()->getLocale()) {
+            'en' => 'M j, Y, H:i',
+            'ja' => 'Y年n月j日 H:i',
+            default => 'd/m/Y H:i',
+        };
+        $vfShortDateFormat = match (app()->getLocale()) {
+            'en' => 'M j',
+            'ja' => 'n月j日',
+            default => 'd/m',
+        };
     @endphp
 
     <div class="container-xl py-4">
@@ -39,7 +49,7 @@
                     <span class="vf-pub">{{ $article->publisher_name ?: $article->source_name }}</span>
                     @if($article->published_at)
                         <span aria-hidden="true">&#8201;&middot;&#8201;</span>
-                        <time datetime="{{ $article->published_at->toIso8601String() }}">{{ $article->published_at->format(app()->getLocale() === 'en' ? 'M j, Y, H:i' : 'd/m/Y H:i') }}</time>
+                        <time datetime="{{ $article->published_at->toIso8601String() }}">{{ $article->published_at->format($vfDateTimeFormat) }}</time>
                     @endif
                     @if($article->reading_time)
                         <span aria-hidden="true">&#8201;&middot;&#8201;</span>
@@ -197,9 +207,8 @@
                             @foreach($storySiblings->take(5) as $sib)
                                 @php
                                     $sibAt = $sib->published_at?->copy()->timezone('Asia/Ho_Chi_Minh');
-                                    $sibDateFormat = app()->getLocale() === 'en' ? 'M j' : 'd/m';
                                     $sibTime = $sibAt
-                                        ? $sibAt->format($sibAt->format('Y-m-d') === $vnToday ? 'H:i' : $sibDateFormat)
+                                        ? $sibAt->format($sibAt->format('Y-m-d') === $vnToday ? 'H:i' : $vfShortDateFormat)
                                         : '';
                                 @endphp
                                 <li class="vf-side-story__item">
@@ -292,7 +301,7 @@
                                 <p class="vf-comment-sanction__reason">
                                     {{ $sanction->reason }}
                                     @if($sanction->expires_at)
-                                        <br><span class="vf-comment-sanction__exp">{{ __('Hết hạn: :date', ['date' => $sanction->expires_at->format(app()->getLocale() === 'en' ? 'M j, Y, H:i' : 'd/m/Y H:i')]) }}</span>
+                                        <br><span class="vf-comment-sanction__exp">{{ __('Hết hạn: :date', ['date' => $sanction->expires_at->format($vfDateTimeFormat)]) }}</span>
                                     @endif
                                 </p>
                             </div>

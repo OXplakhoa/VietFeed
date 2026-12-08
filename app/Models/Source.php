@@ -74,13 +74,13 @@ class Source extends Model
     }
 
     /**
-     * Sources of one edition. Older Vietnamese rows have no `edition` field, so Việt Nam means "not Quốc tế".
+     * Sources of one edition. Older Vietnamese rows have no `edition` field, so Việt Nam excludes non-VN editions.
      */
     public function scopeOfEdition(Builder $query, string $edition): Builder
     {
-        return $edition === Edition::QUOC_TE
-            ? $query->where('edition', Edition::QUOC_TE)
-            : $query->where('edition', '!=', Edition::QUOC_TE);
+        return $edition === Edition::VIET_NAM
+            ? $query->whereNotIn('edition', [Edition::QUOC_TE, Edition::NHAT_BAN])
+            : $query->where('edition', $edition);
     }
 
     public function category()
