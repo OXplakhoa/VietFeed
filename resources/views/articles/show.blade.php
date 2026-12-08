@@ -17,6 +17,7 @@
 
     <div class="container-xl py-4">
         <div class="vf-article-layout">
+            <div class="vf-read-progress" aria-hidden="true"><span></span></div>
             {{-- 1. Main Article Column --}}
             <article class="vf-article-main">
                 {{-- Breadcrumb --}}
@@ -136,6 +137,73 @@
                             </a>
                         </div>
                     </div>
+
+                    {{-- Depth: key points, other papers, about this paper --}}
+                    @if(!empty($storyPoints))
+                        <section class="vf-deep vf-deep--points" aria-labelledby="vf-deep-points-h">
+                            <h2 class="vf-deep__h" id="vf-deep-points-h">{{ __('Điểm chính của sự kiện') }}</h2>
+                            <ol class="vf-deep__points">
+                                @foreach($storyPoints as $point)
+                                    <li>
+                                        <span>{{ $point['text'] }}</span>
+                                        @foreach(array_slice((array) ($point['evidence'] ?? []), 0, 2) as $cite)
+                                            @if(filled($cite['title'] ?? null))
+                                                <span class="vf-deep__cite">{{ __('Nguồn: :title', ['title' => \Illuminate\Support\Str::limit($cite['title'], 70)]) }}</span>
+                                            @endif
+                                        @endforeach
+                                    </li>
+                                @endforeach
+                            </ol>
+                            <a href="{{ route('stories.show', $story->id) }}" class="vf-deep__more">{{ __('Xem toàn cảnh sự kiện') }} &rarr;</a>
+                        </section>
+                    @endif
+
+                    @if($coverage->isNotEmpty())
+                        <section class="vf-deep" aria-labelledby="vf-deep-cov-h">
+                            <h2 class="vf-deep__h" id="vf-deep-cov-h">{{ __('Các báo khác đưa tin') }}</h2>
+                            <ul class="vf-deep__cov">
+                                @foreach($coverage as $c)
+                                    <li>
+                                        <a href="{{ route('articles.show', $c->slug) }}" class="vf-deep__cov-item vf-card">
+                                            <span class="vf-deep__pub">{{ $c->source?->publisher }}</span>
+                                            <span class="vf-deep__title"{!! $c->langAttr() !!}>{{ $c->title }}</span>
+                                            @if($c->published_at)<span class="vf-deep__time">{{ $c->published_at->diffForHumans() }}</span>@endif
+                                        </a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </section>
+                    @endif
+
+                    @if($sourceBox)
+                        <section class="vf-deep vf-deep--source" aria-labelledby="vf-deep-src-h">
+                            <div>
+                                <p class="vf-deep__eyebrow" id="vf-deep-src-h">{{ __('Về nguồn này') }}</p>
+                                <p class="vf-deep__srcname">{{ $sourceBox['publisher'] }}</p>
+                                <p class="vf-deep__srcmeta">{{ trans_choice(':n bài trong 7 ngày qua', $sourceBox['week_count'], ['n' => $sourceBox['week_count']]) }}</p>
+                            </div>
+                            @auth
+                                @if(auth()->user()->hasVerifiedEmail())
+                                    <form method="POST" action="{{ route('profile.publishers') }}" class="vf-deep__srcform">
+                                        @csrf @method('PUT')
+                                        <input type="hidden" name="merge" value="1">
+                                        @foreach(['primary' => __('Ưu tiên'), 'extra' => __('Đọc thêm'), 'hidden' => __('Ẩn nguồn này')] as $lvl => $label)
+                                            @php $on = $sourceBox['level'] === $lvl; @endphp
+                                            <button type="submit" name="publishers[{{ $sourceBox['publisher'] }}]" value="{{ $on ? '' : $lvl }}"
+                                                    class="vf-deep__chip {{ $on ? 'is-on' : '' }} vf-deep__chip--{{ $lvl }}" aria-pressed="{{ $on ? 'true' : 'false' }}">
+                                                @if($on)<i class="bi bi-check2" aria-hidden="true"></i>@endif{{ $label }}
+                                            </button>
+                                        @endforeach
+                                    </form>
+                                @endif
+                            @else
+                                <a href="{{ route('login') }}" class="vf-deep__chip">{{ __('Đăng nhập để chọn nguồn yêu thích') }}</a>
+                            @endauth
+                        </section>
+                        @if(session('status') === 'publishers-updated')
+                            <p class="vf-deep__saved" role="status">{{ __('Đã cập nhật nguồn báo của bạn.') }}</p>
+                        @endif
+                    @endif
                 @else
                     {{-- Reading Pass Lock Card --}}
                     <div class="vf-lock-card">
@@ -229,7 +297,8 @@
 
                 @php
                     $siblingIds = $storySiblings->map(fn ($s) => (string) $s->id)->all();
-                    $readNext = $related->reject(fn ($r) => in_array((string) $r->id, $siblingIds, true))->take(3);
+                    $coverageIds = $coverage->map(fn ($c) => (string) $c->id)->all();
+                    $readNext = $related->reject(fn ($r) => in_array((string) $r->id, $siblingIds, true) || in_array((string) $r->id, $coverageIds, true))->take(3);
                 @endphp
                 @if($readNext->isNotEmpty())
                     <section class="vf-side-block" aria-labelledby="vf-side-next-h">

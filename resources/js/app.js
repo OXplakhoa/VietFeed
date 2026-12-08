@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initStoryLens();
     initProCtaSheen();
     initSearchHighlight();
+    initReadProgress();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
@@ -103,6 +104,22 @@ function markTerms(elements, rawTerms) {
             node.replaceWith(frag);
         });
     });
+}
+
+// ── Article page: a thin bar showing how far down the page the reader is.
+function initReadProgress() {
+    const bar = document.querySelector('.vf-read-progress');
+    if (!bar) return;
+    let queued = false;
+    const update = () => {
+        queued = false;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        bar.style.setProperty('--vf-read', max > 0 ? Math.min(1, window.scrollY / max).toFixed(4) : '0');
+    };
+    const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    update();
 }
 
 // ── Edition switch: slide the underline and dim the page at once,
