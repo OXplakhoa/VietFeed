@@ -51,6 +51,7 @@ class CatalogArticlePagesTest extends TestCase
     public function test_admin_can_edit_catalog_metadata_without_assigning_sql_relations(): void
     {
         $article = Article::firstOrFail();
+        $slug = $article->slug;
         $this->get('/admin/articles/'.$article->id.'/edit')->assertOk()
             ->assertSee('VnExpress – Thế giới')->assertSee('Thế giới');
         $this->put('/admin/articles/'.$article->id, [
@@ -62,6 +63,7 @@ class CatalogArticlePagesTest extends TestCase
         $stored = DB::connection('mongodb')->getCollection('articles')->findOne(['_id' => $article->id]);
         $this->assertNull($stored['source_id']);
         $this->assertNull($stored['category_id']);
+        $this->assertSame($slug, $stored['slug'], 'editing the headline keeps the public URL');
         $this->get('/articles/edited-catalog-headline')->assertNotFound();
     }
 
