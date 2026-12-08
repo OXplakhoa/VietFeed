@@ -122,6 +122,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Profile preferences require verified email because they shape the personalised feed.
     Route::put('/profile/preferences', [ProfileController::class, 'updatePreferences'])->name('profile.preferences');
+    Route::put('/profile/publishers', [ProfileController::class, 'updatePublishers'])->name('profile.publishers');
 
     // Reading history toggle & erase
     Route::patch('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'update'])->name('profile.reading-history.update');

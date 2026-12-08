@@ -8,6 +8,8 @@ use App\Auth\UserSessionIndex;
 use App\Authorization\UserAuthorization;
 use App\Billing\BillingGateway;
 use App\Content\CategoryList;
+use App\Content\Edition;
+use App\Content\PublisherPreferences;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Article;
 use App\Models\Bookmark;
@@ -15,6 +17,7 @@ use App\Models\Boost;
 use App\Models\Category;
 use App\Models\Comment;
 use App\Models\Report;
+use App\Models\Source;
 use App\ReadingHistory\ReadingHistory;
 use App\Services\ReadingPassService;
 use App\Support\ClientIp;
@@ -86,6 +89,7 @@ class ProfileController extends Controller
         $cancelsAt = null;
         $categories = collect();
         $selectedCategories = [];
+        $publishers = [];
 
         $readingHistoryEnabled = $user->readingHistoryEnabled();
         $recentReads = collect();
@@ -238,6 +242,13 @@ class ProfileController extends Controller
         } elseif ($activeTab === 'so-thich') {
             $categories = app(CategoryList::class)->active();
             $selectedCategories = array_values(array_map('strval', (array) ($user->favorite_category_ids ?? [])));
+            $publisherPrefs = PublisherPreferences::for($user);
+            // Every active paper, grouped by edition, with the reader's current choice.
+            $publishers = Source::active()->get(['name', 'edition'])
+                ->groupBy(fn (Source $source) => in_array($source->edition, [Edition::QUOC_TE, Edition::NHAT_BAN], true) ? $source->edition : Edition::VIET_NAM)
+                ->map(fn ($sources) => $sources->map(fn (Source $source) => $source->publisher)->filter()->unique()->sort()->values()
+                    ->map(fn (string $name) => ['name' => $name, 'level' => $publisherPrefs->level($name)])->all())
+                ->sortBy(fn ($rows, $edition) => array_search($edition, array_keys(Edition::LABELS), true))->all();
         }
 
         return view('profile.edit', [
@@ -262,6 +273,7 @@ class ProfileController extends Controller
             'cancelsAt' => $cancelsAt,
             'categories' => $categories,
             'selectedCategories' => $selectedCategories,
+            'publishers' => $publishers,
             'readingHistoryEnabled' => $readingHistoryEnabled,
             'recentReads' => $recentReads,
             'readingStreak' => $readingStreak,
@@ -394,6 +406,20 @@ class ProfileController extends Controller
             'paymentFailed' => app(BillingGateway::class)->hasUnresolvedSubscription($request->user()),
             'cancelsAt' => app(BillingGateway::class)->scheduledCancelAt($request->user()),
         ]);
+    }
+
+    public function updatePublishers(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'publishers' => 'array|max:100',
+            'publishers.*' => ['nullable', Rule::in(['', ...PublisherPreferences::LEVELS])],
+        ]);
+        $known = Source::active()->get(['name'])->map(fn (Source $source) => $source->publisher)->filter()->unique()->all();
+        $choices = array_intersect_key((array) $request->input('publishers', []), array_flip($known));
+
+        $request->user()->update(['publisher_prefs' => PublisherPreferences::normalize($choices)]);
+
+        return redirect()->to(route('profile.edit', ['tab' => 'so-thich'], false).'#publishers-heading')->with('status', 'publishers-updated');
     }
 
     public function updatePreferences(Request $request): RedirectResponse
