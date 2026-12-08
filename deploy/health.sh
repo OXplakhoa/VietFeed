@@ -30,6 +30,15 @@ for u in vietfeed-demo-queue vietfeed-demo-scheduler; do
 done
 if unit cloudflared; then ok "cloudflared active"; else fail "cloudflared not active"; fi
 
+if systemctl cat vietfeed-search >/dev/null 2>&1; then
+  echo "Ranked search (vietfeed-search, loopback only)"
+  if unit vietfeed-search; then ok "vietfeed-search active"; else fail "vietfeed-search not active (search falls back to LIKE)"; fi
+  body="$(curl -s --max-time 5 http://127.0.0.1:8091/health 2>/dev/null || true)"
+  if printf '%s' "$body" | grep -q '"status":"ok"'; then ok "GET :8091/health -> ok"; else fail "GET :8091/health -> ${body:-no response}"; fi
+  if ss -ltnH 2>/dev/null | awk '{print $4}' | grep -Eq '^(0\.0\.0\.0|\*|\[::\]):8091$'; then fail "port 8091 listens on all interfaces"; else ok "port 8091 bound to loopback only"; fi
+  if unit vietfeed-search-reindex.timer; then ok "hourly reindex timer active"; else fail "vietfeed-search-reindex.timer not active"; fi
+fi
+
 echo "HTTP (local)"
 for path in / /up; do
   code="$(http "http://127.0.0.1:8080$path" local)"

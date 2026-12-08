@@ -75,6 +75,15 @@ class RankedSearchTest extends TestCase
         Http::assertSent(fn (Request $r) => $r['ranker'] === 'tfidf');
     }
 
+    public function test_freshness_boost_is_sent_when_configured(): void
+    {
+        config(['services.vietfeed_search.fresh_half_life' => 3.0]);
+        $this->fakeService([$this->a['new']->id]);
+        $this->get('/search?q=giá+vàng')->assertOk();
+        Http::assertSent(fn (Request $r) => str_starts_with($r->url(), self::URL.'/search')
+            && $r['fresh'] === 'true' && (float) $r['half_life'] === 3.0);
+    }
+
     public function test_inactive_category_results_from_service_are_dropped(): void
     {
         $this->fakeService([$this->a['hidden']->id, $this->a['old']->id]);

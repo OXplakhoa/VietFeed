@@ -299,3 +299,64 @@ Cân nhắc tắt tự khởi động lại sau Windows Update (Active hours) v�
 - [ ] Không dùng dữ liệu thật của người dùng thật.
 - [ ] Cập nhật định kỳ `sudo apt-get upgrade`, `cloudflared update`, image Docker; sao lưu nếu cần giữ dữ liệu (volume Docker).
 - [ ] `public/` chỉ chứa `index.php` và tài nguyên; Caddy chặn dotfile (trừ `.well-known`).
+
+## 10. Tìm kiếm xếp hạng (vietfeed-search, BM25/TF-IDF)
+
+Dịch vụ FastAPI của repo `vietfeed-search`, chạy từ bản checkout riêng `~/vietfeed-search-prod`, nghe **chỉ ở `127.0.0.1:8091`**. Caddy và cloudflared không chuyển tiếp tới cổng này, nên nó không ra Internet. Bản dev (cổng 8090, DB `vietfeed`) không liên quan.
+
+- **Dữ liệu:** chỉ mục nằm trong DB riêng `vietfeed_demo_search` (các collection `search_*`). User Mongo `vfsearch_prod` chỉ có `read` trên `vietfeed_demo` và `readWrite` trên `vietfeed_demo_search`, nên không ghi được vào DB chính.
+- **Cập nhật:** `vietfeed-search-reindex.timer` chạy mỗi giờ `scripts/rebuild_local.sh vietfeed`, theo thứ tự: export (chỉ đọc) → normalize → 4 job chạy bằng pipe, không cần Hadoop → nạp phiên bản mới → chuyển con trỏ `search_current` → giữ 3 phiên bản. Bước nào lỗi thì con trỏ giữ nguyên bản cũ.
+- **Laravel:** có cờ `VIETFEED_SEARCH_ENABLED`. Khi cờ tắt, dịch vụ chết hoặc chậm quá 0,8 s, trang `/search` tự quay về LIKE. `VIETFEED_SEARCH_FRESH_HALF_LIFE=3` cộng điểm cho bài mới; đặt 0 để tắt.
+
+### Cài lần đầu
+
+```bash
+# 1. Backup DB chính (chỉ đọc), lưu ngoài repo
+mkdir -p ~/backups && docker exec vietfeed-mongo bash -c 'mongodump --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db vietfeed_demo --archive --gzip' > ~/backups/vietfeed_demo-$(date +%Y%m%d%H%M).archive.gz
+
+# 2. Tạo user Mongo (mật khẩu tự gõ, không hiện ra)
+docker exec -it vietfeed-mongo bash -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin admin --eval "db.createUser({user: \"vfsearch_prod\", pwd: passwordPrompt(), roles: [{role: \"read\", db: \"vietfeed_demo\"}, {role: \"readWrite\", db: \"vietfeed_demo_search\"}]})"'
+
+# 3. Bản checkout riêng + venv
+git clone ~/code/vietfeed-search ~/vietfeed-search-prod && cd ~/vietfeed-search-prod
+python3 -m venv .venv && .venv/bin/pip install -q pymongo==4.10.1 fastapi==0.115.6 uvicorn==0.34.0 numpy==2.1.3
+
+# 4. ~/vietfeed-search-prod/.env (chmod 600), tự điền giá trị:
+#    MONGO_HOST=127.0.0.1  MONGO_PORT=27018  MONGO_USER=vfsearch_prod  MONGO_PASSWORD=...  MONGO_AUTH_DB=admin
+#    MONGO_DB=vietfeed_demo_search  EXPORT_DB=vietfeed_demo  SEARCH_CORPORA=vietfeed  SEARCH_PORT=8091
+
+# 5. Dựng chỉ mục lần đầu, rồi cài unit (dịch vụ + timer)
+scripts/rebuild_local.sh vietfeed
+sudo ~/vietfeed-demo/deploy/install-system.sh --passwordless-start
+
+# 6. Kiểm tra từ trong máy
+curl -s http://127.0.0.1:8091/health
+curl -s 'http://127.0.0.1:8091/search?q=gia+vang&k=5&fresh=true&half_life=3'
+```
+
+Chỉ khi các bước trên ổn mới bật cờ: trong `~/vietfeed-demo/.env` đặt `VIETFEED_SEARCH_ENABLED=true` và `VIETFEED_SEARCH_URL=http://127.0.0.1:8091`, rồi chạy `php artisan config:cache && sudo systemctl restart php8.4-fpm`.
+
+### Theo dõi
+
+`deploy/health.sh` kiểm thêm: unit đang chạy, `/health` trả ok, cổng 8091 chỉ nghe ở loopback, timer đang bật.
+
+```bash
+journalctl -u vietfeed-search -f            # log dịch vụ
+journalctl -u vietfeed-search-reindex -n 50 # lần dựng gần nhất (dòng JSON cuối: version, docs, bản trước)
+systemctl list-timers vietfeed-search-reindex.timer
+```
+
+### Rollback
+
+```bash
+# Nhanh nhất: tắt cờ, trang về LIKE ngay
+sed -i 's/^VIETFEED_SEARCH_ENABLED=.*/VIETFEED_SEARCH_ENABLED=false/' ~/vietfeed-demo/.env
+cd ~/vietfeed-demo && php artisan config:cache && sudo systemctl restart php8.4-fpm
+
+# Chỉ mục mới bị lỗi: chuyển con trỏ về phiên bản trước (dịch vụ tự đổi trong khoảng 2 s)
+cd ~/vietfeed-search-prod && set -a && . ./.env && set +a && .venv/bin/python scripts/load_index.py vietfeed --switch-to <phiên-bản-cũ>
+sudo systemctl stop vietfeed-search-reindex.timer   # tạm dừng dựng lại trong lúc xử lý
+
+# Gỡ hẳn (DB chính không bị ảnh hưởng)
+sudo systemctl disable --now vietfeed-search vietfeed-search-reindex.timer
+```

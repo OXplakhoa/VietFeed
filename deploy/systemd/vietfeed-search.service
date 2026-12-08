@@ -1,0 +1,28 @@
+[Unit]
+Description=vietfeed-search ranked search API (127.0.0.1:8091, production index)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dolakhoa
+Group=dolakhoa
+# Separate checkout of the vietfeed-search repo; the dev service (port 8090, dev DB) is not touched.
+WorkingDirectory=/home/dolakhoa/vietfeed-search-prod
+# MONGO_* (user with read on vietfeed_demo, readWrite on vietfeed_demo_search), MONGO_DB, EXPORT_DB, SEARCH_CORPORA.
+# Values live only in that file (mode 600); never commit it.
+EnvironmentFile=/home/dolakhoa/vietfeed-search-prod/.env
+Environment=WAIT_MONGO_PORT=27018
+ExecStartPre=/home/dolakhoa/vietfeed-demo/deploy/systemd/wait-for-stores.sh
+# Loopback only: Caddy and cloudflared never route to this port, so it is not reachable from the Internet.
+ExecStart=/home/dolakhoa/vietfeed-search-prod/.venv/bin/uvicorn service.app:app --host 127.0.0.1 --port 8091 --workers 1 --no-access-log
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+MemoryMax=512M
+Restart=always
+RestartSec=5
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

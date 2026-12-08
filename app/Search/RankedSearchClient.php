@@ -37,7 +37,14 @@ class RankedSearchClient
         if (! in_array($ranker, self::RANKERS, true)) {
             return null;
         }
-        $body = $this->get('/search', ['q' => $query, 'ranker' => $ranker, 'k' => $k]);
+        $params = ['q' => $query, 'ranker' => $ranker, 'k' => $k];
+        // News search: newer stories get a boost; an old but very relevant story keeps at least half its score.
+        $halfLife = (float) ($this->config['fresh_half_life'] ?? 0);
+        if ($halfLife > 0) {
+            $params['fresh'] = 'true';
+            $params['half_life'] = $halfLife;
+        }
+        $body = $this->get('/search', $params);
 
         return $body === null ? null : $this->normalize($body);
     }
