@@ -47,7 +47,7 @@
 
 {{-- Ticker Popover (position:fixed singleton, populated & repositioned by JS) --}}
 <div id="vf-ticker-popover" class="vf-ticker-popover" role="dialog" aria-hidden="true">
-    <button class="vf-ticker-popover__close" aria-label="Đóng">&times;</button>
+    <button class="vf-ticker-popover__close" aria-label="{{ __('Đóng') }}">&times;</button>
     <div class="vf-ticker-popover__header">
         <span class="vf-ticker-popover__title"></span>
         <span class="vf-ticker-popover__badge"></span>
@@ -112,9 +112,9 @@
                 <button type="button" class="btn-close btn-close-white" onclick="this.closest('.toast').remove()"></button>
             </div>
             <div class="toast-body">
-                Xác minh email để sử dụng đầy đủ tính năng.
+                {{ __('Xác minh email để sử dụng đầy đủ tính năng.') }}
                 <a href="#" onclick="event.preventDefault();openVerifyModal();this.closest('.toast').remove()"
-                   style="color:var(--accent);text-decoration:underline;margin-left:4px">Kiểm tra hộp thư →</a>
+                   style="color:var(--accent);text-decoration:underline;margin-left:4px">{{ __('Kiểm tra hộp thư →') }}</a>
             </div>`;
         document.getElementById('toast-container')?.appendChild(el);
         setTimeout(() => el.remove(), 10000);
@@ -133,13 +133,13 @@
 {{-- Confirm Modal (shared across all admin delete/bulk actions) --}}
 <div id="vf-confirm-backdrop" class="vf-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="vf-confirm-title">
     <div class="vf-modal">
-        <button id="vf-confirm-close" class="vf-modal-close" aria-label="Đóng">&times;</button>
+        <button id="vf-confirm-close" class="vf-modal-close" aria-label="{{ __('Đóng') }}">&times;</button>
         <span id="vf-confirm-icon" class="vf-modal-icon">🗑️</span>
-        <h2 id="vf-confirm-title" class="vf-modal-title">Xác nhận xóa</h2>
+        <h2 id="vf-confirm-title" class="vf-modal-title">{{ __('Xác nhận xóa') }}</h2>
         <p id="vf-confirm-message" class="vf-confirm-body"></p>
         <div class="vf-confirm-actions">
-            <button id="vf-confirm-btn" type="button">Xóa</button>
-            <button id="vf-cancel-btn" type="button">Hủy</button>
+            <button id="vf-confirm-btn" type="button">{{ __('Xóa') }}</button>
+            <button id="vf-cancel-btn" type="button">{{ __('Hủy') }}</button>
         </div>
     </div>
 </div>
@@ -149,12 +149,12 @@
 {{-- Verification Modal --}}
 <div id="verify-modal-backdrop" class="vf-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="verify-modal-title">
     <div class="vf-modal">
-        <button id="verify-modal-close" class="vf-modal-close" aria-label="Đóng">&times;</button>
+        <button id="verify-modal-close" class="vf-modal-close" aria-label="{{ __('Đóng') }}">&times;</button>
         <span class="vf-modal-icon">📧</span>
-        <h2 id="verify-modal-title" class="vf-modal-title">Xác minh email</h2>
-        <p class="vf-modal-email">Chúng tôi đã gửi link xác minh đến<br><strong>{{ auth()->user()->email }}</strong></p>
-        <button id="verify-resend-btn" type="button">Gửi lại email xác minh</button>
-        <p class="vf-modal-hint">Không nhận được ? Kiểm tra thư mục spam hoặc nhấn gửi lại.</p>
+        <h2 id="verify-modal-title" class="vf-modal-title">{{ __('Xác minh email') }}</h2>
+        <p class="vf-modal-email">{{ __('Chúng tôi đã gửi link xác minh đến') }}<br><strong>{{ auth()->user()->email }}</strong></p>
+        <button id="verify-resend-btn" type="button">{{ __('Gửi lại email xác minh') }}</button>
+        <p class="vf-modal-hint">{{ __('Không nhận được ? Kiểm tra thư mục spam hoặc nhấn gửi lại.') }}</p>
     </div>
 </div>
 @endif
@@ -168,27 +168,27 @@
     <div class="container-xl vf-foot">
         <div>
             <p class="vf-wordmark vf-foot__wm">Viet<span>Feed</span></p>
-            <p>Nội dung thuộc về các tờ báo gốc; mỗi bài viết đều dẫn trực tiếp về trang của tờ báo.</p>
+            <p>{{ __('Nội dung thuộc về các tờ báo gốc; mỗi bài viết đều dẫn trực tiếp về trang của tờ báo.') }}</p>
         </div>
         <div>
-            <h3>Chuyên mục</h3>
+            <h3>{{ __('Chuyên mục') }}</h3>
             <ul class="vf-foot-cats">
                 @foreach($navigationCategories ?? [] as $cat)
-                    <li><a href="{{ route('categories.show', $cat->slug) }}">{{ $cat->name }}</a></li>
+                    <li><a href="{{ route('categories.show', $cat->slug) }}">{{ __($cat->name) }}</a></li>
                 @endforeach
             </ul>
         </div>
         <div>
             <h3>VietFeed</h3>
             <ul class="vf-foot-list">
-                <li><a href="{{ route('latest') }}">Tin mới nhất</a></li>
+                <li><a href="{{ route('latest') }}">{{ __('Tin mới nhất') }}</a></li>
                 <li><a href="{{ route('pricing') }}">VietFeed Pro</a></li>
-                <li><a href="{{ route('terms') }}">Điều khoản</a></li>
-                <li><a href="{{ route('privacy') }}">Quyền riêng tư</a></li>
+                <li><a href="{{ route('terms') }}">{{ __('Điều khoản') }}</a></li>
+                <li><a href="{{ route('privacy') }}">{{ __('Quyền riêng tư') }}</a></li>
             </ul>
         </div>
         <div>
-            <h3>Các tờ báo</h3>
+            <h3>{{ __('Các tờ báo') }}</h3>
             <ul class="vf-foot-list">
                 @php
                     $vfPapers = ($currentEdition ?? null) === \App\Content\Edition::QUOC_TE
@@ -202,12 +202,57 @@
         </div>
     </div>
     <div class="container-xl vf-foot-legal">
-        <span>&copy; {{ date('Y') }} OXplakhoa &middot; Mã nguồn mở theo giấy phép MIT</span>
+        <span>&copy; {{ date('Y') }} OXplakhoa &middot; {{ __('Mã nguồn mở theo giấy phép MIT') }}</span>
         <a href="https://github.com/OXplakhoa/VietFeed" target="_blank" rel="noopener noreferrer">GitHub</a>
     </div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+@php
+$vfI18n = [
+    'Chuyển sang chế độ sáng' => __('Chuyển sang chế độ sáng'),
+    'Chuyển sang chế độ tối' => __('Chuyển sang chế độ tối'),
+    'Có lỗi xảy ra, vui lòng thử lại' => __('Có lỗi xảy ra, vui lòng thử lại'),
+    'Bỏ lưu bài viết' => __('Bỏ lưu bài viết'),
+    'Lưu bài viết' => __('Lưu bài viết'),
+    'Bỏ lưu' => __('Bỏ lưu'),
+    'Đã lưu bài viết' => __('Đã lưu bài viết'),
+    'Đã bỏ lưu bài viết' => __('Đã bỏ lưu bài viết'),
+    'Không thể Boost bài viết lúc này' => __('Không thể Boost bài viết lúc này'),
+    'Không có kết quả cho ":query"' => __('Không có kết quả cho ":query"'),
+    'Xem tất cả kết quả →' => __('Xem tất cả kết quả →'),
+    'Không thể tải thêm tin lúc này.' => __('Không thể tải thêm tin lúc này.'),
+    'Thử lại' => __('Thử lại'),
+    'Đang gửi…' => __('Đang gửi…'),
+    '✓ Đã gửi! Kiểm tra hộp thư' => __('✓ Đã gửi! Kiểm tra hộp thư'),
+    'Gửi lại email xác minh' => __('Gửi lại email xác minh'),
+    'Xác minh email để sử dụng tính năng này.' => __('Xác minh email để sử dụng tính năng này.'),
+    'Xác minh ngay →' => __('Xác minh ngay →'),
+    'Xác nhận xóa' => __('Xác nhận xóa'),
+    'Bạn có chắc muốn thực hiện hành động này?' => __('Bạn có chắc muốn thực hiện hành động này?'),
+    'Xóa' => __('Xóa'),
+    'Tỷ giá USD / VND' => __('Tỷ giá USD / VND'),
+    'Vàng SJC 9999' => __('Vàng SJC 9999'),
+    'Dữ liệu cũ' => __('Dữ liệu cũ'),
+    'Thay đổi' => __('Thay đổi'),
+    'Mua vào' => __('Mua vào'),
+    'Bán ra' => __('Bán ra'),
+    'Cập nhật: :time' => __('Cập nhật: :time'),
+    'Nguồn: :source' => __('Nguồn: :source'),
+    ':value tr' => __(':value tr'),
+    'vừa xong' => __('vừa xong'),
+    ':count phút trước' => __(':count phút trước'),
+    ':count giờ trước' => __(':count giờ trước'),
+    ':count ngày trước' => __(':count ngày trước'),
+    'Đang xử lý' => __('Đang xử lý'),
+    'Sẵn sàng' => __('Sẵn sàng'),
+    'Tạm thời chưa thể tải mục này. Hệ thống sẽ thử lại.' => __('Tạm thời chưa thể tải mục này. Hệ thống sẽ thử lại.'),
+    'Bổ sung bài viết' => __('Bổ sung bài viết'),
+    ':count bài viết' => __(':count bài viết'),
+    'Chưa có dữ liệu.' => __('Chưa có dữ liệu.'),
+];
+@endphp
+<script>window.VF_I18N = {!! json_encode($vfI18n, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
 @vite(['resources/js/app.js'])
 @stack('scripts')
 </body>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="{{ str_replace('_', '-', app()->getLocale() ?: 'vi') }}">
 <head>
     <script>
         (function () {
@@ -13,7 +13,7 @@
     </script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>404 — Không tìm thấy trang</title>
+    <title>{{ __('404 — Không tìm thấy trang') }}</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=laravel-2">
     <link rel="alternate icon" href="{{ asset('favicon.ico') }}?v=laravel-2" sizes="32x32">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Be+Vietnam+Pro:wght@400;500&display=swap" rel="stylesheet">
@@ -117,9 +117,9 @@
 <body>
     <main class="err-wrap">
         <div class="err-code">404</div>
-        <h1 class="err-title">Không tìm thấy trang</h1>
-        <p class="err-desc">Trang bạn đang tìm kiếm không tồn tại hoặc đã bị xóa.</p>
-        <a href="/" class="err-home">← Quay về trang chủ</a>
+        <h1 class="err-title">{{ __('Không tìm thấy trang') }}</h1>
+        <p class="err-desc">{{ __('Trang bạn đang tìm kiếm không tồn tại hoặc đã bị xóa.') }}</p>
+        <a href="/" class="err-home">{{ __('← Quay về trang chủ') }}</a>
     </main>
 </body>
 </html>

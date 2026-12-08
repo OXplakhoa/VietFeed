@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-slot name="title">{{ $q ? 'Tìm kiếm: '.$q : 'Tìm kiếm' }} — VietFeed</x-slot>
+    <x-slot name="title">{{ $q ? __('Tìm kiếm: :q', ['q' => $q]) : __('Tìm kiếm') }} — VietFeed</x-slot>
 
     <div class="container-xl py-4">
         {{-- Search Form --}}
@@ -7,7 +7,7 @@
             <form action="{{ route('search') }}" method="GET" class="vf-search-form d-flex"
                   style="max-width:600px" autocomplete="off">
                 <input type="text" name="q" class="form-control"
-                       placeholder="Tìm kiếm bài viết…"
+                       placeholder="{{ __('Tìm kiếm bài viết…') }}"
                        value="{{ $q }}" autofocus>
                 @if($compare)<input type="hidden" name="compare" value="1">@endif
                 <input type="hidden" name="ranker" value="{{ $ranker }}">
@@ -19,8 +19,8 @@
             {{-- Ranking method + compare toggle (ranked options need the vietfeed-search service) --}}
             @if($rankedAvailable)
             <div class="d-flex flex-wrap align-items-center gap-2 mt-2 vf-ranker" style="font-size:.85rem">
-                <span style="color:var(--text-muted)">Xếp hạng:</span>
-                <div class="btn-group btn-group-sm" role="group" aria-label="Cách xếp hạng">
+                <span style="color:var(--text-muted)">{{ __('Xếp hạng:') }}</span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="{{ __('Cách xếp hạng') }}">
                     @foreach($rankers as $key => $label)
                     <a href="{{ route('search', ['q' => $q, 'ranker' => $key]) }}"
                        class="btn {{ ! $compare && $ranker === $key ? 'btn-primary' : 'btn-outline-secondary' }}"
@@ -29,7 +29,7 @@
                 </div>
                 <a href="{{ route('search', ['q' => $q, 'compare' => 1]) }}"
                    class="btn btn-sm {{ $compare ? 'btn-primary' : 'btn-outline-secondary' }}">
-                    <i class="bi bi-layout-three-columns"></i> So sánh 3 cột
+                    <i class="bi bi-layout-three-columns"></i> {{ __('So sánh 3 cột') }}
                 </a>
             </div>
             @endif
@@ -37,13 +37,13 @@
 
         @if($fallback)
         <div class="alert alert-warning py-2" role="status" style="font-size:.85rem">
-            Dịch vụ xếp hạng tạm thời không phản hồi — đang dùng tìm kiếm cũ (LIKE).
+            {{ __('Dịch vụ xếp hạng tạm thời không phản hồi — đang dùng tìm kiếm cũ (LIKE).') }}
         </div>
         @endif
 
         @if($q && $compare)
         <div class="section-header">
-            <h2>So sánh kết quả cho "{{ $q }}"</h2>
+            <h2>{{ __('So sánh kết quả cho ":q"', ['q' => $q]) }}</h2>
         </div>
         <div class="row g-3 vf-compare">
             @foreach($columns as $method => $col)
@@ -52,11 +52,11 @@
                     <h3 class="h6 mb-0">{{ $rankers[$method] }}</h3>
                     <span style="font-size:.8rem;color:var(--text-muted)">{{ $col['took_ms'] }} ms</span>
                     @if($col['fallback'])
-                    <span class="badge text-bg-warning">dịch vụ không phản hồi</span>
+                    <span class="badge text-bg-warning">{{ __('dịch vụ không phản hồi') }}</span>
                     @endif
                 </div>
                 @if($col['articles']->isEmpty())
-                <p style="color:var(--text-muted);font-size:.85rem">Không có kết quả.</p>
+                <p style="color:var(--text-muted);font-size:.85rem">{{ __('Không có kết quả.') }}</p>
                 @else
                 <ol class="list-unstyled mb-0">
                     @foreach($col['articles'] as $i => $article)
@@ -68,9 +68,9 @@
                                 <div style="font-size:.75rem;color:var(--text-muted)">
                                     {{ $article->source?->name }}
                                     @if(isset($col['scores'][$article->id]))
-                                    · điểm {{ number_format($col['scores'][$article->id], 3) }}
+                                    · {{ __('điểm :score', ['score' => number_format($col['scores'][$article->id], 3)]) }}
                                     @else
-                                    · {{ $article->published_at?->format('d/m/Y') }}
+                                    · {{ $article->published_at?->format(app()->getLocale() === 'en' ? 'M j, Y' : 'd/m/Y') }}
                                     @endif
                                 </div>
                             </div>
@@ -85,10 +85,10 @@
 
         @elseif($q)
         <div class="section-header">
-            <h2>Kết quả cho "{{ $q }}"</h2>
+            <h2>{{ __('Kết quả cho ":q"', ['q' => $q]) }}</h2>
             @if($articles instanceof \Illuminate\Pagination\LengthAwarePaginator)
             <span style="font-size:.85rem;color:var(--text-muted);margin-left:auto">
-                {{ $articles->total() }} bài viết · {{ $rankers[$ranker] }}@if($tookMs !== null) · {{ $tookMs }} ms @endif
+                {{ trans_choice(':count bài viết', $articles->total(), ['count' => $articles->total()]) }} · {{ $rankers[$ranker] }}@if($tookMs !== null) · {{ $tookMs }} ms @endif
             </span>
             @endif
         </div>
@@ -96,8 +96,8 @@
         @if($articles->isEmpty())
         <div class="text-center py-5" style="color:var(--text-muted)">
             <i class="bi bi-search" style="font-size:2.5rem;display:block;margin-bottom:1rem"></i>
-            <p>Không tìm thấy kết quả nào cho "<strong>{{ $q }}</strong>".</p>
-            <a href="{{ route('home') }}" style="color:var(--accent)">← Quay về trang chủ</a>
+            <p>{!! __('Không tìm thấy kết quả nào cho "<strong>:q</strong>".', ['q' => e($q)]) !!}</p>
+            <a href="{{ route('home') }}" style="color:var(--accent)">{{ __('← Quay về trang chủ') }}</a>
         </div>
         @else
         <div class="row g-3">
@@ -105,7 +105,7 @@
             <div class="col-sm-6 col-lg-4 mb-1 fade-in">
                 @if(isset($scores[$article->id]))
                 <div class="vf-score" style="font-size:.75rem;color:var(--text-muted);margin-bottom:.25rem">
-                    {{ $rankers[$ranker] }} · điểm {{ number_format($scores[$article->id], 3) }}
+                    {{ $rankers[$ranker] }} · {{ __('điểm :score', ['score' => number_format($scores[$article->id], 3)]) }}
                 </div>
                 @endif
                 <x-article-card
@@ -123,7 +123,7 @@
         @else
         <div class="text-center py-5" style="color:var(--text-muted)">
             <i class="bi bi-search" style="font-size:2.5rem;display:block;margin-bottom:1rem"></i>
-            <p>Nhập từ khoá để tìm kiếm bài viết.</p>
+            <p>{{ __('Nhập từ khoá để tìm kiếm bài viết.') }}</p>
         </div>
         @endif
     </div>

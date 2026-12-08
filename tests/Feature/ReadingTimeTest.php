@@ -251,7 +251,7 @@ XML;
         $knownHtml = Blade::render('<x-article-card :article="$article" />', ['article' => $knownArticle]);
 
         $this->assertStringNotContainsString('phút đọc', $unknownHtml);
-        $this->assertStringContainsString('4&nbsp;phút đọc', $knownHtml);
+        $this->assertStringContainsString("4\u{00A0}phút đọc", $knownHtml);
     }
 
     private function rssPubDate(): string

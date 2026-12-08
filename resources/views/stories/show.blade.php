@@ -3,9 +3,9 @@
     <main id="story-lens" class="container-xl py-4" data-poll-url="{{ route('stories.sections', $lens['story']['id']) }}">
         <h1 class="serif mb-4">{{ $lens['story']['title'] }}</h1>
         <section id="story-brief" data-state="{{ $lens['brief']['state'] }}" aria-labelledby="brief-title" class="mb-4">
-            <h2 id="brief-title" class="h4">{{ $lens['brief']['kind'] === 'none' ? 'Tóm tắt' : $lens['brief']['label'] }}</h2>
+            <h2 id="brief-title" class="h4">{{ $lens['brief']['kind'] === 'none' ? __('Tóm tắt') : __($lens['brief']['label']) }}</h2>
             @if($lens['brief']['kind'] === 'none')
-                <p>{{ $lens['brief']['label'] }}</p>
+                <p>{{ __($lens['brief']['label']) }}</p>
             @else
                 <ul>
                     @foreach($lens['brief']['points'] as $point)
@@ -19,39 +19,39 @@
             @endif
         </section>
         <section id="story-evidence" aria-labelledby="evidence-title" class="mb-4">
-            <h2 id="evidence-title" class="h4">Bài viết từ các nguồn</h2>
+            <h2 id="evidence-title" class="h4">{{ __('Bài viết từ các nguồn') }}</h2>
             @forelse($lens['evidence'] as $article)
                 <article id="article-{{ $article['id'] }}" class="p-3 mb-3 rounded" style="background:var(--surface);border:1px solid var(--border)">
                     <h3 class="h5">@if($article['original_url'])<a href="{{ $article['original_url'] }}" rel="noopener noreferrer">{{ $article['title'] }}</a>@else{{ $article['title'] }}@endif</h3>
-                    <p style="color:var(--text-muted)">{{ $article['source']['name'] ?? 'Nguồn chưa xác định' }} · <time datetime="{{ $article['published_at'] }}">{{ $article['published_at_display'] }}</time></p>
+                    <p style="color:var(--text-muted)">{{ $article['source']['name'] ?? __('Nguồn chưa xác định') }} · <time datetime="{{ $article['published_at'] }}">{{ app()->getLocale() === 'en' && filled($article['published_at'] ?? null) ? \Carbon\CarbonImmutable::parse($article['published_at'])->timezone('Asia/Ho_Chi_Minh')->format('M j, Y, H:i') : $article['published_at_display'] }}</time></p>
                     <p class="mb-0">{{ $article['excerpt'] }}</p>
                 </article>
             @empty
-                <p>Chưa có bài viết cho sự kiện này.</p>
+                <p>{{ __('Chưa có bài viết cho sự kiện này.') }}</p>
             @endforelse
         </section>
-        @foreach(['timeline' => 'Diễn biến sự kiện', 'graph' => 'Các nguồn đưa tin'] as $name => $title)
+        @foreach(['timeline' => __('Diễn biến sự kiện'), 'graph' => __('Các nguồn đưa tin')] as $name => $title)
             @php $section = $lens['sections'][$name]; @endphp
             <section data-section="{{ $name }}" data-state="{{ $section['state'] }}" class="p-3 mb-4 rounded" style="background:var(--surface);border:1px solid var(--border)" aria-labelledby="{{ $name }}-title">
                 <h2 id="{{ $name }}-title" class="h4">{{ $title }}</h2>
-                <p data-section-status role="status" aria-live="polite">{{ ['pending' => 'Đang xử lý', 'ready' => 'Sẵn sàng', 'failed' => 'Tạm thời chưa thể tải mục này. Hệ thống sẽ thử lại.'][$section['state']] }} ({{ $section['state'] }})</p>
+                <p data-section-status role="status" aria-live="polite">{{ ['pending' => __('Đang xử lý'), 'ready' => __('Sẵn sàng'), 'failed' => __('Tạm thời chưa thể tải mục này. Hệ thống sẽ thử lại.')][$section['state']] }} ({{ $section['state'] }})</p>
                 <ul data-section-data>
                     @if($section['state'] === 'ready')
                         @forelse($section['data'] as $row)
                             <li>
                                 @if($name === 'timeline')
-                                    <time datetime="{{ $row['occurred_at'] }}">{{ $row['occurred_at_display'] }}</time> · Bổ sung bài viết · {{ $row['article_title'] }}
+                                    <time datetime="{{ $row['occurred_at'] }}">{{ app()->getLocale() === 'en' && filled($row['occurred_at'] ?? null) ? \Carbon\CarbonImmutable::parse($row['occurred_at'])->timezone('Asia/Ho_Chi_Minh')->format('M j, Y, H:i') : $row['occurred_at_display'] }}</time> · {{ __('Bổ sung bài viết') }} · {{ $row['article_title'] === 'Bài viết chưa có trong danh sách nguồn' ? __('Bài viết chưa có trong danh sách nguồn') : $row['article_title'] }}
                                 @else
-                                    {{ $row['name'] }} · {{ $row['article_count'] }} bài viết
+                                    {{ $row['name'] }} · {{ trans_choice(':count bài viết', $row['article_count'], ['count' => $row['article_count']]) }}
                                 @endif
                             </li>
                         @empty
-                            <li>Chưa có dữ liệu.</li>
+                            <li>{{ __('Chưa có dữ liệu.') }}</li>
                         @endforelse
                     @endif
                 </ul>
             </section>
         @endforeach
-        <noscript><p>Bật JavaScript hoặc tải lại trang để xem trạng thái mới nhất.</p></noscript>
+        <noscript><p>{{ __('Bật JavaScript hoặc tải lại trang để xem trạng thái mới nhất.') }}</p></noscript>
     </main>
 </x-app-layout>

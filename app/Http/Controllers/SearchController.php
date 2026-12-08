@@ -78,7 +78,7 @@ class SearchController extends Controller
             ? $user->boosts()->pluck('article_id')->toArray()
             : [];
 
-        $rankers = self::RANKERS;
+        $rankers = array_map(fn (string $label): string => __($label), self::RANKERS);
         $rankedAvailable = $ranked->enabled();
 
         return view('search.index', compact(
@@ -107,7 +107,7 @@ class SearchController extends Controller
             'title' => $a->title,
             'url' => route('articles.show', $a->slug),
             'image' => $a->image_url,
-            'category' => $a->category?->name,
+            'category' => $a->category ? __($a->category->name) : null,
             'date' => $a->published_at?->diffForHumans(),
         ]));
     }

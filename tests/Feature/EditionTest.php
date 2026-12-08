@@ -82,7 +82,8 @@ class EditionTest extends TestCase
 
         $world = $this->withCookie(Edition::COOKIE, Edition::QUOC_TE);
         $world->get('/')->assertOk()
-            ->assertSee('<span class="vf-t" lang="en">'.$this->world->title.'</span>', false)
+            ->assertSee('<html lang="en">', false)
+            ->assertSee('<span class="vf-t">'.$this->world->title.'</span>', false)
             ->assertDontSee($this->vn->title)
             ->assertDontSee(route('categories.show', 'thoi-su'), false);
         $world->get('/categories/the-gioi')->assertOk()->assertSee($this->world->title)->assertDontSee($this->vn->title);

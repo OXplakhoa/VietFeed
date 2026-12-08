@@ -12,22 +12,22 @@
                 {{-- Breadcrumb --}}
                 <nav aria-label="breadcrumb" class="vf-breadcrumb">
                     <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+                        <li class="breadcrumb-item"><a href="{{ route('home') }}">{{ __('Trang chủ') }}</a></li>
                         @if($article->category)
                             <li class="breadcrumb-item">
                                 <a href="{{ route('categories.show', $article->category->slug) }}">
-                                    {{ $article->category->name }}
+                                    {{ __($article->category->name) }}
                                 </a>
                             </li>
                         @endif
-                        <li class="breadcrumb-item active" aria-current="page">Bài viết</li>
+                        <li class="breadcrumb-item active" aria-current="page">{{ __('Bài viết') }}</li>
                     </ol>
                 </nav>
 
                 {{-- Category + H1 --}}
                 @if($article->category)
                     <a href="{{ route('categories.show', $article->category->slug) }}" class="vf-article-kicker">
-                        {{ $article->category->name }}
+                        {{ __($article->category->name) }}
                     </a>
                 @endif
                 <h1 class="vf-article-title"{!! $article->langAttr() !!}>
@@ -39,19 +39,19 @@
                     <span class="vf-pub">{{ $article->publisher_name ?: $article->source_name }}</span>
                     @if($article->published_at)
                         <span aria-hidden="true">&#8201;&middot;&#8201;</span>
-                        <time datetime="{{ $article->published_at->toIso8601String() }}">{{ $article->published_at->format('d/m/Y H:i') }}</time>
+                        <time datetime="{{ $article->published_at->toIso8601String() }}">{{ $article->published_at->format(app()->getLocale() === 'en' ? 'M j, Y, H:i' : 'd/m/Y H:i') }}</time>
                     @endif
                     @if($article->reading_time)
                         <span aria-hidden="true">&#8201;&middot;&#8201;</span>
-                        <span class="vf-rt">{{ $article->reading_time }}&nbsp;phút đọc</span>
+                        <span class="vf-rt">{{ __(':n phút đọc', ['n' => $article->reading_time]) }}</span>
                     @endif
                     <span aria-hidden="true">&#8201;&middot;&#8201;</span>
-                    <span>{{ $article->bookmarks_count }} lượt lưu</span>
+                    <span>{{ trans_choice(':n lượt lưu', $article->bookmarks_count, ['n' => $article->bookmarks_count]) }}</span>
                     <span aria-hidden="true">&#8201;&middot;&#8201;</span>
                     <span><span class="boost-count">{{ $article->boosts_count }}</span> Boost</span>
                     @if(isset($readingPassAllowance) && $readingPassAllowance['limit'] !== -1)
                         <span aria-hidden="true">&#8201;&middot;&#8201;</span>
-                        <span class="vf-article-meta__pass">{{ $readingPassAllowance['remaining'] }}/{{ $readingPassAllowance['limit'] }} lượt còn lại</span>
+                        <span class="vf-article-meta__pass">{{ trans_choice(':remaining/:limit lượt còn lại', $readingPassAllowance['remaining'], ['remaining' => $readingPassAllowance['remaining'], 'limit' => $readingPassAllowance['limit']]) }}</span>
                     @endif
                 </div>
 
@@ -66,7 +66,7 @@
                                  referrerpolicy="no-referrer">
                         </div>
                         @if($article->publisher_name)
-                            <figcaption class="vf-credit">Ảnh: {{ $article->publisher_name }}</figcaption>
+                            <figcaption class="vf-credit">{{ __('Ảnh: :publisher', ['publisher' => $article->publisher_name]) }}</figcaption>
                         @endif
                     </figure>
                 @endif
@@ -84,7 +84,7 @@
                         <a href="{{ $article->original_url }}" target="_blank" rel="noopener"
                            class="btn-accent vf-press vf-article-read-btn">
                             <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                            <span>Đọc bài đầy đủ</span>
+                            <span>{{ __('Đọc bài đầy đủ') }}</span>
                         </a>
 
                         <button type="button"
@@ -100,28 +100,28 @@
                             <button type="button"
                                     class="bookmark-btn vf-article-action-btn {{ $isBookmarked ? 'active' : '' }}"
                                     data-article-id="{{ $article->id }}"
-                                    data-saved-label="Đã lưu"
-                                    data-unsaved-label="Lưu bài"
+                                    data-saved-label="{{ __('Đã lưu') }}"
+                                    data-unsaved-label="{{ __('Lưu bài') }}"
                                     aria-pressed="{{ $isBookmarked ? 'true' : 'false' }}"
-                                    aria-label="{{ $isBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết' }}">
+                                    aria-label="{{ $isBookmarked ? __('Bỏ lưu bài viết') : __('Lưu bài viết') }}">
                                 <i class="bi {{ $isBookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}" aria-hidden="true"></i>
-                                <span class="bookmark-label">{{ $isBookmarked ? 'Đã lưu' : 'Lưu bài' }}</span>
+                                <span class="bookmark-label">{{ $isBookmarked ? __('Đã lưu') : __('Lưu bài') }}</span>
                             </button>
                         @endauth
 
                         {{-- Share Buttons --}}
                         <div class="vf-article-share">
-                            <button type="button" onclick="copyLink()" class="vf-share-btn" title="Sao chép liên kết" aria-label="Sao chép liên kết">
+                            <button type="button" onclick="copyLink()" class="vf-share-btn" title="{{ __('Sao chép liên kết') }}" aria-label="{{ __('Sao chép liên kết') }}">
                                 <i class="bi bi-link-45deg" aria-hidden="true"></i>
                             </button>
                             <a href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode(url()->current()) }}"
                                target="_blank" rel="noopener"
-                               class="vf-share-btn" title="Chia sẻ Facebook" aria-label="Chia sẻ Facebook">
+                               class="vf-share-btn" title="{{ __('Chia sẻ Facebook') }}" aria-label="{{ __('Chia sẻ Facebook') }}">
                                 <i class="bi bi-facebook" aria-hidden="true"></i>
                             </a>
                             <a href="https://twitter.com/intent/tweet?url={{ urlencode(url()->current()) }}&text={{ urlencode($article->title) }}"
                                target="_blank" rel="noopener"
-                               class="vf-share-btn" title="Chia sẻ Twitter/X" aria-label="Chia sẻ Twitter/X">
+                               class="vf-share-btn" title="{{ __('Chia sẻ Twitter/X') }}" aria-label="{{ __('Chia sẻ Twitter/X') }}">
                                 <i class="bi bi-twitter-x" aria-hidden="true"></i>
                             </a>
                         </div>
@@ -131,11 +131,11 @@
                     <div class="vf-lock-card">
                         <div class="vf-lock-card__eyebrow">
                             <i class="bi bi-ticket-perforated" aria-hidden="true"></i>
-                            <span>Gói đọc VietFeed đã hết lượt</span>
+                            <span>{{ __('Gói đọc VietFeed đã hết lượt') }}</span>
                         </div>
-                        <h2 class="vf-lock-card__title">Bạn đã dùng hết lượt mở bài trong Gói đọc hiện tại.</h2>
+                        <h2 class="vf-lock-card__title">{{ __('Bạn đã dùng hết lượt mở bài trong Gói đọc hiện tại.') }}</h2>
                         <p class="vf-lock-card__desc">
-                            Tạo tài khoản, xác minh email hoặc nâng cấp Pro để tiếp tục dùng trải nghiệm đọc đầy đủ trong VietFeed.
+                            {{ __('Tạo tài khoản, xác minh email hoặc nâng cấp Pro để tiếp tục dùng trải nghiệm đọc đầy đủ trong VietFeed.') }}
                         </p>
                         <div class="vf-lock-card__meta">
                             <strong>{{ $readingPassAllowance['window'] }}</strong>
@@ -148,25 +148,25 @@
                         <div class="vf-lock-card__actions">
                             @guest
                                 <a href="{{ route('register') }}" class="btn-accent vf-press">
-                                    Tạo tài khoản để có 8 lượt/ngày
+                                    {{ __('Tạo tài khoản để có 8 lượt/ngày') }}
                                 </a>
                                 <a href="{{ route('login') }}" class="btn-outline-accent vf-press">
-                                    Đăng nhập
+                                    {{ __('Đăng nhập') }}
                                 </a>
                             @else
                                 @if(!auth()->user()->hasVerifiedEmail())
                                     <a href="{{ route('verification.notice') }}" class="btn-accent vf-press">
-                                        Xác minh email để có 15 lượt/5 giờ
+                                        {{ __('Xác minh email để có 15 lượt/5 giờ') }}
                                     </a>
                                 @else
                                     <form method="POST" action="{{ route('billing.checkout') }}" class="m-0">
                                         @csrf
                                         <button type="submit" class="btn-accent vf-press">
-                                            Nâng cấp Pro không giới hạn
+                                            {{ __('Nâng cấp Pro không giới hạn') }}
                                         </button>
                                     </form>
                                     <a href="{{ route('pricing') }}" class="btn-outline-accent vf-press">
-                                        Xem bảng giá
+                                        {{ __('Xem bảng giá') }}
                                     </a>
                                 @endif
                             @endguest
@@ -176,29 +176,30 @@
             </article>
 
             {{-- 2. Right Sidebar (below article & before comments on mobile; sticky right rail on desktop) --}}
-            <aside class="vf-article-side" aria-label="Đọc thêm">
+            <aside class="vf-article-side" aria-label="{{ __('Đọc thêm') }}">
                 <div class="vf-side-save-wrap">
                     <button type="button"
                             class="bookmark-btn vf-side-save vf-press {{ $isBookmarked ? 'active' : '' }}"
                             data-article-id="{{ $article->id }}"
-                            data-saved-label="Đã lưu bài viết"
-                            data-unsaved-label="Lưu bài viết"
+                            data-saved-label="{{ __('Đã lưu bài viết') }}"
+                            data-unsaved-label="{{ __('Lưu bài viết') }}"
                             aria-pressed="{{ $isBookmarked ? 'true' : 'false' }}"
-                            aria-label="{{ $isBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết' }}">
+                            aria-label="{{ $isBookmarked ? __('Bỏ lưu bài viết') : __('Lưu bài viết') }}">
                         <i class="bi {{ $isBookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}" aria-hidden="true"></i>
-                        <span class="bookmark-label">{{ $isBookmarked ? 'Đã lưu bài viết' : 'Lưu bài viết' }}</span>
+                        <span class="bookmark-label">{{ $isBookmarked ? __('Đã lưu bài viết') : __('Lưu bài viết') }}</span>
                     </button>
                 </div>
 
                 @if($story && $storySiblings->count() >= 2)
                     <section class="vf-side-block" aria-labelledby="vf-side-story-h">
-                        <h2 id="vf-side-story-h" class="vf-side-heading">Trong câu chuyện này</h2>
+                        <h2 id="vf-side-story-h" class="vf-side-heading">{{ __('Trong câu chuyện này') }}</h2>
                         <ul class="vf-side-story__list">
                             @foreach($storySiblings->take(5) as $sib)
                                 @php
                                     $sibAt = $sib->published_at?->copy()->timezone('Asia/Ho_Chi_Minh');
+                                    $sibDateFormat = app()->getLocale() === 'en' ? 'M j' : 'd/m';
                                     $sibTime = $sibAt
-                                        ? $sibAt->format($sibAt->format('Y-m-d') === $vnToday ? 'H:i' : 'd/m')
+                                        ? $sibAt->format($sibAt->format('Y-m-d') === $vnToday ? 'H:i' : $sibDateFormat)
                                         : '';
                                 @endphp
                                 <li class="vf-side-story__item">
@@ -213,7 +214,7 @@
                                 </li>
                             @endforeach
                         </ul>
-                        <a href="{{ route('stories.show', $story->id) }}" class="vf-side-story__all">Xem toàn bộ câu chuyện →</a>
+                        <a href="{{ route('stories.show', $story->id) }}" class="vf-side-story__all">{{ __('Xem toàn bộ câu chuyện →') }}</a>
                     </section>
                 @endif
 
@@ -223,7 +224,7 @@
                 @endphp
                 @if($readNext->isNotEmpty())
                     <section class="vf-side-block" aria-labelledby="vf-side-next-h">
-                        <h2 id="vf-side-next-h" class="vf-side-heading">Đọc tiếp</h2>
+                        <h2 id="vf-side-next-h" class="vf-side-heading">{{ __('Đọc tiếp') }}</h2>
                         <div class="vf-side-next__list">
                             @foreach($readNext as $r)
                                 <a href="{{ route('articles.show', $r->slug) }}" class="vf-side-next__item vf-card">
@@ -260,9 +261,9 @@
 
             {{-- 3. Comments Section --}}
             @if($canAccessArticle)
-                <section class="vf-article-comments" aria-label="Bình luận">
+                <section class="vf-article-comments" aria-label="{{ __('Bình luận') }}">
                     <div class="section-header">
-                        <h2>Bình luận ({{ $article->comments->count() }})</h2>
+                        <h2>{{ __('Bình luận (:n)', ['n' => $article->comments->count()]) }}</h2>
                     </div>
 
                     @auth
@@ -272,13 +273,13 @@
                                 <form action="{{ route('comments.store', $article->slug) }}" method="POST">
                                     @csrf
                                     <div class="vf-comment-composer__as">
-                                        Bình luận với tư cách <strong>{{ auth()->user()->name }}</strong>
+                                        {!! __('Bình luận với tư cách <strong>:name</strong>', ['name' => e(auth()->user()->name)]) !!}
                                     </div>
                                     <textarea name="body" class="vf-textarea mb-2" rows="3"
-                                              placeholder="Viết bình luận của bạn…" required>{{ old('body') }}</textarea>
+                                              placeholder="{{ __('Viết bình luận của bạn…') }}" required>{{ old('body') }}</textarea>
                                     <button type="submit" class="btn-accent vf-press">
                                         <i class="bi bi-send" aria-hidden="true"></i>
-                                        <span>Đăng bình luận</span>
+                                        <span>{{ __('Đăng bình luận') }}</span>
                                     </button>
                                 </form>
                             </div>
@@ -286,19 +287,19 @@
                             <div class="vf-comment-sanction">
                                 <div class="vf-comment-sanction__title">
                                     <i class="bi bi-mic-mute" aria-hidden="true"></i>
-                                    <span>{{ $sanction->typeLabel() }}</span>
+                                    <span>{{ __($sanction->typeLabel()) }}</span>
                                 </div>
                                 <p class="vf-comment-sanction__reason">
                                     {{ $sanction->reason }}
                                     @if($sanction->expires_at)
-                                        <br><span class="vf-comment-sanction__exp">Hết hạn: {{ $sanction->expires_at->format('d/m/Y H:i') }}</span>
+                                        <br><span class="vf-comment-sanction__exp">{{ __('Hết hạn: :date', ['date' => $sanction->expires_at->format(app()->getLocale() === 'en' ? 'M j, Y, H:i' : 'd/m/Y H:i')]) }}</span>
                                     @endif
                                 </p>
                             </div>
                         @endif
                     @else
                         <div class="vf-comment-guest">
-                            <a href="{{ route('login') }}">Đăng nhập</a> để bình luận.
+                            {!! __('<a href=":url">Đăng nhập</a> để bình luận.', ['url' => route('login')]) !!}
                         </div>
                     @endauth
 
@@ -306,7 +307,7 @@
                         <x-comment :comment="$comment" :article="$article" :viewer-can-comment="$viewerCanComment" :viewer-can-report="$viewerCanReport" />
                     @empty
                         <div class="vf-comment-empty">
-                            Chưa có bình luận nào. Hãy là người đầu tiên!
+                            {{ __('Chưa có bình luận nào. Hãy là người đầu tiên!') }}
                         </div>
                     @endforelse
                 </section>
@@ -318,8 +319,8 @@
     <script>
         function copyLink() {
             navigator.clipboard.writeText(window.location.href)
-                .then(() => showToast('Đã sao chép liên kết!', 'success'))
-                .catch(() => showToast('Không thể sao chép', 'error'));
+                .then(() => showToast(@json(__('Đã sao chép liên kết!')), 'success'))
+                .catch(() => showToast(@json(__('Không thể sao chép')), 'error'));
         }
     </script>
     @endpush
