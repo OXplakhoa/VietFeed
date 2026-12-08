@@ -8,15 +8,19 @@ use App\Content\HomeEdition;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\User;
+use App\ReadingHistory\ReadingHistory;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 class HomeController extends Controller
 {
     public function __construct(private HomeEdition $edition) {}
 
-    public function index()
+    public function index(ReadingHistory $readingHistory)
     {
         $shared = $this->edition->shared();
         // Trending keeps its own ranking; the lead and side column take the best stories not already in it,
@@ -28,9 +32,22 @@ class HomeController extends Controller
 
         /** @var User|null $user */
         $user = Auth::user();
-        $userCatIds = $user
+        $favoriteCatIds = $user
             ? array_values(array_intersect($user->favorite_category_ids ?? [], $shared['categories']))
             : [];
+
+        $historySignal = ($user && $user->readingHistoryEnabled())
+            ? $this->readingSignal($readingHistory, (string) $user->id)
+            : ['read_ids' => [], 'category_ids' => []];
+
+        $userCatIds = $favoriteCatIds;
+        if ($user && $user->readingHistoryEnabled() && count($favoriteCatIds) < 3) {
+            $historyCatIds = array_values(array_intersect($historySignal['category_ids'], $shared['categories']));
+            $userCatIds = array_values(array_unique(array_merge($favoriteCatIds, $historyCatIds)));
+        }
+
+        $alreadyRead = array_flip($historySignal['read_ids']);
+        $skipForSide = fn ($id) => $taken($id) || isset($alreadyRead[$id]);
 
         if (! empty($userCatIds)) {
             $sideHeading = 'Dành cho bạn';
@@ -38,7 +55,7 @@ class HomeController extends Controller
                 ->flatMap(fn ($id) => $shared['byCategory'][$id] ?? [])
                 ->sortByDesc('score')
                 ->pluck('id')
-                ->reject($taken)
+                ->reject($skipForSide)
                 ->unique()
                 ->take(5)
                 ->values()
@@ -46,7 +63,7 @@ class HomeController extends Controller
 
             if (count($sideIds) < 5) {
                 foreach ($shared['ranked'] as $row) {
-                    if (! $taken($row['id']) && ! in_array($row['id'], $sideIds, true)) {
+                    if (! $skipForSide($row['id']) && ! in_array($row['id'], $sideIds, true)) {
                         $sideIds[] = $row['id'];
                         if (count($sideIds) >= 5) {
                             break;
@@ -58,7 +75,7 @@ class HomeController extends Controller
             $sideHeading = 'Đáng chú ý';
             $sideIds = collect($shared['ranked'])
                 ->pluck('id')
-                ->reject($taken)
+                ->reject($skipForSide)
                 ->take(5)
                 ->values()
                 ->all();
@@ -203,6 +220,49 @@ class HomeController extends Controller
             'bookmarkedIds' => $bookmarkedIds,
             'isPro' => $isPro,
         ]);
+    }
+
+    /**
+     * @return array{read_ids: list<string>, category_ids: list<string>}
+     */
+    private function readingSignal(ReadingHistory $readingHistory, string $userId): array
+    {
+        try {
+            return Cache::remember(
+                ReadingHistory::signalCacheKey($userId),
+                ReadingHistory::SIGNAL_CACHE_TTL,
+                function () use ($readingHistory, $userId): array {
+                    $recentReads = $readingHistory->recentReads($userId, 50);
+                    $readIds = $recentReads->pluck('article_id')->values()->all();
+
+                    $cutoff = CarbonImmutable::now('UTC')->subDays(30);
+                    $recent30Ids = $recentReads
+                        ->filter(fn (array $row) => $row['read_at']->gte($cutoff))
+                        ->pluck('article_id')
+                        ->values()
+                        ->all();
+
+                    $categoryCounts = [];
+                    if ($recent30Ids !== []) {
+                        $articles = Article::whereIn('_id', $recent30Ids)->get(['_id', 'category_id']);
+                        foreach ($articles as $article) {
+                            $catId = (string) ($article->category_id ?? '');
+                            if ($catId !== '') {
+                                $categoryCounts[$catId] = ($categoryCounts[$catId] ?? 0) + 1;
+                            }
+                        }
+                        arsort($categoryCounts);
+                    }
+
+                    return [
+                        'read_ids' => $readIds,
+                        'category_ids' => array_values(array_map('strval', array_keys($categoryCounts))),
+                    ];
+                },
+            );
+        } catch (Throwable) {
+            return ['read_ids' => [], 'category_ids' => []];
+        }
     }
 
     public function latest()

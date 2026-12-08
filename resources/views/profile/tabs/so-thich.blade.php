@@ -102,3 +102,78 @@
         </form>
     @endif
 </section>
+
+@php $historyEnabled = $user->readingHistoryEnabled(); @endphp
+<section class="vf-p-panel" aria-labelledby="reading-history-heading">
+    <div class="vf-p-panel__head">
+        <div>
+            <p class="vf-p-eyebrow">Lịch sử đọc</p>
+            <h2 class="vf-p-heading" id="reading-history-heading">Lịch sử đọc của bạn</h2>
+            <p class="vf-p-lead">
+                Lưu lại các bài bạn đã mở để hiển thị mục Đọc gần đây, tính chuỗi đọc và gợi ý bài viết phù hợp với bạn. Khi bạn tắt tính năng này, VietFeed sẽ ngừng ghi thêm bài mới mà vẫn giữ nguyên những bài đã ghi lại trước đó.
+            </p>
+        </div>
+    </div>
+
+    @if(session('status') === 'reading-history-enabled')
+        <div class="vf-p-alert vf-p-alert--ok" role="status">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <span>Đã bật ghi lại lịch sử đọc.</span>
+        </div>
+    @elseif(session('status') === 'reading-history-disabled')
+        <div class="vf-p-alert vf-p-alert--ok" role="status">
+            <i class="bi bi-pause-circle" aria-hidden="true"></i>
+            <span>Đã tạm dừng ghi lại lịch sử đọc. Các bài đã ghi trước đó vẫn được giữ nguyên.</span>
+        </div>
+    @elseif(session('status') === 'reading-history-erased')
+        <div class="vf-p-alert vf-p-alert--ok" role="status">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <span>Đã xóa toàn bộ lịch sử đọc của bạn.</span>
+        </div>
+    @endif
+
+    @if(!$user->hasVerifiedEmail())
+        <div class="vf-p-alert vf-p-alert--info">
+            <i class="bi bi-envelope-check" aria-hidden="true"></i>
+            <span>Hãy xác minh địa chỉ email ở khung phía trên để thay đổi hoặc xóa lịch sử đọc của bạn.</span>
+        </div>
+    @endif
+
+    <div class="vf-p-toggle-row">
+        <div class="vf-p-toggle-row__copy">
+            <span class="vf-p-toggle-row__title">Ghi lại các bài mình đã đọc</span>
+            <span class="vf-p-hint mb-0">
+                {{ $historyEnabled ? 'Đang bật — các bài bạn mở khi đăng nhập sẽ xuất hiện trong mục Đọc gần đây.' : 'Đang tạm tắt — VietFeed không ghi thêm bài bạn mở.' }}
+            </span>
+        </div>
+        <form method="POST" action="{{ route('profile.reading-history.update') }}" class="m-0">
+            @csrf @method('PATCH')
+            <button type="submit"
+                    name="enabled"
+                    value="{{ $historyEnabled ? '0' : '1' }}"
+                    role="switch"
+                    aria-checked="{{ $historyEnabled ? 'true' : 'false' }}"
+                    aria-label="Ghi lại các bài mình đã đọc"
+                    class="vf-p-switch"
+                    @disabled(!$user->hasVerifiedEmail())>
+                <span class="vf-p-switch__track" aria-hidden="true">
+                    <span class="vf-p-switch__thumb"></span>
+                </span>
+            </button>
+        </form>
+    </div>
+
+    <hr class="vf-p-divider">
+
+    <div class="vf-p-actions">
+        <form method="POST"
+              action="{{ route('profile.reading-history.destroy') }}"
+              class="m-0"
+              onsubmit="return confirm('Xóa toàn bộ lịch sử đọc của bạn? Thao tác này không thể hoàn tác.')">
+            @csrf @method('DELETE')
+            <button type="submit" class="vf-p-btn vf-p-btn--danger" @disabled(!$user->hasVerifiedEmail())>
+                <i class="bi bi-trash" aria-hidden="true"></i>Xóa toàn bộ lịch sử đọc
+            </button>
+        </form>
+    </div>
+</section>

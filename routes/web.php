@@ -25,6 +25,7 @@ use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfileDevicesController;
 use App\Http\Controllers\ProfileEmailController;
+use App\Http\Controllers\ReadingHistoryController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SanctionAppealController;
 use App\Http\Controllers\SearchController;
@@ -121,6 +122,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Profile preferences require verified email because they shape the personalised feed.
     Route::put('/profile/preferences', [ProfileController::class, 'updatePreferences'])->name('profile.preferences');
+
+    // Reading history toggle & erase
+    Route::patch('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'update'])->name('profile.reading-history.update');
+    Route::delete('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'destroy'])->name('profile.reading-history.destroy');
 });
 
 // ── Admin routes ───────────────────────────────────────────────

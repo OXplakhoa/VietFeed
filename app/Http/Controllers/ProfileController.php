@@ -15,10 +15,13 @@ use App\Models\Boost;
 use App\Models\Category;
 use App\Models\Comment;
 use App\Models\Report;
+use App\ReadingHistory\ReadingHistory;
 use App\Services\ReadingPassService;
 use App\Support\ClientIp;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Validation\Rule;
@@ -45,6 +48,7 @@ class ProfileController extends Controller
         ReadingPassService $readingPass,
         UserSessionIndex $sessionIndex,
         EmailChangeCodes $emailCodes,
+        ReadingHistory $readingHistory,
     ): View {
         $user = $request->user();
         $userId = (string) $user->id;
@@ -82,6 +86,11 @@ class ProfileController extends Controller
         $cancelsAt = null;
         $categories = collect();
         $selectedCategories = [];
+
+        $readingHistoryEnabled = $user->readingHistoryEnabled();
+        $recentReads = collect();
+        $readingStreak = 0;
+        $yearInReview = null;
 
         if ($activeTab === 'tong-quan') {
             $stats = [
@@ -143,6 +152,34 @@ class ProfileController extends Controller
                 }
             }
 
+            if ($readingHistoryEnabled) {
+                $entries = $readingHistory->recentReads($userId, 12);
+                $ids = $entries->pluck('article_id')->all();
+                if ($ids !== []) {
+                    $articlesById = Article::with('source')
+                        ->whereIn('_id', $ids)
+                        ->get()
+                        ->keyBy(fn (Article $a) => (string) $a->id);
+                    $recentReads = $entries
+                        ->map(function (array $entry) use ($articlesById): ?array {
+                            $article = $articlesById->get($entry['article_id']);
+                            if ($article === null || ! $article->slug) {
+                                return null;
+                            }
+
+                            return [
+                                'article' => $article,
+                                'read_at' => $entry['read_at']->setTimezone(ReadingHistory::TIMEZONE),
+                            ];
+                        })
+                        ->filter()
+                        ->take(6)
+                        ->values();
+                }
+
+                $readingStreak = ReadingHistory::streakFromDays($readingHistory->daysRead($userId, 3));
+            }
+
             $allowance = $readingPass->allowance($user);
         } elseif ($activeTab === 'bao-mat') {
             $currentSessionId = $request->session()->getId();
@@ -187,6 +224,12 @@ class ProfileController extends Controller
             $reportArticles = $reportArticleIds !== []
                 ? Article::whereIn('_id', $reportArticleIds)->get()->keyBy(fn (Article $a) => (string) $a->id)
                 : collect();
+
+            $reviewYear = (int) now(ReadingHistory::TIMEZONE)->format('Y');
+            $yearRows = $readingHistory->year($userId, $reviewYear);
+            if ($yearRows->count() >= 10) {
+                $yearInReview = $this->buildYearInReview($yearRows, $reviewYear);
+            }
         } elseif ($activeTab === 'goi-pro') {
             $allowance = $readingPass->allowance($user);
             $billing = app(BillingGateway::class);
@@ -219,7 +262,116 @@ class ProfileController extends Controller
             'cancelsAt' => $cancelsAt,
             'categories' => $categories,
             'selectedCategories' => $selectedCategories,
+            'readingHistoryEnabled' => $readingHistoryEnabled,
+            'recentReads' => $recentReads,
+            'readingStreak' => $readingStreak,
+            'yearInReview' => $yearInReview,
         ]);
+    }
+
+    /**
+     * @param  Collection<int, array{article_id: string, read_at: CarbonImmutable}>  $yearRows
+     * @return array{
+     *     year: int,
+     *     total_reads: int,
+     *     distinct_days: int,
+     *     busiest_month: int,
+     *     top_categories: list<array{name: string, slug: ?string, count: int, pct: int}>,
+     *     top_publishers: list<array{name: string, count: int, pct: int}>,
+     * }
+     */
+    private function buildYearInReview(Collection $yearRows, int $reviewYear): array
+    {
+        $days = [];
+        $monthCounts = [];
+        $articleReadCounts = [];
+
+        foreach ($yearRows as $row) {
+            $vnTime = $row['read_at']->setTimezone(ReadingHistory::TIMEZONE);
+            $days[$vnTime->format('Y-m-d')] = true;
+            $month = (int) $vnTime->format('n');
+            $monthCounts[$month] = ($monthCounts[$month] ?? 0) + 1;
+            $aid = $row['article_id'];
+            $articleReadCounts[$aid] = ($articleReadCounts[$aid] ?? 0) + 1;
+        }
+
+        arsort($monthCounts);
+        $busiestMonth = (int) (array_key_first($monthCounts) ?? 1);
+
+        $categoryCounts = [];
+        $categoryMeta = [];
+        $publisherCounts = [];
+
+        if ($articleReadCounts !== []) {
+            $articles = Article::with(['source', 'category'])
+                ->whereIn('_id', array_keys($articleReadCounts))
+                ->get(['_id', 'category_id', 'source_id', 'category_snapshot', 'source_snapshot']);
+
+            foreach ($articles as $article) {
+                $weight = $articleReadCounts[(string) $article->id] ?? 1;
+
+                $catId = $article->category_id ? (string) $article->category_id : null;
+                $snapshotName = is_array($article->category_snapshot) && ! empty($article->category_snapshot['name'])
+                    ? (string) $article->category_snapshot['name']
+                    : null;
+                $catKey = ($catId !== null && $catId !== '') ? $catId : ($snapshotName !== null ? 'snapshot:'.$snapshotName : null);
+
+                if ($catKey !== null) {
+                    $categoryCounts[$catKey] = ($categoryCounts[$catKey] ?? 0) + $weight;
+                    if (! isset($categoryMeta[$catKey])) {
+                        $cat = $article->category;
+                        $categoryMeta[$catKey] = [
+                            'name' => $cat?->name ?? ($snapshotName ?? 'Khác'),
+                            'slug' => $cat && $cat->is_active && $cat->slug ? (string) $cat->slug : null,
+                        ];
+                    }
+                }
+
+                $publisher = trim((string) $article->publisher_name);
+                if ($publisher !== '') {
+                    $publisherCounts[$publisher] = ($publisherCounts[$publisher] ?? 0) + $weight;
+                }
+            }
+        }
+
+        $topCategories = [];
+        if ($categoryCounts !== []) {
+            arsort($categoryCounts);
+            $categoryCounts = array_slice($categoryCounts, 0, 3, true);
+            $maxCat = max(1, (int) reset($categoryCounts));
+            foreach ($categoryCounts as $catKey => $count) {
+                $meta = $categoryMeta[$catKey];
+                $topCategories[] = [
+                    'name' => $meta['name'],
+                    'slug' => $meta['slug'],
+                    'count' => (int) $count,
+                    'pct' => max(12, min(100, (int) round(($count / $maxCat) * 100))),
+                ];
+            }
+        }
+
+        $topPublishers = [];
+        if ($publisherCounts !== []) {
+            arsort($publisherCounts);
+            $publisherCounts = array_slice($publisherCounts, 0, 3, true);
+            $maxPub = max(1, (int) reset($publisherCounts));
+            foreach ($publisherCounts as $name => $count) {
+                $topPublishers[] = [
+                    'name' => (string) $name,
+                    'count' => (int) $count,
+                    'pct' => max(12, min(100, (int) round(($count / $maxPub) * 100))),
+                ];
+            }
+        }
+
+        return [
+            'year' => $reviewYear,
+            'total_reads' => $yearRows->count(),
+            'distinct_days' => count($days),
+            'busiest_month' => $busiestMonth,
+            'top_categories' => $topCategories,
+            'top_publishers' => $topPublishers,
+        ];
     }
 
     /**

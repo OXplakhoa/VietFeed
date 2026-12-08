@@ -8,6 +8,7 @@ use App\Billing\StripeClient;
 use App\Interaction\InteractionActivity;
 use App\Interaction\Trending;
 use App\Models\User;
+use App\ReadingHistory\ReadingHistory;
 use App\ReadingPass\ReadingPassHistory;
 use App\ReadingPass\ReadingPassQuota;
 use App\StoryProcessing\CassandraClient;
@@ -324,6 +325,10 @@ final class AccountPurge
                 $this->cassandra->execute("DELETE FROM $keyspace.$table WHERE $column = ? AND year_month = ?", [$id, $month])->asVoidResult();
             }
         }
+
+        $since = CarbonImmutable::createFromFormat('!Y-m', (string) ($context['first_month'] ?? '2015-01'), 'UTC')
+            ?: CarbonImmutable::parse('2015-01-01', 'UTC');
+        app(ReadingHistory::class)->erase($id, $since);
     }
 
     private function stepNeo4j(string $id, array $context): void
