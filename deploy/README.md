@@ -318,8 +318,8 @@ mkdir -p ~/backups && docker exec vietfeed-mongo bash -c 'mongodump --quiet -u "
 docker exec -it vietfeed-mongo bash -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin admin --eval "db.createUser({user: \"vfsearch_prod\", pwd: passwordPrompt(), roles: [{role: \"read\", db: \"vietfeed_demo\"}, {role: \"readWrite\", db: \"vietfeed_demo_search\"}]})"'
 
 # 3. Bản checkout riêng + venv
-git clone ~/code/vietfeed-search ~/vietfeed-search-prod && cd ~/vietfeed-search-prod
-python3 -m venv .venv && .venv/bin/pip install -q pymongo==4.10.1 fastapi==0.115.6 uvicorn==0.34.0 numpy==2.1.3
+git clone --branch feat/prod-rebuild-local ~/code/vietfeed-search ~/vietfeed-search-prod && cd ~/vietfeed-search-prod   # main sau khi merge
+python3 -m virtualenv .venv && .venv/bin/pip install -q pymongo==4.10.1 fastapi==0.115.6 uvicorn==0.34.0 numpy==2.1.3
 
 # 4. ~/vietfeed-search-prod/.env (chmod 600), tự điền giá trị:
 #    MONGO_HOST=127.0.0.1  MONGO_PORT=27018  MONGO_USER=vfsearch_prod  MONGO_PASSWORD=...  MONGO_AUTH_DB=admin
