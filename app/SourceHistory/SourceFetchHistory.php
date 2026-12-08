@@ -5,6 +5,7 @@ namespace App\SourceHistory;
 use App\Processing\StreamConsumer;
 use App\StoryProcessing\CassandraClient;
 use Cassandra\Value\Bigint;
+use Cassandra\Value\Int32;
 use Cassandra\Value\Timestamp;
 use Cassandra\Value\Uuid;
 use DateTimeInterface;
@@ -160,10 +161,12 @@ final class SourceFetchHistory
         $keyspace = $this->client->keyspace();
         $names = implode(', ', array_keys($columns));
         $markers = implode(', ', array_fill(0, count($columns), '?'));
+        // TTL and write time are bind markers: inlined, every write was a new prepared statement and
+        // flooded Cassandra's statement cache until fresh statements were no longer admitted.
         foreach ([self::BY_SOURCE, self::GLOBAL] as $table) {
             $this->client->execute(
-                "INSERT INTO $keyspace.$table ($names) VALUES ($markers) USING TTL $ttl AND TIMESTAMP $writeTimestamp",
-                array_values($columns),
+                "INSERT INTO $keyspace.$table ($names) VALUES ($markers) USING TTL ? AND TIMESTAMP ?",
+                [...array_values($columns), new Int32($ttl), new Bigint($writeTimestamp)],
             )->asVoidResult();
         }
 

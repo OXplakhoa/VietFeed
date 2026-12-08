@@ -1,9 +1,15 @@
 @props([
-    'title' => 'Đăng nhập',
-    'eyebrow' => 'Phiên bản tuyển chọn',
-    'headline' => 'Đọc tin Việt theo gu của bạn.',
-    'manifesto' => 'Một không gian đọc tin được biên tập chỉn chu — ít nhiễu, nhiều chiều sâu, và luôn đúng nhịp thời sự.',
+    'title' => null,
+    'eyebrow' => null,
+    'headline' => null,
+    'manifesto' => null,
 ])
+@php
+    $title ??= __('Đăng nhập');
+    $eyebrow ??= __('Phiên bản tuyển chọn');
+    $headline ??= __('Đọc tin Việt theo gu của bạn.');
+    $manifesto ??= __('Một không gian đọc tin được biên tập chỉn chu — ít nhiễu, nhiều chiều sâu, và luôn đúng nhịp thời sự.');
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="light">
 <head>
@@ -17,15 +23,15 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+    @if (app()->getLocale() === 'ja')
+        <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    @endif
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
     @vite(['resources/css/app.css'])
 </head>
 <body class="vf-auth-body">
-@if (config('app.demo_mode'))
-    <x-demo-banner />
-@endif
     <div class="vf-auth-shell">
         <div class="vf-auth-grid">
             <aside class="vf-auth-editorial-panel">
@@ -41,7 +47,7 @@
 
                 <div class="vf-auth-editorial-note">
                     <div class="vf-auth-note-line"></div>
-                    <p>Tin nóng, bình luận và các chuyển động đáng chú ý được gom lại trong một nhịp đọc gọn, sang và dễ theo dõi.</p>
+                    <p>{{ __('Tin nóng, bình luận và các chuyển động đáng chú ý được gom lại trong một nhịp đọc gọn, sang và dễ theo dõi.') }}</p>
                 </div>
             </aside>
 

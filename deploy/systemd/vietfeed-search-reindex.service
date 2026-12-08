@@ -1,0 +1,21 @@
+[Unit]
+Description=vietfeed-search: rebuild the production index from vietfeed_demo and switch to it
+After=vietfeed-search.service
+
+[Service]
+Type=oneshot
+User=dolakhoa
+Group=dolakhoa
+WorkingDirectory=/home/dolakhoa/vietfeed-search-prod
+EnvironmentFile=/home/dolakhoa/vietfeed-search-prod/.env
+# Export (read-only) -> normalize -> 4 local jobs -> load new version -> switch pointer -> keep 3 versions.
+# On any failure the pointer stays on the current version.
+ExecStart=/home/dolakhoa/vietfeed-search-prod/scripts/rebuild_local.sh vietfeed
+Nice=10
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=1G
+TimeoutStartSec=1200
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true

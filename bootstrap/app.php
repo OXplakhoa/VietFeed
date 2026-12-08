@@ -6,6 +6,8 @@ use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\CheckUserSanction;
 use App\Http\Middleware\EnforceAccountDeletion;
 use App\Http\Middleware\EnsureEmailIsVerified;
+use App\Http\Middleware\SetLocaleFromEdition;
+use App\Http\Middleware\TrackUserSession;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -35,8 +37,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->validateCsrfTokens(except: ['stripe/webhook']);
 
+        $middleware->appendToGroup('web', SetLocaleFromEdition::class);
         $middleware->appendToGroup('web', EnforceAccountDeletion::class);
         $middleware->appendToGroup('web', CheckUserSanction::class);
+        $middleware->appendToGroup('web', TrackUserSession::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn ($request, $e) => $request->is('api/v1', 'api/v1/*') || $request->expectsJson());

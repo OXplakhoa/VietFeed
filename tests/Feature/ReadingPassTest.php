@@ -96,6 +96,21 @@ class ReadingPassTest extends TestCase
             ->assertDontSee('Gói đọc VietFeed đã hết lượt');
     }
 
+    public function test_verified_reading_pass_label_avoids_internal_window_jargon(): void
+    {
+        $user = User::factory()->create();
+
+        $allowance = app(ReadingPassService::class)->allowance($user);
+
+        $this->assertStringNotContainsString('Cửa sổ', $allowance['reset_label']);
+        $this->assertSame('Lượt đọc được làm mới dần sau 5 giờ', $allowance['reset_label']);
+
+        $this->actingAs($user)
+            ->get(route('profile.reading-pass'))
+            ->assertOk()
+            ->assertDontSee('Cửa sổ');
+    }
+
     public function test_admin_has_unlimited_untracked_reading_pass_access(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Authorization\UserAuthorization;
 use App\Models\User;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -67,14 +68,16 @@ class GoogleAuthenticationTest extends TestCase
         $this->assertSame('google-existing', $user->refresh()->google_id);
         $this->assertSame('https://example.com/existing.jpg', $user->avatar);
 
-        $this->actingAs($user)->patch('/profile', ['name' => $user->name, 'email' => 'changed@example.com'])->assertRedirect(route('profile.edit'));
+        // Email changes go through the confirmed-code flow, which ends in this call.
+        app(UserAuthorization::class)->changeVerifiedEmail($user, 'changed@example.com');
         auth()->logout();
 
         $this->get('/auth/google/callback')->assertRedirect(route('dashboard', absolute: false));
 
         $this->assertAuthenticatedAs($user);
         $this->assertSame('changed@example.com', $user->refresh()->email);
-        $this->assertNull($user->email_verified_at);
+        // The new address was confirmed with a code, so it stays verified.
+        $this->assertNotNull($user->email_verified_at);
     }
 
     protected function fakeGoogleUser(string $id, string $name, string $email, string $avatar): SocialiteUser

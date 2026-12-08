@@ -64,7 +64,12 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $primaryKey = '_id';
 
     // Replaces the SQL column default ('user') — Mongo has no schema defaults.
-    protected $attributes = ['role' => Permissions::USER, 'permissions' => [], 'api_token_epoch' => 0];
+    protected $attributes = [
+        'role' => Permissions::USER,
+        'permissions' => [],
+        'api_token_epoch' => 0,
+        'reading_history_enabled' => true,
+    ];
 
     protected $fillable = [
         'name',
@@ -75,6 +80,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'email_verified_at',
         'favorite_category_ids',
         'stripe_customer_id',
+        'edition',
+        'reading_history_enabled',
     ];
 
     protected $hidden = [
@@ -88,8 +95,26 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'favorite_category_ids' => 'array',
             'password' => 'hashed',
+            'has_password' => 'boolean',
             'api_token_epoch' => 'integer',
+            'reading_history_enabled' => 'boolean',
         ];
+    }
+
+    public function readingHistoryEnabled(): bool
+    {
+        return $this->getAttribute('reading_history_enabled') !== false;
+    }
+
+    public function hasPassword(): bool
+    {
+        if ($this->getAttribute('has_password') === false) {
+            return false;
+        }
+
+        $password = $this->getRawOriginal('password');
+
+        return is_string($password) && $password !== '';
     }
 
     public function scopeEligibleForPasswordReset(Builder $query): void
@@ -104,6 +129,7 @@ class User extends Authenticatable implements MustVerifyEmail
         $epoch = $this->getRawOriginal('api_token_epoch');
         $changes = [
             'password' => Hash::make($password),
+            'has_password' => true,
             'remember_token' => Str::random(60),
             'api_token_epoch' => (int) $epoch + 1,
         ];

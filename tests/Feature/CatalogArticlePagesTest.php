@@ -117,11 +117,12 @@ class CatalogArticlePagesTest extends TestCase
     {
         $article = Article::firstOrFail();
         Bookmark::create(['user_id' => auth()->id(), 'article_id' => $article->id]);
-        $this->get('/bookmarks')->assertOk()->assertSee('VnExpress – Thế giới')->assertSee('Thế giới')
+        // Bylines show the publisher only ("VnExpress"), never the "– Thế giới" feed suffix.
+        $this->get('/bookmarks')->assertOk()->assertSee('VnExpress')->assertSee('Thế giới')
             ->assertDontSee('href="'.route('categories.show', 'the-gioi').'"', false);
         foreach (['article-card', 'article-hero'] as $component) {
             $html = Blade::render('<x-'.$component.' :article="$article" />', compact('article'));
-            $this->assertStringContainsString('VnExpress – Thế giới', $html);
+            $this->assertStringContainsString('VnExpress', $html);
             $this->assertStringContainsString('Thế giới', $html);
             $this->assertStringNotContainsString('href="'.route('categories.show', 'the-gioi').'"', $html);
         }

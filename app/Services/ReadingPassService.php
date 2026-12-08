@@ -345,8 +345,8 @@ class ReadingPassService
             'limit' => -1,
             'used' => 0,
             'remaining' => -1,
-            'window' => $tier === 'admin' ? 'Không giới hạn cho quản trị viên' : 'Không giới hạn',
-            'reset_label' => 'Không cần đặt lại',
+            'window' => $tier === 'admin' ? __('Không giới hạn cho quản trị viên') : __('Không giới hạn'),
+            'reset_label' => __('Không cần đặt lại'),
             'next_unlock_label' => null,
         ];
     }
@@ -360,13 +360,13 @@ class ReadingPassService
         $limit = $plan['limit'];
         $used = $usage['used'];
         if ($plan['tier'] === 'verified') {
-            $resetLabel = 'Cửa sổ 5 giờ gần nhất';
+            $resetLabel = __('Lượt đọc được làm mới dần sau 5 giờ');
             $nextUnlockLabel = $used >= $limit ? $this->nextUserUnlockLabel($usage['oldest'], $now) : null;
-            $window = 'Đã dùng '.$used.'/'.$limit.' lượt trong 5 giờ qua';
+            $window = __('Đã dùng :used/:limit lượt trong 5 giờ qua', ['used' => $used, 'limit' => $limit]);
         } else {
-            $resetLabel = 'Đặt lại lúc 00:00 giờ Việt Nam';
-            $nextUnlockLabel = $used >= $limit ? 'Mở thêm lượt sau 00:00' : null;
-            $window = 'Đã dùng '.$used.'/'.$limit.' lượt hôm nay';
+            $resetLabel = __('Đặt lại lúc 00:00 giờ Việt Nam');
+            $nextUnlockLabel = $used >= $limit ? __('Mở thêm lượt sau 00:00') : null;
+            $window = __('Đã dùng :used/:limit lượt hôm nay', ['used' => $used, 'limit' => $limit]);
         }
 
         return [
@@ -391,7 +391,20 @@ class ReadingPassService
         $hours = intdiv($minutes, 60);
         $mins = $minutes % 60;
 
-        return 'Lượt kế tiếp sau '.($hours > 0 ? $hours.' giờ ' : '').$mins.' phút';
+        $minPart = trans_choice(':n phút', $mins, ['n' => $mins]);
+
+        if ($hours > 0) {
+            $hourPart = trans_choice(':n giờ', $hours, ['n' => $hours]);
+
+            return __('Lượt kế tiếp sau :hours :minutes', [
+                'hours' => $hourPart,
+                'minutes' => $minPart,
+            ]);
+        }
+
+        return __('Lượt kế tiếp sau :minutes', [
+            'minutes' => $minPart,
+        ]);
     }
 
     private function sessionId(): string

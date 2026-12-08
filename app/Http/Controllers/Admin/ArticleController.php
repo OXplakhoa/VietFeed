@@ -11,6 +11,7 @@ use App\Models\Boost;
 use App\Models\Category;
 use App\Models\Source;
 use App\ReadingPass\UnlockLedger;
+use App\Support\ArticleSlug;
 use App\Support\MongoCounts;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -120,7 +121,7 @@ class ArticleController extends Controller
         ]);
 
         if ($request->title !== $article->title) {
-            $slug = Str::slug($request->title);
+            $slug = ArticleSlug::base($request->title);
             $base = $slug;
             $i = 1;
             while (Article::where('slug', $slug)->where('id', '!=', $article->id)->exists()) {

@@ -8,6 +8,7 @@ use App\Models\Source;
 use App\Models\Story;
 use App\StoryLens\Brief\Briefs;
 use App\StoryProcessing\StoryPipeline;
+use App\Support\ArticleSlug;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -86,7 +87,7 @@ final class ContentCatalog
         $category['uuid'] = Uuid::uuid5(Uuid::NAMESPACE_URL, 'vietfeed:category:'.$category['slug'])->toString();
         $article->forceFill([
             'title' => $item['title'], 'original_url' => $item['link'],
-            'slug' => Str::slug($item['title']).'-'.substr(hash('sha256', $item['link']), 0, 12),
+            'slug' => ArticleSlug::base($item['title']).'-'.substr(hash('sha256', $item['link']), 0, 12),
             'published_at' => CarbonImmutable::parse($item['published_at']),
             'description' => $item['excerpt'], 'source_snapshot' => $source,
             'category_snapshot' => $category, 'story_id' => $story->id, 'story_key' => $item['story_key'],

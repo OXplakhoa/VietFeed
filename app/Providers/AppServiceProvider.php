@@ -7,6 +7,8 @@ use App\Billing\StripeClient;
 use App\Billing\StripeSdkClient;
 use App\Console\DestructiveCommandGuard;
 use App\Content\CategoryList;
+use App\Content\Edition;
+use App\Content\HomeEdition;
 use App\Interaction\InteractionReplaySource;
 use App\Interaction\SyntheticInteractionReplaySource;
 use App\Mail\MarkdownText;
@@ -17,6 +19,7 @@ use App\StoryLens\Brief\Models\DisabledBriefModel;
 use App\StoryLens\Brief\Models\FakeBriefModel;
 use App\StoryLens\Brief\Models\GeminiBriefModel;
 use App\StoryLens\Brief\Models\OpenAiBriefModel;
+use App\Support\ClientIp;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -67,8 +70,21 @@ class AppServiceProvider extends ServiceProvider
             $limiter->for('interaction-toggles', fn (Request $request) => Limit::perMinute(30)
                 ->by((string) $request->user()->getAuthIdentifier())
                 ->response(fn (Request $request, array $headers) => response()->json([
-                    'message' => 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.',
+                    'message' => __('Bạn thao tác quá nhanh. Vui lòng thử lại sau.'),
                 ], 429, $headers)));
+
+            // Generous limits for public reads: a human reader never hits them. Keyed by user id, else real client IP.
+            foreach (['public-pages' => 120, 'public-search' => 60, 'public-feed' => 60, 'public-ticker' => 120] as $name => $perMinute) {
+                $limiter->for($name, fn (Request $request) => Limit::perMinute($perMinute)
+                    ->by($name.':'.($request->user()?->getAuthIdentifier() ?? ClientIp::of($request)))
+                    ->response(function (Request $request, array $headers) {
+                        $message = __('Bạn thao tác hơi nhanh, thử lại sau ít giây nhé.');
+
+                        return $request->expectsJson() || $request->is('api/*')
+                            ? response()->json(['message' => $message], 429, $headers)
+                            : response()->view('errors.429', [], 429, $headers);
+                    }));
+            }
         });
     }
 
@@ -107,7 +123,18 @@ class AppServiceProvider extends ServiceProvider
                 $ticker = ['usd' => null, 'sjc' => null];
             }
             $view->with('ticker', $ticker);
-            $view->with('navigationCategories', app(CategoryList::class)->active());
+            // Sections follow the reader's edition: Quốc tế has no Thời sự, so it is not offered there.
+            $navigation = app(CategoryList::class)->active();
+            try {
+                $sections = app(HomeEdition::class)->catalog()['sections'] ?? null;
+                if (is_array($sections)) {
+                    $navigation = $navigation->filter(fn ($c) => in_array((string) $c->getKey(), $sections, true))->values();
+                }
+            } catch (\Throwable) {
+                // A cache or store outage keeps the full section list.
+            }
+            $view->with('navigationCategories', $navigation);
+            $view->with('currentEdition', app(Edition::class)->current());
         });
     }
 }

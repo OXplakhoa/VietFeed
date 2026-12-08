@@ -3,7 +3,8 @@
 #   sudo ~/vietfeed-demo/deploy/install-system.sh [--passwordless-start]
 # Idempotent: safe to re-run after `git pull` to re-install changed config files.
 # --passwordless-start adds /etc/sudoers.d/vietfeed-demo so `deploy/start-all.sh` can start/stop ONLY the
-# demo services (php8.4-fpm, caddy, cloudflared, vietfeed-demo-queue, vietfeed-demo-scheduler) without a password.
+# demo services (php8.4-fpm, caddy, cloudflared, vietfeed-demo-queue, vietfeed-demo-scheduler, vietfeed-search,
+# and one manual run of vietfeed-search-reindex) without a password.
 set -euo pipefail
 
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo: sudo $0 $*" >&2; exit 1; }
@@ -42,6 +43,20 @@ systemctl daemon-reload
 systemctl enable vietfeed-demo-queue vietfeed-demo-scheduler >/dev/null
 systemctl restart --no-block vietfeed-demo-queue vietfeed-demo-scheduler   # they wait for the stores; start-all.sh brings those up
 
+step "Ranked search units (only when the vietfeed-search-prod checkout exists)"
+SEARCH_DIR="$DEMO_HOME/vietfeed-search-prod"
+if [ -x "$SEARCH_DIR/.venv/bin/uvicorn" ] && [ -f "$SEARCH_DIR/.env" ]; then
+  for f in vietfeed-search.service vietfeed-search-reindex.service vietfeed-search-reindex.timer; do
+    install -m 0644 "$DEMO_DIR/deploy/systemd/$f" "/etc/systemd/system/$f"
+  done
+  systemctl daemon-reload
+  systemctl enable vietfeed-search vietfeed-search-reindex.timer >/dev/null
+  systemctl restart --no-block vietfeed-search
+  systemctl start vietfeed-search-reindex.timer
+else
+  echo "skipped: $SEARCH_DIR (with .venv and .env) not found; see deploy/README.md section 10"
+fi
+
 step "cloudflared"
 systemctl enable cloudflared >/dev/null 2>&1 || echo "cloudflared service not installed yet: run the 'sudo cloudflared service install <token>' command from the Cloudflare dashboard"
 
@@ -53,7 +68,9 @@ if [ "$PASSWORDLESS" -eq 1 ]; then
     echo "# Managed by VietFeed deploy/install-system.sh: lets $DEMO_USER start/stop/restart ONLY the demo services."
     for action in start stop restart; do
       echo "$DEMO_USER ALL=(root) NOPASSWD: /usr/bin/systemctl $action $units"
+      echo "$DEMO_USER ALL=(root) NOPASSWD: /usr/bin/systemctl $action vietfeed-search"
     done
+    echo "$DEMO_USER ALL=(root) NOPASSWD: /usr/bin/systemctl start vietfeed-search-reindex.service"
   } > "$tmp"
   visudo -cf "$tmp" >/dev/null
   install -m 0440 "$tmp" /etc/sudoers.d/vietfeed-demo

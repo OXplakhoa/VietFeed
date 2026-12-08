@@ -32,23 +32,23 @@ class BillingController extends Controller
 
         if (! $priceId) {
             return redirect()->route('pricing')
-                ->with('error', 'Chưa cấu hình gói Stripe Pro. Kiểm tra STRIPE_PRO_PRICE_ID trong .env.');
+                ->with('error', __('Chưa cấu hình gói Stripe Pro. Kiểm tra STRIPE_PRO_PRICE_ID trong .env.'));
         }
 
         if ($request->user()->isPro()) {
             return redirect()->route('profile.reading-pass')
-                ->with('success', 'Tài khoản của bạn đang dùng VietFeed Pro.');
+                ->with('success', __('Tài khoản của bạn đang dùng VietFeed Pro.'));
         }
 
         if (app(BillingGateway::class)->hasUnresolvedSubscription($request->user())) {
             return redirect()->route('profile.reading-pass')
-                ->with('error', 'Thanh toán gia hạn gần nhất thất bại. Hãy cập nhật phương thức thanh toán thay vì đăng ký lại.');
+                ->with('error', __('Thanh toán gia hạn gần nhất thất bại. Hãy cập nhật phương thức thanh toán thay vì đăng ký lại.'));
         }
 
         try {
             return redirect()->away(app(BillingGateway::class)->checkout($request->user()), 303);
         } catch (BillingUnavailable) {
-            return redirect()->route('pricing')->with('error', 'Stripe hiện không khả dụng. Vui lòng thử lại sau.');
+            return redirect()->route('pricing')->with('error', __('Stripe hiện không khả dụng. Vui lòng thử lại sau.'));
         }
     }
 
@@ -56,13 +56,13 @@ class BillingController extends Controller
     {
         if (! $request->user()->stripe_customer_id) {
             return redirect()->route('pricing')
-                ->with('error', 'Bạn chưa có hồ sơ thanh toán Stripe.');
+                ->with('error', __('Bạn chưa có hồ sơ thanh toán Stripe.'));
         }
 
         try {
             return redirect()->away(app(BillingGateway::class)->portal($request->user()), 303);
         } catch (BillingUnavailable) {
-            return redirect()->route('pricing')->with('error', 'Stripe hiện không khả dụng. Vui lòng thử lại sau.');
+            return redirect()->route('pricing')->with('error', __('Stripe hiện không khả dụng. Vui lòng thử lại sau.'));
         }
     }
 
@@ -84,6 +84,6 @@ class BillingController extends Controller
     public function success(): RedirectResponse
     {
         return redirect()->route('profile.reading-pass')
-            ->with('success', 'Stripe đã ghi nhận thanh toán. Pro sẽ hiển thị sau khi webhook sandbox cập nhật đăng ký.');
+            ->with('success', __('Cảm ơn bạn! Thanh toán đã thành công, gói Pro sẽ được kích hoạt trong giây lát.'));
     }
 }

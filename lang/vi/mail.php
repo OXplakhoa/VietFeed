@@ -18,6 +18,24 @@ return [
         'outro' => 'Nếu bạn không yêu cầu thay đổi này, hãy liên hệ bộ phận hỗ trợ VietFeed.',
     ],
 
+    'email_change_new' => [
+        'subject' => ':code là mã xác nhận đổi email VietFeed',
+        'title' => 'Mã xác nhận email mới',
+        'intro' => 'Mã xác nhận gồm 6 số cho địa chỉ email mới của bạn là :code',
+        'instructions' => 'Nhập mã này trên trang tài khoản VietFeed để hoàn tất việc đổi email.',
+        'expiry' => 'Mã có hiệu lực trong :minutes phút và chỉ dùng được một lần.',
+        'ignore' => 'Nếu bạn không yêu cầu đổi email, hãy bỏ qua email này — địa chỉ email hiện tại của bạn vẫn giữ nguyên. Đừng chia sẻ mã với bất kỳ ai.',
+    ],
+
+    'email_change_old' => [
+        'subject' => ':code là mã xác nhận đổi email VietFeed',
+        'title' => 'Xác nhận yêu cầu đổi email',
+        'intro' => 'Mã xác nhận gồm 6 số để xác thực yêu cầu đổi email của bạn là :code',
+        'instructions' => 'Nhập mã này trên trang tài khoản VietFeed cùng với địa chỉ email mới bạn muốn sử dụng.',
+        'expiry' => 'Mã có hiệu lực trong :minutes phút và chỉ dùng được một lần.',
+        'ignore' => 'Nếu bạn không yêu cầu đổi email, hãy bỏ qua email này — tài khoản của bạn vẫn an toàn. Đừng chia sẻ mã với bất kỳ ai.',
+    ],
+
     'password_reset' => [
         'subject' => ':code là mã đặt lại mật khẩu VietFeed',
         'title' => 'Mã đặt lại mật khẩu',

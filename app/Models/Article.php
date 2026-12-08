@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Content\Edition;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Support\Str;
 use MongoDB\Laravel\Eloquent\Model;
@@ -34,13 +35,27 @@ class Article extends Model
         'image_url',
         'original_url',
         'published_at',
+        'reading_minutes',
     ];
 
     protected function casts(): array
     {
         return [
             'published_at' => 'datetime',
+            'reading_minutes' => 'integer',
         ];
+    }
+
+    /**
+     * Add ` lang="..."` only when the story's language differs from the current page language,
+     * so screen readers and hyphenation switch languages only when needed.
+     */
+    public function langAttr(): string
+    {
+        $articleLang = Edition::localeFor($this->source?->edition ?? Edition::VIET_NAM);
+        $pageLang = strtolower(substr(app()->getLocale(), 0, 2));
+
+        return $articleLang !== $pageLang ? ' lang="'.$articleLang.'"' : '';
     }
 
     public function source()
@@ -79,6 +94,14 @@ class Article extends Model
         return Attribute::make(get: fn () => $this->source?->name ?? $this->source_snapshot['name'] ?? '—');
     }
 
+    protected function publisherName(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->source?->publisher
+                ?? Source::publisherOf((string) ($this->source_snapshot['name'] ?? '')),
+        );
+    }
+
     protected function categoryName(): Attribute
     {
         return Attribute::make(get: fn () => $this->category?->name ?? $this->category_snapshot['name'] ?? '—');
@@ -94,7 +117,9 @@ class Article extends Model
     protected function readingTime(): Attribute
     {
         return Attribute::make(
-            get: fn () => (int) max(1, ceil(str_word_count(strip_tags($this->description ?? '')) / 200))
+            get: fn (): ?int => ($this->reading_minutes !== null && $this->reading_minutes > 0)
+                ? (int) $this->reading_minutes
+                : null,
         );
     }
 }

@@ -1,12 +1,12 @@
 <x-guest-layout
-    title="Đăng nhập"
-    eyebrow="Bản tin dành cho người đọc có gu"
-    headline="Đọc tin Việt theo gu của bạn."
-    manifesto="Theo dõi những câu chuyện quan trọng nhất trong ngày bằng một không gian đọc tin mang tinh thần tòa soạn hiện đại."
+    :title="__('Đăng nhập')"
+    :eyebrow="__('Bản tin dành cho người đọc có gu')"
+    :headline="__('Đọc tin Việt theo gu của bạn.')"
+    :manifesto="__('Theo dõi những câu chuyện quan trọng nhất trong ngày bằng một không gian đọc tin mang tinh thần tòa soạn hiện đại.')"
 >
     <div class="vf-auth-form-header">
-        <h2 class="auth-title">Chào mừng trở lại</h2>
-        <p class="auth-subtitle">Đăng nhập để lưu bài, theo dõi chủ đề yêu thích và tiếp tục nhịp đọc của bạn.</p>
+        <h2 class="auth-title">{{ __('Chào mừng trở lại') }}</h2>
+        <p class="auth-subtitle">{{ __('Đăng nhập để lưu bài, theo dõi chủ đề yêu thích và tiếp tục nhịp đọc của bạn.') }}</p>
     </div>
 
     @if (session('status'))
@@ -20,19 +20,19 @@
             <path fill="#4A90E2" d="M6.52 13.95A5.99 5.99 0 0 1 6.2 12c0-.68.12-1.34.32-1.95L3.11 7.4A9.99 9.99 0 0 0 2 12c0 1.61.38 3.14 1.11 4.6l3.41-2.65Z"/>
             <path fill="#FBBC05" d="M12 6.02c1.47 0 2.8.5 3.84 1.48l2.88-2.88C16.95 2.98 14.7 2 12 2 8.09 2 4.73 4.24 3.11 7.4l3.41 2.65c.77-2.32 2.93-4.03 5.48-4.03Z"/>
         </svg>
-        <span>Tiếp tục với Google</span>
+        <span>{{ __('Tiếp tục với Google') }}</span>
     </a>
 
-    <div class="vf-auth-divider"><span>hoặc đăng nhập bằng email</span></div>
+    <div class="vf-auth-divider"><span>{{ __('hoặc đăng nhập bằng email') }}</span></div>
 
     <form method="POST" action="{{ route('login') }}">
         @csrf
 
         <div class="mb-3">
-            <label for="email" class="form-label">Email</label>
+            <label for="email" class="form-label">{{ __('Email') }}</label>
             <input id="email" type="email" name="email" value="{{ old('email') }}"
                    class="form-control @error('email') is-invalid @enderror"
-                   placeholder="ban@toasoan.vn" required autofocus autocomplete="username">
+                   placeholder="{{ __('ban@toasoan.vn') }}" required autofocus autocomplete="username">
             @error('email')
                 <div class="invalid-feedback">{{ $message }}</div>
             @enderror
@@ -40,16 +40,16 @@
 
         <div class="mb-3">
             <div class="d-flex justify-content-between align-items-center">
-                <label for="password" class="form-label mb-0">Mật khẩu</label>
+                <label for="password" class="form-label mb-0">{{ __('Mật khẩu') }}</label>
                 @if (Route::has('password.request'))
-                    <a href="{{ route('password.request') }}" class="auth-link">Quên mật khẩu?</a>
+                    <a href="{{ route('password.request') }}" class="auth-link">{{ __('Quên mật khẩu?') }}</a>
                 @endif
             </div>
             <div class="pw-wrap mt-1">
                 <input id="password" type="password" name="password"
                        class="form-control @error('password') is-invalid @enderror"
                        placeholder="••••••••" required autocomplete="current-password">
-                <button type="button" class="pw-toggle" tabindex="-1" aria-label="Hiện/ẩn mật khẩu">
+                <button type="button" class="pw-toggle" tabindex="-1" aria-label="{{ __('Hiện/ẩn mật khẩu') }}">
                     <i class="bi bi-eye"></i>
                 </button>
             </div>
@@ -62,17 +62,17 @@
             <div class="form-check mb-0">
                 <input id="remember_me" type="checkbox" class="form-check-input" name="remember">
                 <label for="remember_me" class="form-check-label vf-auth-check-label">
-                    Ghi nhớ đăng nhập
+                    {{ __('Ghi nhớ đăng nhập') }}
                 </label>
             </div>
-            <span class="vf-auth-meta">Bảo mật bằng phiên đăng nhập tiêu chuẩn của VietFeed.</span>
+            <span class="vf-auth-meta">{{ __('Bảo mật bằng phiên đăng nhập tiêu chuẩn của VietFeed.') }}</span>
         </div>
 
-        <button type="submit" class="btn btn-accent w-100 justify-content-center">Đăng nhập</button>
+        <button type="submit" class="btn btn-accent w-100 justify-content-center">{{ __('Đăng nhập') }}</button>
 
         <p class="text-center mb-0 mt-4 vf-auth-footnote">
-            Chưa có tài khoản?
-            <a href="{{ route('register') }}" class="auth-link ms-1">Tạo tài khoản</a>
+            {{ __('Chưa có tài khoản?') }}
+            <a href="{{ route('register') }}" class="auth-link ms-1">{{ __('Tạo tài khoản') }}</a>
         </p>
     </form>
 </x-guest-layout>

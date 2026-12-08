@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Content\Edition;
 use App\Models\Concerns\NormalizesConfigTypes;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Support\Str;
 use MongoDB\Laravel\Eloquent\Model;
 
@@ -35,6 +37,7 @@ class Source extends Model
         'category_id',
         'is_active',
         'prestige',
+        'edition',
         'last_fetched_at',
         'last_fetch_outcome',
         'last_error_type',
@@ -70,6 +73,16 @@ class Source extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * Sources of one edition. Older Vietnamese rows have no `edition` field, so Việt Nam excludes non-VN editions.
+     */
+    public function scopeOfEdition(Builder $query, string $edition): Builder
+    {
+        return $edition === Edition::VIET_NAM
+            ? $query->whereNotIn('edition', [Edition::QUOC_TE, Edition::NHAT_BAN])
+            : $query->where('edition', $edition);
+    }
+
     public function category()
     {
         return $this->belongsTo(Category::class, 'category_id', '_id');
@@ -78,6 +91,23 @@ class Source extends Model
     public function articles()
     {
         return $this->hasMany(Article::class, 'source_id', '_id');
+    }
+
+    public static function publisherOf(string $name): string
+    {
+        $trimmed = trim($name);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        return trim(explode(' – ', $trimmed, 2)[0]);
+    }
+
+    protected function publisher(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => self::publisherOf((string) ($this->name ?? '')),
+        );
     }
 
     public function getHealthStatusAttribute(): string

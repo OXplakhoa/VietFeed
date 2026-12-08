@@ -11,6 +11,7 @@ use App\Models\Bookmark;
 use App\Models\Boost;
 use App\Processing\StreamConsumer;
 use App\StoryProcessing\CassandraClient;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -245,17 +246,17 @@ class InteractionsMongoTest extends TestCase
         $toRemove = $this->published()[2];
         $this->assertSame(3, $stream->consume('rank', 10));
         $this->assertSame([$oldId => 10.0, $newer->id => 5.0], $ranking->top());
-        $this->assertSame([$oldId, $newer->id], $this->get('/')->assertOk()->viewData('trending')->pluck('id')->all());
+        $this->assertSame([$oldId, $newer->id], $this->freshHome()->assertOk()->viewData('trending')->pluck('id')->all());
 
         $this->postJson(route('boosts.toggle'), ['article_id' => $oldId])->assertOk()->assertExactJson(['action' => 'removed', 'count' => 1]);
-        $this->assertSame([$oldId, $newer->id], $this->get('/')->assertOk()->viewData('trending')->pluck('id')->all());
+        $this->assertSame([$oldId, $newer->id], $this->freshHome()->assertOk()->viewData('trending')->pluck('id')->all());
         $redis = Redis::connection('nosql');
         $marker = 'version:'.$toRemove['aggregate_id'];
         $this->assertSame(-1.0, $redis->zscore(Trending::KEY, $marker));
         $this->assertSame(1, $stream->consume('remove'));
         $this->assertFalse($redis->zscore(Trending::KEY, $marker));
         $this->assertEquals([$oldId => 5.0, $newer->id => 5.0], $ranking->top());
-        $this->assertSame([$newer->id, $oldId], $this->get('/')->assertOk()->viewData('trending')->pluck('id')->all());
+        $this->assertSame([$newer->id, $oldId], $this->freshHome()->assertOk()->viewData('trending')->pluck('id')->all());
 
         // DB15 can lose the entire projection while the stream still has an old add.
         $this->postJson(route('boosts.toggle'), ['article_id' => $oldId])->assertOk();
@@ -383,6 +384,14 @@ class InteractionsMongoTest extends TestCase
         } finally {
             $mongo->disableQueryLog();
         }
+    }
+
+    // The home page caches its shared parts for a minute; this test changes boosts between requests.
+    private function freshHome()
+    {
+        Cache::forget('home:v2:shared');
+
+        return $this->get('/');
     }
 
     private function startActivity(string $user, string $article): void

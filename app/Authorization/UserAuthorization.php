@@ -36,6 +36,33 @@ final class UserAuthorization
         $this->write($user, (string) $user->id, $profile, $user->role, $user->permissions ?? [], 'profile_update');
     }
 
+    public function changeVerifiedEmail(User $user, string $newEmail): void
+    {
+        $newEmail = mb_strtolower(trim($newEmail));
+        if ($newEmail === $user->email) {
+            return;
+        }
+
+        $filter = $this->snapshot($user) + [
+            'email' => $user->email,
+            'deletion' => ['$exists' => false],
+        ];
+        $set = [
+            'email' => $newEmail,
+            'email_verified_at' => new UTCDateTime(now()),
+            'password_reset_requires_verified_email' => false,
+            'remember_token' => null,
+            'updated_at' => new UTCDateTime(now()),
+        ];
+
+        $this->tokens->revokeAllForUser((string) $user->id, fn () => $this->update($filter, [
+            '$set' => $set,
+            '$inc' => ['api_token_epoch' => 1],
+        ]));
+
+        $this->notifyOldEmail($user);
+    }
+
     public function authorizeManagement(User $actor, User $target, bool $changesAuthorization = false): void
     {
         try {

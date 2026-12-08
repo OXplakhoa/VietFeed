@@ -6,6 +6,7 @@ use App\Accounts\AccountLifecycle;
 use App\Processing\StreamConsumer;
 use App\StoryProcessing\CassandraClient;
 use Cassandra\Value\Boolean;
+use Cassandra\Value\Int32;
 use Cassandra\Value\Timestamp;
 use Cassandra\Value\Uuid;
 use Illuminate\Support\Carbon;
@@ -114,8 +115,9 @@ final class ReadingPassHistory
             return; // Already past guest retention: nothing to keep.
         }
         // Same primary key on every delivery: duplicates and replays overwrite the identical row.
-        $this->client->execute("INSERT INTO $keyspace.".self::BY_SESSION.' (session_hash, unlock_day, unlocked_at, unlock_id, article_id, tier, origin, backfill) VALUES (?, ?, ?, ?, ?, ?, ?, ?) USING TTL '.(int) $ttl,
-            [$event['session_hash'], $time->format('Y-m-d'), ...$values])->asVoidResult();
+        // The TTL is a bind marker: inlining it made every insert a new prepared statement and flooded Cassandra's cache.
+        $this->client->execute("INSERT INTO $keyspace.".self::BY_SESSION.' (session_hash, unlock_day, unlocked_at, unlock_id, article_id, tier, origin, backfill) VALUES (?, ?, ?, ?, ?, ?, ?, ?) USING TTL ?',
+            [$event['session_hash'], $time->format('Y-m-d'), ...$values, new Int32((int) $ttl)])->asVoidResult();
     }
 
     public function consume(string $consumer, int $limit = 10): int

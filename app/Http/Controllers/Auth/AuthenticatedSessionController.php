@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Accounts\AccountLifecycle;
+use App\Auth\UserSessionIndex;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Services\ReadingPassService;
@@ -10,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use Throwable;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -47,11 +49,22 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $userId = $request->user() ? (string) $request->user()->id : null;
+        $sessionId = $request->session()->getId();
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
 
         $request->session()->regenerateToken();
+
+        if ($userId !== null && $sessionId !== '') {
+            try {
+                app(UserSessionIndex::class)->forget($userId, $sessionId);
+            } catch (Throwable) {
+                // Best-effort index cleanup on logout.
+            }
+        }
 
         return redirect('/');
     }

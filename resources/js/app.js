@@ -1,7 +1,27 @@
+const t = (key, params = {}) => {
+    let str = (window.VF_I18N || {})[key] ?? key;
+    for (const [k, v] of Object.entries(params)) {
+        str = str.replaceAll(`:${k}`, () => String(v));
+    }
+    return str;
+};
+
+const tChoice = (key, count, params = {}) => {
+    const raw = (window.VF_I18N || {})[key] ?? key;
+    const parts = raw.split('|');
+    let str = parts.length > 1 ? (count === 1 ? parts[0] : parts[1]) : parts[0];
+    for (const [k, v] of Object.entries({ count, ...params })) {
+        str = str.replaceAll(`:${k}`, () => String(v));
+    }
+    return str;
+};
+
 document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.add('vf-page-ready');
     initDarkMode();
-    initNavbarScroll();
+    initMasthead();
+    initSearchOverlay();
+    initMediaFade();
     initBookmarkToggle();
     initBoostToggle();
     initLiveSearch();
@@ -11,6 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initConfirmModal();
     initTicker();
     initStoryLens();
+    initProCtaSheen();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
@@ -20,62 +41,121 @@ document.addEventListener('DOMContentLoaded', () => {
 // ── Dark Mode (CSS-driven sun/moon rotation swap) ──────────────
 function initDarkMode() {
     const html = document.documentElement;
-    const toggle = document.getElementById('dark-mode-toggle');
+    const toggles = [...new Set([
+        ...document.querySelectorAll('[data-theme-toggle]'),
+        document.getElementById('dark-mode-toggle'),
+    ].filter(Boolean))];
 
     const saved = localStorage.getItem('vf-theme') || 'dark';
     html.setAttribute('data-theme', saved);
-    if (toggle) toggle.title = saved === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối';
+    const updateTitles = (theme) => {
+        const title = theme === 'dark' ? t('Chuyển sang chế độ sáng') : t('Chuyển sang chế độ tối');
+        toggles.forEach(t => { t.title = title; });
+    };
+    updateTitles(saved);
 
-    if (toggle) {
+    toggles.forEach(toggle => {
         toggle.addEventListener('click', () => {
             const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
             html.setAttribute('data-theme', next);
             localStorage.setItem('vf-theme', next);
-            toggle.title = next === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối';
+            updateTitles(next);
         });
-    }
+    });
 }
 
-// ── Auto-Hide Navbar + sticky category tabs ────────────────────
-function initNavbarScroll() {
-    const navbar = document.querySelector('.vf-navbar');
-    const tabs   = document.querySelector('.category-tabs-bar');
-    if (!navbar) return;
+// ── Masthead hand-off (DESIGN.md › Interaction) ────────────────
+// The nameplate scrolls away; once it is gone the compact bar (search · wordmark ·
+// account) fades in. The section row never comes back on scroll-up.
+function initMasthead() {
+    const bar = document.getElementById('vf-bar');
+    const sentinel = document.getElementById('vf-mast-sentinel');
+    if (!bar || !sentinel || !('IntersectionObserver' in window)) return;
 
-    let lastScrollY = window.scrollY;
-    let ticking     = false;
+    new IntersectionObserver(([entry]) => {
+        const on = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+        bar.classList.toggle('is-on', on);
+        bar.inert = !on;
+    }).observe(sentinel);
+}
 
-    const syncNavbarState = () => {
-        const y               = window.scrollY;
-        const delta           = y - lastScrollY;
-        const collapseStartAt = navbar.offsetHeight;
+// ── Search overlay ("/" and Ctrl/Cmd+K open it instantly; keyboard actions are not animated) ──
+function initSearchOverlay() {
+    const box = document.getElementById('vf-search');
+    const input = document.getElementById('live-search-input');
+    if (!box || !input) return;
+    let returnTo = null;
+    let hideTimer;
+    // aria-modal: everything behind the overlay is inert while searching (the bar's state belongs to the scroll observer).
+    const behind = () => [...document.body.children].filter(el => el !== box && el.tagName !== 'SCRIPT');
 
-        document.documentElement.style.setProperty('--vf-navbar-height', `${collapseStartAt}px`);
-        navbar.classList.toggle('scrolled', y > 50);
+    const isMac = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+    if (isMac) {
+        document.querySelectorAll('[data-search-kbd]').forEach(el => { el.textContent = '⌘K'; });
+    }
+    const isEditable = (target) => Boolean(
+        target instanceof Element && target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]')
+    );
 
-        if (y <= collapseStartAt) {
-            navbar.classList.remove('navbar-hidden');
-            tabs?.classList.remove('navbar-collapsed');
-        } else if (delta > 0) {
-            navbar.classList.add('navbar-hidden');
-            tabs?.classList.add('navbar-collapsed');
-        } else if (delta < 0) {
-            navbar.classList.remove('navbar-hidden');
-            tabs?.classList.remove('navbar-collapsed');
-        }
-
-        lastScrollY = y;
-        ticking = false;
+    const open = (instant) => {
+        clearTimeout(hideTimer);
+        returnTo = document.activeElement;
+        box.hidden = false;
+        box.classList.toggle('is-instant', !!instant);
+        void box.offsetWidth; // commit the hidden→shown frame so the fade runs
+        box.classList.add('is-open');
+        behind().forEach(el => { el.inert = true; });
+        input.focus({ preventScroll: true });
+        input.select();
+        document.documentElement.classList.add('vf-search-open');
+    };
+    const close = (instant) => {
+        box.classList.toggle('is-instant', !!instant);
+        box.classList.remove('is-open');
+        document.documentElement.classList.remove('vf-search-open');
+        behind().forEach(el => { el.inert = el.id === 'vf-bar' && !el.classList.contains('is-on'); });
+        const done = () => { box.hidden = true; };
+        clearTimeout(hideTimer);
+        if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else hideTimer = setTimeout(done, 160);
+        returnTo?.focus?.({ preventScroll: true });
     };
 
-    window.addEventListener('scroll', () => {
-        if (ticking) return;
-        ticking = true;
-        requestAnimationFrame(syncNavbarState);
-    }, { passive: true });
+    document.querySelectorAll('[data-search-open]').forEach(b => b.addEventListener('click', () => open(false)));
+    box.querySelector('[data-search-close]')?.addEventListener('click', () => close(false));
+    box.addEventListener('click', e => { if (e.target === box) close(false); });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !box.hidden) { e.preventDefault(); close(true); return; }
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+            if (!box.hidden) { e.preventDefault(); close(true); return; }
+            if (isEditable(e.target)) return;
+            e.preventDefault();
+            open(true);
+            return;
+        }
+        if (e.key === '/' && box.hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !isEditable(e.target)) {
+            e.preventDefault();
+            open(true);
+        }
+    });
+}
 
-    window.addEventListener('resize', syncNavbarState, { passive: true });
-    syncNavbarState();
+// ── Editorial Image Fade & Error Fallback ──────────────────────
+function initMediaFade(root = document) {
+    root.querySelectorAll('.vf-media img').forEach((img) => {
+        const box = img.parentElement;
+        if (!box) return;
+        if (img.complete && img.naturalWidth > 0) {
+            box.classList.add('is-loaded');
+            return;
+        }
+        // Chromium reports a not-yet-fetched lazy image as complete with no size, so only an eager image is "already broken".
+        if (img.complete && img.loading !== 'lazy') {
+            box.classList.add('img-err');
+            return;
+        }
+        img.addEventListener('load', () => box.classList.add('is-loaded'), { once: true });
+        img.addEventListener('error', () => box.classList.add('img-err'), { once: true });
+    });
 }
 
 // ── Bookmark Toggle (AJAX) ─────────────────────────────────────
@@ -110,26 +190,41 @@ function initBookmarkToggle() {
             }
 
             if (!res.ok) {
-                showToast(data.message || 'Có lỗi xảy ra, vui lòng thử lại', 'error');
+                showToast(data.message || t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
                 return;
             }
 
-            const icon = btn.querySelector('.bi');
+            const added = data.action === 'added';
+            document.querySelectorAll(`.bookmark-btn[data-article-id="${CSS.escape(String(articleId))}"]`).forEach((targetBtn) => {
+                const icon = targetBtn.querySelector('.bi');
+                targetBtn.classList.toggle('active', added);
+                targetBtn.setAttribute('aria-pressed', added ? 'true' : 'false');
+                targetBtn.setAttribute('aria-label', added ? t('Bỏ lưu bài viết') : t('Lưu bài viết'));
+                if (targetBtn.hasAttribute('title')) {
+                    targetBtn.title = added ? t('Bỏ lưu') : t('Lưu bài viết');
+                }
+                if (icon) {
+                    icon.className = added ? 'bi bi-bookmark-fill' : 'bi bi-bookmark';
+                }
+                const labelEl = targetBtn.querySelector('.bookmark-label');
+                if (labelEl) {
+                    labelEl.textContent = added
+                        ? (targetBtn.dataset.savedLabel || t('Đã lưu bài viết'))
+                        : (targetBtn.dataset.unsavedLabel || t('Lưu bài viết'));
+                }
+                if (targetBtn.classList.contains('vf-save')) {
+                    targetBtn.classList.remove('is-pop');
+                    void targetBtn.offsetWidth;
+                    targetBtn.classList.add('is-pop');
+                    targetBtn.addEventListener('animationend', () => targetBtn.classList.remove('is-pop'), { once: true });
+                }
+                const countEl = targetBtn.querySelector('.bookmark-count');
+                if (countEl && data.count !== undefined) countEl.textContent = data.count;
+            });
 
-            if (data.action === 'added') {
-                btn.classList.add('active');
-                if (icon) icon.className = 'bi bi-bookmark-fill';
-                showToast('Đã lưu bài viết', 'success');
-            } else {
-                btn.classList.remove('active');
-                if (icon) icon.className = 'bi bi-bookmark';
-                showToast('Đã bỏ lưu bài viết', 'info');
-            }
-
-            const countEl = btn.querySelector('.bookmark-count');
-            if (countEl) countEl.textContent = data.count;
+            showToast(added ? t('Đã lưu bài viết') : t('Đã bỏ lưu bài viết'), added ? 'success' : 'info');
         } catch {
-            showToast('Có lỗi xảy ra, vui lòng thử lại', 'error');
+            showToast(t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
         }
     });
 }
@@ -168,7 +263,7 @@ function initBoostToggle() {
 
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                showToast(data.message || 'Không thể Boost bài viết lúc này', 'error');
+                showToast(data.message || t('Không thể Boost bài viết lúc này'), 'error');
                 return;
             }
 
@@ -176,7 +271,7 @@ function initBoostToggle() {
             syncBoostButtons(articleId, boosted, data.count);
             showBoostSpark(btn, boosted);
         } catch {
-            showToast('Có lỗi xảy ra, vui lòng thử lại', 'error');
+            showToast(t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
         } finally {
             btn.disabled = false;
         }
@@ -251,7 +346,7 @@ function showSearchSkeleton(container) {
 
 function renderSearchResults(container, results, q) {
     if (!results.length) {
-        container.innerHTML = `<div class="p-3 text-center" style="color:var(--text-muted);font-size:.85rem">Không có kết quả cho "<strong>${escHtml(q)}</strong>"</div>`;
+        container.innerHTML = `<div class="p-3 text-center" style="color:var(--text-muted);font-size:.85rem">${t('Không có kết quả cho ":query"', { query: `<strong>${escHtml(q)}</strong>` })}</div>`;
         container.style.display = 'block';
         return;
     }
@@ -265,7 +360,7 @@ function renderSearchResults(container, results, q) {
                 <div class="ls-meta">${r.category ? escHtml(r.category) + ' · ' : ''}${r.date ? escHtml(r.date) : ''}</div>
             </div>
         </a>`).join('')
-        + `<a href="/search?q=${encodeURIComponent(q)}" class="ls-see-all">Xem tất cả kết quả →</a>`;
+        + `<a href="/search?q=${encodeURIComponent(q)}" class="ls-see-all">${escHtml(t('Xem tất cả kết quả →'))}</a>`;
     container.style.display = 'block';
 }
 
@@ -273,45 +368,89 @@ function escHtml(s) {
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-// ── Infinite Scroll (homepage only) ───────────────────────────
+// ── Infinite Scroll (/moi-nhat) ────────────────────────────────
 function initInfiniteScroll() {
     const anchor = document.getElementById('infinite-scroll-anchor');
     const grid   = document.getElementById('articles-grid');
     if (!anchor || !grid) return;
 
+    let statusEl = document.getElementById('infinite-scroll-status');
+    if (!statusEl) {
+        statusEl = document.createElement('div');
+        statusEl.id = 'infinite-scroll-status';
+        statusEl.className = 'vf-scroll-status';
+        statusEl.setAttribute('aria-live', 'polite');
+        statusEl.hidden = true;
+        anchor.after(statusEl);
+    }
+
     let page    = parseInt(anchor.dataset.nextPage || '2', 10);
     let hasMore = anchor.dataset.hasMore === 'true';
     let loading = false;
+    let failed  = false;
 
-    const observer = new IntersectionObserver(async ([entry]) => {
-        if (!entry.isIntersecting || loading || !hasMore) return;
+    const showRetry = () => {
+        failed = true;
+        statusEl.hidden = false;
+        statusEl.innerHTML = '';
+        const msg = document.createElement('span');
+        msg.textContent = t('Không thể tải thêm tin lúc này.');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'vf-retry-btn';
+        btn.textContent = t('Thử lại');
+        btn.addEventListener('click', () => {
+            failed = false;
+            statusEl.hidden = true;
+            statusEl.innerHTML = '';
+            loadNextPage();
+        });
+        statusEl.append(msg, btn);
+    };
+
+    const loadNextPage = async () => {
+        if (loading || !hasMore || failed) return;
         loading = true;
-        const skeletons = appendSkeletons(grid, 3);
+        statusEl.hidden = true;
+        statusEl.innerHTML = '';
+
+        const count = window.matchMedia('(min-width: 992px)').matches ? 6 : 3;
+        const skeletons = appendSkeletons(grid, count);
 
         try {
-            const res  = await fetch(`/api/articles?page=${page}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            const res = await fetch(`/api/articles?page=${page}`, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!res.ok) {
+                skeletons.forEach(s => s.remove());
+                showRetry();
+                return;
+            }
             const data = await res.json();
             skeletons.forEach(s => s.remove());
 
             const tmp = document.createElement('div');
             tmp.innerHTML = data.html;
-            [...tmp.children].forEach((card, i) => {
-                card.style.transitionDelay = `${i * 80}ms`;
-                card.classList.add('fade-in');
+            [...tmp.children].forEach((card) => {
                 grid.appendChild(card);
-                requestAnimationFrame(() => card.classList.add('visible'));
             });
+            initMediaFade(grid);
 
-            hasMore = data.hasMore;
+            hasMore = Boolean(data.hasMore);
             page    = data.nextPage;
             anchor.dataset.hasMore  = hasMore;
             anchor.dataset.nextPage = page;
             if (!hasMore) observer.disconnect();
         } catch {
             skeletons.forEach(s => s.remove());
+            showRetry();
         } finally {
             loading = false;
         }
+    };
+
+    const observer = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) loadNextPage();
     }, { rootMargin: '300px' });
 
     observer.observe(anchor);
@@ -320,8 +459,21 @@ function initInfiniteScroll() {
 function appendSkeletons(grid, count) {
     return Array.from({ length: count }, () => {
         const el = document.createElement('div');
-        el.className = 'col-sm-6 col-lg-4 mb-4';
-        el.innerHTML = `<div class="skeleton-card"><div class="sk-img skeleton"></div><div class="sk-body"><div class="sk-line sk-w100 skeleton mb-2"></div><div class="sk-line sk-w80 skeleton mb-2"></div><div class="sk-line sk-w55 skeleton"></div></div></div>`;
+        el.className = 'col-sm-6 col-lg-4 mb-1';
+        el.innerHTML = `
+            <div class="skeleton-card h-100 d-flex flex-column" aria-hidden="true">
+                <div class="sk-img skeleton"></div>
+                <div class="sk-body d-flex flex-column flex-grow-1">
+                    <div class="sk-line skeleton mb-2" style="width:28%;height:10px"></div>
+                    <div class="sk-line sk-w100 skeleton mb-2"></div>
+                    <div class="sk-line sk-w80 skeleton mb-3"></div>
+                    <div class="d-flex align-items-center gap-2 mt-auto">
+                        <div class="sk-line sk-w55 skeleton mb-0" style="height:10px"></div>
+                        <div class="skeleton ms-auto" style="width:46px;height:26px;border-radius:999px"></div>
+                        <div class="skeleton" style="width:28px;height:28px;border-radius:6px"></div>
+                    </div>
+                </div>
+            </div>`;
         grid.appendChild(el);
         return el;
     });
@@ -388,18 +540,18 @@ function initVerificationModal() {
     btn?.addEventListener('click', async () => {
         if (btn.classList.contains('sent')) return;
         btn.disabled = true;
-        btn.textContent = 'Đang gửi…';
+        btn.textContent = t('Đang gửi…');
         try {
             await fetch('/email/verification-notification', {
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
             });
-            btn.textContent = '✓ Đã gửi! Kiểm tra hộp thư';
+            btn.textContent = t('✓ Đã gửi! Kiểm tra hộp thư');
             btn.classList.add('sent');
             setTimeout(() => closeVerifyModal(), 4000);
         } catch {
             btn.disabled = false;
-            btn.textContent = 'Gửi lại email xác minh';
+            btn.textContent = t('Gửi lại email xác minh');
         }
     });
 }
@@ -427,9 +579,9 @@ function showVerifyToast() {
             <button type="button" class="btn-close btn-close-white" onclick="this.closest('.toast').remove()"></button>
         </div>
         <div class="toast-body">
-            Xác minh email để sử dụng tính năng này.
+            ${escHtml(t('Xác minh email để sử dụng tính năng này.'))}
             <a href="#" onclick="event.preventDefault();openVerifyModal();this.closest('.toast').remove()"
-               style="color:var(--accent);text-decoration:underline;margin-left:4px">Xác minh ngay →</a>
+               style="color:var(--accent);text-decoration:underline;margin-left:4px">${escHtml(t('Xác minh ngay →'))}</a>
         </div>`;
     container.appendChild(el);
     setTimeout(() => el.remove(), 8000);
@@ -474,9 +626,9 @@ function vfConfirm({ title, message, confirmText, icon, onConfirm }) {
     if (!backdrop) { if (typeof onConfirm === 'function') onConfirm(); return; }
 
     document.getElementById('vf-confirm-icon').textContent    = icon        || '🗑️';
-    document.getElementById('vf-confirm-title').textContent   = title       || 'Xác nhận xóa';
-    document.getElementById('vf-confirm-message').textContent = message     || 'Bạn có chắc muốn thực hiện hành động này?';
-    document.getElementById('vf-confirm-btn').textContent     = confirmText || 'Xóa';
+    document.getElementById('vf-confirm-title').textContent   = title       || t('Xác nhận xóa');
+    document.getElementById('vf-confirm-message').textContent = message     || t('Bạn có chắc muốn thực hiện hành động này?');
+    document.getElementById('vf-confirm-btn').textContent     = confirmText || t('Xóa');
     _confirmCallback = onConfirm;
     backdrop.classList.add('open');
     setTimeout(() => document.getElementById('vf-cancel-btn')?.focus(), 50);
@@ -511,9 +663,10 @@ function initTicker() {
 
     renderTicker(_tickerData);
 
-    // Fire immediately, then poll every 60s
-    _pollTicker();
-    setInterval(_pollTicker, 60_000);
+    // The page usually carries fresh data; fetch once now only when it came without any (cold cache).
+    if (!_tickerData?.usd && !_tickerData?.sjc) _pollTicker();
+    // Then poll every 60s only while the tab is visible.
+    setInterval(() => { if (!document.hidden) _pollTicker(); }, 60_000);
 
     document.querySelectorAll('.vf-ticker-pill').forEach(pill => {
         pill.addEventListener('click', () => _toggleTickerPopover(pill));
@@ -539,6 +692,7 @@ function initTicker() {
 async function _pollTicker() {
     try {
         const res  = await fetch('/api/ticker', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!res.ok) return;
         const data = await res.json();
         _flashTickerChanges(_tickerData, data);
         _tickerData = data;
@@ -562,19 +716,34 @@ function _renderPill(metric, d) {
     const pill = document.querySelector(`.vf-ticker-pill[data-metric="${metric}"]`);
     if (!pill) return;
 
-    if (!d) { pill.style.display = 'none'; return; }
+    const valueEl   = pill.querySelector('.vf-ticker-pill__value');
+    const deltaWrap = pill.querySelector('.vf-ticker-pill__delta');
+    const deltaSpan = pill.querySelector('.vf-ticker-delta-text');
+    const rawVal    = metric === 'usd' ? d?.value : d?.sell;
+
+    if (!d || !rawVal) {
+        pill.style.display = '';
+        pill.classList.add('is-loading');
+        if (valueEl) valueEl.innerHTML = '<span class="vf-ticker-sk" aria-hidden="true"></span>';
+        deltaWrap?.setAttribute('hidden', '');
+        if (deltaSpan) deltaSpan.textContent = '';
+        return;
+    }
+
     pill.style.display = '';
+    pill.classList.remove('is-loading');
 
     const color = d.trend === 'up' ? '#22c55e' : 'var(--accent)';
     pill.style.setProperty('--spark-color', color);
 
-    const valueEl  = pill.querySelector('.vf-ticker-pill__value');
-    const deltaSpan = pill.querySelector('.vf-ticker-delta-text');
     const arrowIcon = pill.querySelector('.vf-ticker-arrow');
+    const hideDelta = Math.abs(d.delta_pct ?? 0) < 0.005;
 
-    if (valueEl)   valueEl.textContent  = metric === 'usd' ? _fmtVND(d.value) : _fmtGold(d.sell);
-    if (deltaSpan) deltaSpan.textContent = (d.delta_pct >= 0 ? '+' : '') + (d.delta_pct ?? 0).toFixed(2) + '%';
-    if (arrowIcon) arrowIcon.className  = `vf-ticker-arrow bi bi-arrow-${d.trend === 'up' ? 'up' : 'down'}-short`;
+    if (valueEl)   valueEl.textContent   = metric === 'usd' ? _fmtVND(d.value) : _fmtGold(d.sell);
+    // Hide what's weak: a flat day shows no "+0.00%" (DESIGN.md › Copy).
+    if (deltaSpan) deltaSpan.textContent = hideDelta ? '' : ((d.delta_pct >= 0 ? '+' : '') + (d.delta_pct ?? 0).toFixed(2) + '%');
+    deltaWrap?.toggleAttribute('hidden', hideDelta);
+    if (arrowIcon) arrowIcon.className   = `vf-ticker-arrow bi bi-arrow-${d.trend === 'up' ? 'up' : 'down'}-short`;
 
     _drawSparkline(pill.querySelector('.vf-ticker-spark'), d.history, 48, 20, 2.5);
 
@@ -607,7 +776,7 @@ function _drawSparkline(svg, history, W, H, pad) {
 function _toggleTickerPopover(pill) {
     const metric  = pill.dataset.metric;
     const popover = document.getElementById('vf-ticker-popover');
-    if (!popover) return;
+    if (!popover || !_tickerData?.[metric]) return;
 
     if (_tickerOpenMetric === metric && popover.classList.contains('open')) {
         _closeTickerPopover();
@@ -641,46 +810,44 @@ function _populatePopover(pill, data) {
     popover.style.setProperty('--spark-color', color);
 
     popover.querySelector('.vf-ticker-popover__title').textContent =
-        metric === 'usd' ? 'Tỷ giá USD / VND' : 'Vàng SJC 9999';
+        metric === 'usd' ? t('Tỷ giá USD / VND') : t('Vàng SJC 9999');
 
     popover.querySelector('.vf-ticker-popover__badge').innerHTML =
-        d.stale ? '<span class="vf-ticker-stale-tag">Dữ liệu cũ</span>' : '';
+        d.stale ? `<span class="vf-ticker-stale-tag">${escHtml(t('Dữ liệu cũ'))}</span>` : '';
 
-    const valuesEl = popover.querySelector('.vf-ticker-popover__values');
-    const sign     = d.delta_pct >= 0 ? '+' : '';
-    const pctStr   = `${sign}${(d.delta_pct ?? 0).toFixed(4)}%`;
+    const valuesEl  = popover.querySelector('.vf-ticker-popover__values');
+    const hideDelta = Math.abs(d.delta_pct ?? 0) < 0.005;
+    const sign      = d.delta_pct >= 0 ? '+' : '';
+    const pctStr    = `${sign}${(d.delta_pct ?? 0).toFixed(4)}%`;
+    const deltaRow  = hideDelta ? '' : `
+            <div class="vf-ticker-pop-row">
+                <span class="vf-ticker-pop-label">${escHtml(t('Thay đổi'))}</span>
+                <span class="vf-ticker-pop-delta" style="color:${color}">${pctStr}</span>
+            </div>`;
 
     if (metric === 'usd') {
         valuesEl.innerHTML = `
             <div class="vf-ticker-pop-row">
                 <span class="vf-ticker-pop-label">1 USD</span>
                 <span class="vf-ticker-pop-val">${_fmtVND(d.value)}</span>
-            </div>
-            <div class="vf-ticker-pop-row">
-                <span class="vf-ticker-pop-label">Thay đổi</span>
-                <span class="vf-ticker-pop-delta" style="color:${color}">${pctStr}</span>
-            </div>`;
+            </div>${deltaRow}`;
     } else {
         valuesEl.innerHTML = `
             <div class="vf-ticker-pop-row">
-                <span class="vf-ticker-pop-label">Mua vào</span>
+                <span class="vf-ticker-pop-label">${escHtml(t('Mua vào'))}</span>
                 <span class="vf-ticker-pop-val">${_fmtGoldFull(d.buy)}</span>
             </div>
             <div class="vf-ticker-pop-row">
-                <span class="vf-ticker-pop-label">Bán ra</span>
+                <span class="vf-ticker-pop-label">${escHtml(t('Bán ra'))}</span>
                 <span class="vf-ticker-pop-val">${_fmtGoldFull(d.sell)}</span>
-            </div>
-            <div class="vf-ticker-pop-row">
-                <span class="vf-ticker-pop-label">Thay đổi</span>
-                <span class="vf-ticker-pop-delta" style="color:${color}">${pctStr}</span>
-            </div>`;
+            </div>${deltaRow}`;
     }
 
     _drawSparkline(popover.querySelector('.vf-ticker-popover__chart'), d.history, 300, 80, 4);
 
     popover.querySelector('.vf-ticker-popover__meta').innerHTML =
-        `<span class="vf-ticker-pop-updated">Cập nhật: ${_viTimeAgo(d.updated_at)}</span>` +
-        `<span class="vf-ticker-pop-source">Nguồn: ${escHtml(d.source)}</span>`;
+        `<span class="vf-ticker-pop-updated">${escHtml(t('Cập nhật: :time', { time: _timeAgo(d.updated_at) }))}</span>` +
+        `<span class="vf-ticker-pop-source">${escHtml(t('Nguồn: :source', { source: d.source }))}</span>`;
 }
 
 function _closeTickerPopover() {
@@ -710,25 +877,27 @@ function _flashTickerChanges(prev, next) {
     });
 }
 
+const _numLocale = () => (document.documentElement.lang || '').startsWith('en') ? 'en-US' : 'vi-VN';
+
 function _fmtVND(v) {
-    if (!v) return '—';
-    return new Intl.NumberFormat('vi-VN').format(v) + ' ₫';
+    if (!v) return '';
+    return new Intl.NumberFormat(_numLocale()).format(v) + ' ₫';
 }
 function _fmtGold(v) {
-    if (!v) return '—';
-    return (v / 1_000_000).toFixed(1) + ' tr';
+    if (!v) return '';
+    return t(':value tr', { value: (v / 1_000_000).toFixed(1) });
 }
 function _fmtGoldFull(v) {
-    if (!v) return '—';
-    return new Intl.NumberFormat('vi-VN').format(v) + ' ₫';
+    if (!v) return '';
+    return new Intl.NumberFormat(_numLocale()).format(v) + ' ₫';
 }
-function _viTimeAgo(iso) {
-    if (!iso) return '—';
+function _timeAgo(iso) {
+    if (!iso) return t('vừa xong');
     const diff = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
-    if (diff < 60)    return 'vừa xong';
-    if (diff < 3600)  return `${Math.floor(diff / 60)} phút trước`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)} giờ trước`;
-    return `${Math.floor(diff / 86400)} ngày trước`;
+    if (diff < 60)    return t('vừa xong');
+    if (diff < 3600)  return tChoice(':count phút trước', Math.floor(diff / 60));
+    if (diff < 86400) return tChoice(':count giờ trước', Math.floor(diff / 3600));
+    return tChoice(':count ngày trước', Math.floor(diff / 86400));
 }
 
 // StoryLens owns a single timer/request and never replaces canonical evidence.
@@ -737,7 +906,11 @@ function initStoryLens() {
     if (!root) return;
     const names = ['timeline', 'graph'];
     const elements = Object.fromEntries(names.map(name => [name, root.querySelector(`[data-section="${name}"]`)]));
-    const labels = { pending: 'Đang xử lý', ready: 'Sẵn sàng', failed: 'Tạm thời chưa thể tải mục này. Hệ thống sẽ thử lại.' };
+    const labels = {
+        pending: t('Đang xử lý'),
+        ready: t('Sẵn sàng'),
+        failed: t('Tạm thời chưa thể tải mục này. Hệ thống sẽ thử lại.'),
+    };
     let timer;
     let request;
     let stopped = names.every(name => elements[name].dataset.state === 'ready');
@@ -776,15 +949,15 @@ function initStoryLens() {
                         const time = document.createElement('time');
                         time.dateTime = row.occurred_at;
                         time.textContent = row.occurred_at_display;
-                        item.append(time, ` · Bổ sung bài viết · ${row.article_title}`);
+                        item.append(time, ` · ${t('Bổ sung bài viết')} · ${row.article_title}`);
                     } else {
-                        item.textContent = `${row.name} · ${row.article_count} bài viết`;
+                        item.textContent = `${row.name} · ${tChoice(':count bài viết', row.article_count)}`;
                     }
                     return item;
                 }) : [];
                 if (section.state === 'ready' && !items.length) {
                     const item = document.createElement('li');
-                    item.textContent = 'Chưa có dữ liệu.';
+                    item.textContent = t('Chưa có dữ liệu.');
                     items.push(item);
                 }
                 return { name, section, items };
@@ -812,4 +985,20 @@ function initStoryLens() {
         else schedule();
     });
     schedule();
+}
+
+// ── Pro CTA Sheen (one-shot reveal on scroll) ──────────────────
+function initProCtaSheen() {
+    const btns = document.querySelectorAll('.vf-pro a.vf-btn');
+    if (!btns.length || matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('is-seen');
+            observer.unobserve(entry.target);
+        });
+    }, { threshold: 0.3 });
+
+    btns.forEach((btn) => observer.observe(btn));
 }

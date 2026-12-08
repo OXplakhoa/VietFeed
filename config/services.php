@@ -53,6 +53,8 @@ return [
         'corpus' => env('VIETFEED_SEARCH_CORPUS', 'vietfeed'),
         'timeout' => (float) env('VIETFEED_SEARCH_TIMEOUT', 0.8),
         'connect_timeout' => (float) env('VIETFEED_SEARCH_CONNECT_TIMEOUT', 0.3),
+        // Freshness boost for /search: score × (0.5 + 0.5 × 0.5^(age_days / half_life)). 0 turns it off.
+        'fresh_half_life' => (float) env('VIETFEED_SEARCH_FRESH_HALF_LIFE', 3),
     ],
 
     'stripe' => [

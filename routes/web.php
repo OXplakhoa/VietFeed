@@ -19,9 +19,13 @@ use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\BoostController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CommentController;
+use App\Http\Controllers\EditionController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfileDevicesController;
+use App\Http\Controllers\ProfileEmailController;
+use App\Http\Controllers\ReadingHistoryController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SanctionAppealController;
 use App\Http\Controllers\SearchController;
@@ -35,14 +39,18 @@ Route::post('/stripe/webhook', [BillingController::class, 'webhook'])
     ->withoutMiddleware('web')->name('stripe.webhook');
 
 // ── Public routes ──────────────────────────────────────────────
-Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/', [HomeController::class, 'index'])->middleware('throttle:public-pages')->name('home');
+Route::get('/moi-nhat', [HomeController::class, 'latest'])->middleware('throttle:public-feed')->name('latest');
 Route::get('/articles', [ArticleController::class, 'index'])->name('articles.index');
 Route::get('/articles/{slug}', [ArticleController::class, 'show'])->name('articles.show');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
-Route::get('/search', [SearchController::class, 'index'])->name('search');
+Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:public-pages')->name('search');
 Route::get('/pricing', [BillingController::class, 'pricing'])->name('pricing');
 Route::get('/stories/{story}', [StoryController::class, 'show'])->whereUuid('story')->name('stories.show');
 Route::get('/stories/{story}/sections', [StoryController::class, 'sections'])->whereUuid('story')->name('stories.sections');
+Route::view('/dieu-khoan', 'legal.terms')->middleware('throttle:public-pages')->name('terms');
+Route::view('/quyen-rieng-tu', 'legal.privacy')->middleware('throttle:public-pages')->name('privacy');
+Route::post('/an-ban', [EditionController::class, 'update'])->middleware('throttle:public-pages')->name('edition.switch');
 
 // Banned page
 Route::get('/banned', function () {
@@ -52,9 +60,9 @@ Route::get('/banned', function () {
 })->middleware('auth')->name('sanctions.banned');
 
 // ── AJAX API routes (no auth required for search) ──────────────
-Route::get('/api/live-search', [SearchController::class, 'liveSearch'])->name('search.live');
-Route::get('/api/articles', [HomeController::class, 'loadMore'])->name('api.articles.load');
-Route::get('/api/ticker', [TickerController::class, 'index'])->name('api.ticker');
+Route::get('/api/live-search', [SearchController::class, 'liveSearch'])->middleware('throttle:public-search')->name('search.live');
+Route::get('/api/articles', [HomeController::class, 'loadMore'])->middleware('throttle:public-feed')->name('api.articles.load');
+Route::get('/api/ticker', [TickerController::class, 'index'])->middleware('throttle:public-ticker')->name('api.ticker');
 
 // ── Auth-only (controller handles its own verified check for friendlier UX) ──
 Route::middleware('auth')->group(function () {
@@ -76,6 +84,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::post('/profile/email/old-code', [ProfileEmailController::class, 'requestOldCode'])->middleware('throttle:6,1,profile-email-old')->name('profile.email.old-code');
+    Route::post('/profile/email/request', [ProfileEmailController::class, 'requestChange'])->middleware('throttle:6,1,profile-email-request')->name('profile.email.request');
+    Route::post('/profile/email/confirm', [ProfileEmailController::class, 'confirmChange'])->middleware('throttle:10,1,profile-email-confirm')->name('profile.email.confirm');
+    Route::post('/profile/email/cancel', [ProfileEmailController::class, 'cancelChange'])->name('profile.email.cancel');
+    Route::post('/profile/devices/logout-others', [ProfileDevicesController::class, 'destroyOthers'])->middleware('throttle:6,1,profile-devices')->name('profile.devices.logout-others');
 });
 
 Route::get('/dashboard', function () {
@@ -109,6 +122,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Profile preferences require verified email because they shape the personalised feed.
     Route::put('/profile/preferences', [ProfileController::class, 'updatePreferences'])->name('profile.preferences');
+
+    // Reading history toggle & erase
+    Route::patch('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'update'])->name('profile.reading-history.update');
+    Route::delete('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'destroy'])->name('profile.reading-history.destroy');
 });
 
 // ── Admin routes ───────────────────────────────────────────────
