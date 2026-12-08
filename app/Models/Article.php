@@ -52,8 +52,8 @@ class Article extends Model
      */
     public function langAttr(): string
     {
-        $articleLang = ($this->source?->edition ?? null) === Edition::QUOC_TE ? 'en' : 'vi';
-        $pageLang = str_starts_with(app()->getLocale(), 'en') ? 'en' : 'vi';
+        $articleLang = Edition::localeFor($this->source?->edition ?? Edition::VIET_NAM);
+        $pageLang = strtolower(substr(app()->getLocale(), 0, 2));
 
         return $articleLang !== $pageLang ? ' lang="'.$articleLang.'"' : '';
     }

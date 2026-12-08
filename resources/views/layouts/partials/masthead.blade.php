@@ -1,9 +1,11 @@
 @php
     $vfLocale = app()->getLocale();
     $vfNow = now('Asia/Ho_Chi_Minh')->locale($vfLocale);
-    $vfFolio = $vfLocale === 'vi'
-        ? mb_convert_case($vfNow->isoFormat('dddd'), MB_CASE_TITLE, 'UTF-8').', '.$vfNow->isoFormat('D [tháng] M, YYYY')
-        : $vfNow->isoFormat('dddd, MMMM D, YYYY');
+    $vfFolio = match ($vfLocale) {
+        'vi' => mb_convert_case($vfNow->isoFormat('dddd'), MB_CASE_TITLE, 'UTF-8').', '.$vfNow->isoFormat('D [tháng] M, YYYY'),
+        'ja' => $vfNow->isoFormat('YYYY年M月D日(ddd)'),
+        default => $vfNow->isoFormat('dddd, MMMM D, YYYY'),
+    };
     $vfUser = auth()->user();
     $vfInitials = $vfUser
         ? collect(preg_split('/\s+/u', trim($vfUser->name)))->filter()->map(fn ($w) => mb_substr($w, 0, 1))->take(-2)->implode('')

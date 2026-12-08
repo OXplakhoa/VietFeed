@@ -3,6 +3,8 @@
 
     @if (app()->getLocale() === 'en')
         @include('legal.en.terms')
+    @elseif (app()->getLocale() === 'ja')
+        @include('legal.ja.terms')
     @else
         <div class="container-xl">
             <div class="vf-prose-layout">

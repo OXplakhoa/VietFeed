@@ -19,7 +19,7 @@
             <p class="vf-p-eyebrow">Ấn bản</p>
             <h2 class="vf-p-heading" id="edition-heading">Bạn muốn đọc ấn bản nào?</h2>
             <p class="vf-p-lead">
-                Ấn bản Việt Nam tổng hợp báo chí trong nước. Ấn bản Quốc tế mang đến tin từ BBC, The Guardian và The New York Times, giữ nguyên tiêu đề tiếng Anh.
+                Ấn bản Việt Nam tổng hợp báo chí trong nước. Ấn bản Quốc tế mang đến tin từ BBC, The Guardian và The New York Times, giữ nguyên tiêu đề tiếng Anh. Ấn bản Nhật Bản mang đến tin từ NHK, Asahi Shimbun và Jiji Press, giữ nguyên tiêu đề tiếng Nhật.
             </p>
         </div>
     </div>
