@@ -98,8 +98,10 @@ class HomeSpeedTest extends TestCase
         $this->assertTrue(Cache::has('illuminate:cache:flexible:created:home:v2:catalog'));
         $sharedCreatedAt = Cache::get('illuminate:cache:flexible:created:home:v2:shared');
 
+        // Another desk, so the lead's live "Cùng chuyên mục" fallback cannot surface it; only a rebuilt shared cache could.
+        $otherCategory = Category::create(['name' => 'Thể thao', 'slug' => 'the-thao']);
         Article::create([
-            'source_id' => $source->id, 'category_id' => $category->id, 'title' => 'Tin xuất hiện sau khi warm', 'slug' => 'tin-xuat-hien-sau-khi-warm',
+            'source_id' => $source->id, 'category_id' => $otherCategory->id, 'title' => 'Tin xuất hiện sau khi warm', 'slug' => 'tin-xuat-hien-sau-khi-warm',
             'description' => 'Mô tả mới', 'image_url' => 'https://example.com/b.jpg',
             'original_url' => 'https://example.com/b', 'published_at' => now()->addSecond(),
         ]);
