@@ -104,6 +104,31 @@ html.js .vf-media.is-loaded img {
 html.js .vf-media.img-err img {
     opacity: 0;
 }
+/* No photo (none in the feed, or it failed to load): a quiet masthead plate
+   instead of an empty box. Sized by the frame so thumbs and leads both read. */
+.vf-media.img-err {
+    container-type: inline-size;
+    background:
+        repeating-linear-gradient(135deg, transparent 0 9px, color-mix(in srgb, var(--text) 4%, transparent) 9px 10px),
+        var(--vf-tone);
+}
+.vf-media.img-err::before {
+    content: "VietFeed";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    opacity: 1;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-weight: 700;
+    font-size: clamp(11px, 11cqi, 56px);
+    letter-spacing: -0.035em;
+    color: color-mix(in srgb, var(--text-muted) 55%, transparent);
+}
+.vf-media.img-err > .article-card-img-placeholder,
+.vf-media.img-err > .vf-media__placeholder {
+    display: none;
+}
 .vf-media::after {
     content: "";
     position: absolute;
