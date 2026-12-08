@@ -23,14 +23,14 @@
         </header>
 
         @if($articles->isEmpty())
-            <div class="text-center py-5" style="color:var(--text-muted)">
+            <div class="vf-latest-empty">
                 <p class="mb-2">Chưa có bài viết nào trong chuyên mục đã chọn.</p>
                 @auth
-                    <a href="{{ route('onboarding.interests') }}" style="color:var(--accent)">Chọn chuyên mục quan tâm</a>
+                    <a href="{{ route('onboarding.interests') }}">Chọn chuyên mục quan tâm</a>
                 @endauth
             </div>
         @else
-            <div class="row g-3" id="articles-grid">
+            <div class="row g-3 vf-latest-grid" id="articles-grid">
                 @foreach($articles as $article)
                     <div class="col-sm-6 col-lg-4 mb-1">
                         <x-article-card

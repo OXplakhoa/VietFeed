@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\Source;
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
@@ -52,6 +53,47 @@ class NoInternalCopyTest extends TestCase
         foreach (['/', '/moi-nhat'] as $url) {
             $html = $this->get($url)->assertOk()->getContent();
             $this->assertStringNotContainsStringIgnoringCase('phút đọc', $html, "{$url} shows \"phút đọc\"");
+        }
+    }
+
+    public function test_pricing_page_has_no_stripe_or_internal_jargon(): void
+    {
+        $forbidden = ['Stripe', 'STRIPE_PRO_PRICE_ID', '.env', 'quota', 'Reading Pass'];
+
+        config()->set('services.stripe.pro_price_id', 'price_test_pro');
+        $guestConfigured = $this->get('/pricing')->assertOk()->getContent();
+
+        config()->set('services.stripe.pro_price_id', null);
+        $guestEmpty = $this->get('/pricing')->assertOk()->getContent();
+
+        $user = User::factory()->create();
+        config()->set('services.stripe.pro_price_id', 'price_test_pro');
+        $verifiedConfigured = $this->actingAs($user)->get('/pricing')->assertOk()->getContent();
+
+        config()->set('services.stripe.pro_price_id', null);
+        $verifiedEmpty = $this->actingAs($user)->get('/pricing')->assertOk()->getContent();
+
+        foreach ([
+            'guest (configured)' => $guestConfigured,
+            'guest (empty)' => $guestEmpty,
+            'verified (configured)' => $verifiedConfigured,
+            'verified (empty)' => $verifiedEmpty,
+        ] as $context => $html) {
+            $visibleHtml = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $html) ?? $html;
+
+            foreach ($forbidden as $needle) {
+                $this->assertStringNotContainsStringIgnoringCase($needle, $visibleHtml, "/pricing ({$context}) shows \"{$needle}\"");
+            }
+        }
+    }
+
+    public function test_error_pages_carry_theme_script_and_light_tokens(): void
+    {
+        foreach ([403, 404, 419, 429, 500, 503] as $code) {
+            $html = view("errors.{$code}")->render();
+
+            $this->assertStringContainsString("localStorage.getItem('vf-theme')", $html, "errors.{$code} is missing theme script");
+            $this->assertStringContainsString('[data-theme="light"]', $html, "errors.{$code} is missing light theme tokens");
         }
     }
 }

@@ -1,158 +1,266 @@
 <x-app-layout>
     <x-slot name="title">{{ $article->title }} — VietFeed</x-slot>
 
-    <div class="container-xl py-4">
-        <div class="row g-4">
-            {{-- Article Main --}}
-            <div class="col-lg-8">
+    @php
+        $vnToday = now('Asia/Ho_Chi_Minh')->format('Y-m-d');
+    @endphp
 
+    <div class="container-xl py-4">
+        <div class="vf-article-layout">
+            {{-- 1. Main Article Column --}}
+            <article class="vf-article-main">
                 {{-- Breadcrumb --}}
-                <nav aria-label="breadcrumb" class="mb-3">
-                    <ol class="breadcrumb" style="font-size:.8rem;background:none;padding:0;margin:0">
-                        <li class="breadcrumb-item"><a href="{{ route('home') }}" style="color:var(--text-muted)">Trang chủ</a></li>
-                        <li class="breadcrumb-item">
-                            <a href="{{ route('categories.show', $article->category->slug) }}" style="color:var(--text-muted)">
-                                {{ $article->category->name }}
-                            </a>
-                        </li>
-                        <li class="breadcrumb-item active" style="color:var(--text-muted)" aria-current="page">
-                            Bài viết
-                        </li>
+                <nav aria-label="breadcrumb" class="vf-breadcrumb">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+                        @if($article->category)
+                            <li class="breadcrumb-item">
+                                <a href="{{ route('categories.show', $article->category->slug) }}">
+                                    {{ $article->category->name }}
+                                </a>
+                            </li>
+                        @endif
+                        <li class="breadcrumb-item active" aria-current="page">Bài viết</li>
                     </ol>
                 </nav>
 
-                {{-- Category + Title --}}
-                <a href="{{ route('categories.show', $article->category->slug) }}" class="category-badge mb-2 d-inline-block">
-                    {{ $article->category->name }}
-                </a>
-                <h1 class="serif mb-3" style="font-size:clamp(1.5rem,4vw,2.2rem);font-weight:700;line-height:1.3;color:var(--text)"{!! $article->langAttr() !!}>
+                {{-- Category + H1 --}}
+                @if($article->category)
+                    <a href="{{ route('categories.show', $article->category->slug) }}" class="vf-article-kicker">
+                        {{ $article->category->name }}
+                    </a>
+                @endif
+                <h1 class="vf-article-title"{!! $article->langAttr() !!}>
                     {{ $article->title }}
                 </h1>
 
                 {{-- Meta --}}
-                <div class="d-flex flex-wrap align-items-center gap-3 mb-4"
-                     style="font-size:.85rem;color:var(--text-muted)">
-                    <span><i class="bi bi-newspaper me-1"></i>{{ $article->source->name }}</span>
+                <div class="vf-article-meta vf-meta">
+                    <span class="vf-pub">{{ $article->publisher_name ?: $article->source_name }}</span>
                     @if($article->published_at)
-                    <span><i class="bi bi-clock me-1"></i>{{ $article->published_at->format('d/m/Y H:i') }}</span>
+                        <span aria-hidden="true">&#8201;&middot;&#8201;</span>
+                        <time datetime="{{ $article->published_at->toIso8601String() }}">{{ $article->published_at->format('d/m/Y H:i') }}</time>
                     @endif
                     @if($article->reading_time)
-                    <span><i class="bi bi-book me-1"></i>{{ $article->reading_time }}&nbsp;phút đọc</span>
+                        <span aria-hidden="true">&#8201;&middot;&#8201;</span>
+                        <span class="vf-rt">{{ $article->reading_time }}&nbsp;phút đọc</span>
                     @endif
-                    <span><i class="bi bi-bookmark me-1"></i>{{ $article->bookmarks_count }} lượt lưu</span>
-                    <span><i class="bi bi-lightning-charge me-1"></i><span class="boost-count">{{ $article->boosts_count }}</span> Boost</span>
+                    <span aria-hidden="true">&#8201;&middot;&#8201;</span>
+                    <span>{{ $article->bookmarks_count }} lượt lưu</span>
+                    <span aria-hidden="true">&#8201;&middot;&#8201;</span>
+                    <span><span class="boost-count">{{ $article->boosts_count }}</span> Boost</span>
                     @if(isset($readingPassAllowance) && $readingPassAllowance['limit'] !== -1)
-                    <span style="color:var(--accent)"><i class="bi bi-ticket-perforated me-1"></i>{{ $readingPassAllowance['remaining'] }}/{{ $readingPassAllowance['limit'] }} lượt còn lại</span>
+                        <span aria-hidden="true">&#8201;&middot;&#8201;</span>
+                        <span class="vf-article-meta__pass">{{ $readingPassAllowance['remaining'] }}/{{ $readingPassAllowance['limit'] }} lượt còn lại</span>
                     @endif
                 </div>
 
                 {{-- Hero Image --}}
                 @if($article->image_url)
-                <img src="{{ $article->image_url }}" alt="{{ $article->title }}"
-                     class="article-detail-img mb-4">
+                    <figure class="vf-article-figure">
+                        <div class="vf-media vf-article-hero-media">
+                            <img src="{{ $article->image_url }}"
+                                 alt="{{ $article->title }}"
+                                 fetchpriority="high"
+                                 decoding="async"
+                                 referrerpolicy="no-referrer">
+                        </div>
+                        @if($article->publisher_name)
+                            <figcaption class="vf-credit">Ảnh: {{ $article->publisher_name }}</figcaption>
+                        @endif
+                    </figure>
                 @endif
 
                 {{-- Description --}}
                 @if($article->description)
-                <div class="article-detail-body mb-4"{!! $article->langAttr() !!}>
-                    {!! nl2br(e($article->description)) !!}
-                </div>
+                    <div class="vf-article-body"{!! $article->langAttr() !!}>
+                        {!! nl2br(e($article->description)) !!}
+                    </div>
                 @endif
 
                 @if($canAccessArticle)
-                {{-- CTA + Actions --}}
-                <div class="d-flex flex-wrap align-items-center gap-3 mb-4 p-3"
-                     style="background:var(--surface);border:1px solid var(--border);border-radius:12px">
-                    <a href="{{ $article->original_url }}" target="_blank" rel="noopener"
-                       class="btn-accent" style="text-decoration:none">
-                        <i class="bi bi-box-arrow-up-right me-1"></i>Đọc bài đầy đủ
-                    </a>
+                    {{-- CTA + Actions --}}
+                    <div class="vf-article-actions">
+                        <a href="{{ $article->original_url }}" target="_blank" rel="noopener"
+                           class="btn-accent vf-press vf-article-read-btn">
+                            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                            <span>Đọc bài đầy đủ</span>
+                        </a>
 
-                    <button class="boost-btn boost-btn--detail {{ $isBoosted ? 'active' : '' }}"
-                            data-article-id="{{ $article->id }}"
-                            @guest data-login-url="{{ route('login') }}" @endguest>
-                        <i class="bi bi-lightning-charge{{ $isBoosted ? '-fill' : '' }}"></i>
-                        <span>{{ $isBoosted ? 'Boosted' : 'Boost' }}</span>
-                        <span class="boost-count">{{ $article->boosts_count }}</span>
-                    </button>
-
-                    @auth
-                    <button class="bookmark-btn {{ $isBookmarked ? 'active' : '' }}"
-                            data-article-id="{{ $article->id }}">
-                        <i class="bi {{ $isBookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}"></i>
-                        <span>{{ $isBookmarked ? 'Đã lưu' : 'Lưu bài' }}</span>
-                    </button>
-                    @endauth
-
-                    {{-- Share Buttons --}}
-                    <div class="ms-auto d-flex gap-2">
-                        <button onclick="copyLink()" class="bookmark-btn" title="Sao chép liên kết">
-                            <i class="bi bi-link-45deg"></i>
+                        <button type="button"
+                                class="boost-btn boost-btn--detail {{ $isBoosted ? 'active' : '' }}"
+                                data-article-id="{{ $article->id }}"
+                                @guest data-login-url="{{ route('login') }}" @endguest>
+                            <i class="bi bi-lightning-charge{{ $isBoosted ? '-fill' : '' }}" aria-hidden="true"></i>
+                            <span>{{ $isBoosted ? 'Boosted' : 'Boost' }}</span>
+                            <span class="boost-count">{{ $article->boosts_count }}</span>
                         </button>
-                        <a href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode(url()->current()) }}"
-                           target="_blank" rel="noopener"
-                           class="bookmark-btn" title="Chia sẻ Facebook">
-                            <i class="bi bi-facebook"></i>
-                        </a>
-                        <a href="https://twitter.com/intent/tweet?url={{ urlencode(url()->current()) }}&text={{ urlencode($article->title) }}"
-                           target="_blank" rel="noopener"
-                           class="bookmark-btn" title="Chia sẻ Twitter/X">
-                            <i class="bi bi-twitter-x"></i>
-                        </a>
+
+                        @auth
+                            <button type="button"
+                                    class="bookmark-btn vf-article-action-btn {{ $isBookmarked ? 'active' : '' }}"
+                                    data-article-id="{{ $article->id }}"
+                                    data-saved-label="Đã lưu"
+                                    data-unsaved-label="Lưu bài"
+                                    aria-pressed="{{ $isBookmarked ? 'true' : 'false' }}"
+                                    aria-label="{{ $isBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết' }}">
+                                <i class="bi {{ $isBookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}" aria-hidden="true"></i>
+                                <span class="bookmark-label">{{ $isBookmarked ? 'Đã lưu' : 'Lưu bài' }}</span>
+                            </button>
+                        @endauth
+
+                        {{-- Share Buttons --}}
+                        <div class="vf-article-share">
+                            <button type="button" onclick="copyLink()" class="vf-share-btn" title="Sao chép liên kết" aria-label="Sao chép liên kết">
+                                <i class="bi bi-link-45deg" aria-hidden="true"></i>
+                            </button>
+                            <a href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode(url()->current()) }}"
+                               target="_blank" rel="noopener"
+                               class="vf-share-btn" title="Chia sẻ Facebook" aria-label="Chia sẻ Facebook">
+                                <i class="bi bi-facebook" aria-hidden="true"></i>
+                            </a>
+                            <a href="https://twitter.com/intent/tweet?url={{ urlencode(url()->current()) }}&text={{ urlencode($article->title) }}"
+                               target="_blank" rel="noopener"
+                               class="vf-share-btn" title="Chia sẻ Twitter/X" aria-label="Chia sẻ Twitter/X">
+                                <i class="bi bi-twitter-x" aria-hidden="true"></i>
+                            </a>
+                        </div>
                     </div>
-                </div>
                 @else
-                <div class="mb-4 p-4 position-relative overflow-hidden"
-                     style="background:linear-gradient(135deg, rgba(230,57,70,.12), var(--surface));border:1px solid rgba(230,57,70,.28);border-radius:18px">
-                    <div style="position:absolute;inset:auto -40px -70px auto;font-family:'Playfair Display',serif;font-size:9rem;line-height:1;color:rgba(230,57,70,.08);pointer-events:none">PASS</div>
-                    <div class="d-flex align-items-center gap-2 mb-2" style="color:var(--accent);font-weight:700">
-                        <i class="bi bi-ticket-perforated-fill"></i>
-                        Gói đọc VietFeed đã hết lượt
-                    </div>
-                    <h2 class="serif mb-2" style="color:var(--text);font-size:1.35rem">Bạn đã dùng hết lượt mở bài trong Gói đọc hiện tại.</h2>
-                    <p class="mb-3" style="color:var(--text-muted);font-size:.92rem;max-width:620px">
-                        Tạo tài khoản, xác minh email hoặc nâng cấp Pro để tiếp tục dùng trải nghiệm đọc đầy đủ trong VietFeed.
-                    </p>
-                    <div class="mb-3" style="font-size:.86rem;color:var(--text-secondary)">
-                        <strong style="color:var(--text)">{{ $readingPassAllowance['window'] }}</strong>
-                        @if($readingPassAllowance['next_unlock_label'])
-                            · {{ $readingPassAllowance['next_unlock_label'] }}
-                        @else
-                            · {{ $readingPassAllowance['reset_label'] }}
-                        @endif
-                    </div>
-                    <div class="d-flex flex-wrap gap-2">
-                        @guest
-                        <a href="{{ route('register') }}" class="btn-accent" style="text-decoration:none">
-                            Tạo tài khoản để có 8 lượt/ngày
-                        </a>
-                        <a href="{{ route('login') }}" class="btn-outline-accent" style="text-decoration:none">
-                            Đăng nhập
-                        </a>
-                        @else
-                            @if(!auth()->user()->hasVerifiedEmail())
-                            <a href="{{ route('verification.notice') }}" class="btn-accent" style="text-decoration:none">
-                                Xác minh email để có 15 lượt/5 giờ
-                            </a>
+                    {{-- Reading Pass Lock Card --}}
+                    <div class="vf-lock-card">
+                        <div class="vf-lock-card__eyebrow">
+                            <i class="bi bi-ticket-perforated" aria-hidden="true"></i>
+                            <span>Gói đọc VietFeed đã hết lượt</span>
+                        </div>
+                        <h2 class="vf-lock-card__title">Bạn đã dùng hết lượt mở bài trong Gói đọc hiện tại.</h2>
+                        <p class="vf-lock-card__desc">
+                            Tạo tài khoản, xác minh email hoặc nâng cấp Pro để tiếp tục dùng trải nghiệm đọc đầy đủ trong VietFeed.
+                        </p>
+                        <div class="vf-lock-card__meta">
+                            <strong>{{ $readingPassAllowance['window'] }}</strong>
+                            @if($readingPassAllowance['next_unlock_label'])
+                                <span>&#8201;&middot;&#8201;{{ $readingPassAllowance['next_unlock_label'] }}</span>
                             @else
-                            <form method="POST" action="{{ route('billing.checkout') }}" class="m-0">
-                                @csrf
-                                <button type="submit" class="btn-accent">
-                                    Nâng cấp Pro không giới hạn
-                                </button>
-                            </form>
-                            <a href="{{ route('pricing') }}" class="btn-outline-accent" style="text-decoration:none">
-                                Xem bảng giá
-                            </a>
+                                <span>&#8201;&middot;&#8201;{{ $readingPassAllowance['reset_label'] }}</span>
                             @endif
-                        @endguest
+                        </div>
+                        <div class="vf-lock-card__actions">
+                            @guest
+                                <a href="{{ route('register') }}" class="btn-accent vf-press">
+                                    Tạo tài khoản để có 8 lượt/ngày
+                                </a>
+                                <a href="{{ route('login') }}" class="btn-outline-accent vf-press">
+                                    Đăng nhập
+                                </a>
+                            @else
+                                @if(!auth()->user()->hasVerifiedEmail())
+                                    <a href="{{ route('verification.notice') }}" class="btn-accent vf-press">
+                                        Xác minh email để có 15 lượt/5 giờ
+                                    </a>
+                                @else
+                                    <form method="POST" action="{{ route('billing.checkout') }}" class="m-0">
+                                        @csrf
+                                        <button type="submit" class="btn-accent vf-press">
+                                            Nâng cấp Pro không giới hạn
+                                        </button>
+                                    </form>
+                                    <a href="{{ route('pricing') }}" class="btn-outline-accent vf-press">
+                                        Xem bảng giá
+                                    </a>
+                                @endif
+                            @endguest
+                        </div>
                     </div>
+                @endif
+            </article>
+
+            {{-- 2. Right Sidebar (below article & before comments on mobile; sticky right rail on desktop) --}}
+            <aside class="vf-article-side" aria-label="Đọc thêm">
+                <div class="vf-side-save-wrap">
+                    <button type="button"
+                            class="bookmark-btn vf-side-save vf-press {{ $isBookmarked ? 'active' : '' }}"
+                            data-article-id="{{ $article->id }}"
+                            data-saved-label="Đã lưu bài viết"
+                            data-unsaved-label="Lưu bài viết"
+                            aria-pressed="{{ $isBookmarked ? 'true' : 'false' }}"
+                            aria-label="{{ $isBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết' }}">
+                        <i class="bi {{ $isBookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}" aria-hidden="true"></i>
+                        <span class="bookmark-label">{{ $isBookmarked ? 'Đã lưu bài viết' : 'Lưu bài viết' }}</span>
+                    </button>
                 </div>
+
+                @if($story && $storySiblings->count() >= 2)
+                    <section class="vf-side-block" aria-labelledby="vf-side-story-h">
+                        <h2 id="vf-side-story-h" class="vf-side-heading">Trong câu chuyện này</h2>
+                        <ul class="vf-side-story__list">
+                            @foreach($storySiblings->take(5) as $sib)
+                                @php
+                                    $sibAt = $sib->published_at?->copy()->timezone('Asia/Ho_Chi_Minh');
+                                    $sibTime = $sibAt
+                                        ? $sibAt->format($sibAt->format('Y-m-d') === $vnToday ? 'H:i' : 'd/m')
+                                        : '';
+                                @endphp
+                                <li class="vf-side-story__item">
+                                    <div class="vf-side-story__meta vf-meta">
+                                        @if($sibTime !== '')
+                                            <time datetime="{{ $sibAt->toIso8601String() }}">{{ $sibTime }}</time>
+                                            <span aria-hidden="true">&#8201;&middot;&#8201;</span>
+                                        @endif
+                                        <span class="vf-pub">{{ $sib->publisher_name ?: $sib->source_name }}</span>
+                                    </div>
+                                    <a href="{{ route('articles.show', $sib->slug) }}" class="vf-side-story__link"{!! $sib->langAttr() !!}><span class="vf-t">{{ $sib->title }}</span></a>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <a href="{{ route('stories.show', $story->id) }}" class="vf-side-story__all">Xem toàn bộ câu chuyện →</a>
+                    </section>
                 @endif
 
-                @if($canAccessArticle)
-                {{-- Comments --}}
-                <div class="mb-5">
+                @php
+                    $siblingIds = $storySiblings->map(fn ($s) => (string) $s->id)->all();
+                    $readNext = $related->reject(fn ($r) => in_array((string) $r->id, $siblingIds, true))->take(3);
+                @endphp
+                @if($readNext->isNotEmpty())
+                    <section class="vf-side-block" aria-labelledby="vf-side-next-h">
+                        <h2 id="vf-side-next-h" class="vf-side-heading">Đọc tiếp</h2>
+                        <div class="vf-side-next__list">
+                            @foreach($readNext as $r)
+                                <a href="{{ route('articles.show', $r->slug) }}" class="vf-side-next__item vf-card">
+                                    @if($r->image_url)
+                                        <div class="vf-media vf-side-next__thumb">
+                                            <img src="{{ $r->image_url }}"
+                                                 alt="{{ $r->title }}"
+                                                 loading="lazy"
+                                                 decoding="async"
+                                                 referrerpolicy="no-referrer">
+                                        </div>
+                                    @else
+                                        <div class="vf-media vf-side-next__thumb img-err">
+                                            <div class="vf-media__placeholder" aria-hidden="true">
+                                                <i class="bi bi-newspaper"></i>
+                                            </div>
+                                        </div>
+                                    @endif
+                                    <div class="vf-side-next__body">
+                                        <h3 class="vf-side-next__title"{!! $r->langAttr() !!}><span class="vf-t">{{ $r->title }}</span></h3>
+                                        <span class="vf-meta vf-side-next__meta">
+                                            <span class="vf-pub">{{ $r->publisher_name ?: $r->source_name }}</span>
+                                            @if($r->published_at)
+                                                <span aria-hidden="true">&#8201;&middot;&#8201;</span><span>{{ $r->published_at->diffForHumans() }}</span>
+                                            @endif
+                                        </span>
+                                    </div>
+                                </a>
+                            @endforeach
+                        </div>
+                    </section>
+                @endif
+            </aside>
+
+            {{-- 3. Comments Section --}}
+            @if($canAccessArticle)
+                <section class="vf-article-comments" aria-label="Bình luận">
                     <div class="section-header">
                         <h2>Bình luận ({{ $article->comments->count() }})</h2>
                     </div>
@@ -160,117 +268,49 @@
                     @auth
                         @php $sanction = $blockingSanction; @endphp
                         @if($sanction === null)
-                        <div class="mb-4 p-3" style="background:var(--surface);border:1px solid var(--border);border-radius:12px">
-                            <form action="{{ route('comments.store', $article->slug) }}" method="POST">
-                                @csrf
-                                <div class="mb-2" style="font-size:.85rem;color:var(--text-muted)">
-                                    Bình luận với tư cách <strong style="color:var(--text)">{{ auth()->user()->name }}</strong>
-                                </div>
-                                <textarea name="body" class="vf-textarea mb-2" rows="3"
-                                          placeholder="Viết bình luận của bạn…" required>{{ old('body') }}</textarea>
-                                <button type="submit" class="btn-accent">
-                                    <i class="bi bi-send me-1"></i>Đăng bình luận
-                                </button>
-                            </form>
-                        </div>
-                        @else
-                        <div class="mb-4 p-4" style="background:linear-gradient(135deg, rgba(230,57,70,.10), var(--surface));border:1px solid rgba(230,57,70,.25);border-radius:12px">
-                            <div class="d-flex align-items-center gap-2 mb-2" style="color:var(--accent);font-weight:600">
-                                <i class="bi bi-mic-mute"></i>
-                                {{ $sanction->typeLabel() }}
+                            <div class="vf-comment-composer">
+                                <form action="{{ route('comments.store', $article->slug) }}" method="POST">
+                                    @csrf
+                                    <div class="vf-comment-composer__as">
+                                        Bình luận với tư cách <strong>{{ auth()->user()->name }}</strong>
+                                    </div>
+                                    <textarea name="body" class="vf-textarea mb-2" rows="3"
+                                              placeholder="Viết bình luận của bạn…" required>{{ old('body') }}</textarea>
+                                    <button type="submit" class="btn-accent vf-press">
+                                        <i class="bi bi-send" aria-hidden="true"></i>
+                                        <span>Đăng bình luận</span>
+                                    </button>
+                                </form>
                             </div>
-                            <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:0">
-                                {{ $sanction->reason }}
-                                @if($sanction->expires_at)
-                                    <br><span style="color:var(--text)">Hết hạn: {{ $sanction->expires_at->format('d/m/Y H:i') }}</span>
-                                @endif
-                            </p>
-                        </div>
+                        @else
+                            <div class="vf-comment-sanction">
+                                <div class="vf-comment-sanction__title">
+                                    <i class="bi bi-mic-mute" aria-hidden="true"></i>
+                                    <span>{{ $sanction->typeLabel() }}</span>
+                                </div>
+                                <p class="vf-comment-sanction__reason">
+                                    {{ $sanction->reason }}
+                                    @if($sanction->expires_at)
+                                        <br><span class="vf-comment-sanction__exp">Hết hạn: {{ $sanction->expires_at->format('d/m/Y H:i') }}</span>
+                                    @endif
+                                </p>
+                            </div>
                         @endif
                     @else
-                    <div class="mb-4 p-3 text-center"
-                         style="background:var(--surface);border:1px solid var(--border);border-radius:12px;color:var(--text-muted)">
-                        <a href="{{ route('login') }}" style="color:var(--accent)">Đăng nhập</a> để bình luận.
-                    </div>
+                        <div class="vf-comment-guest">
+                            <a href="{{ route('login') }}">Đăng nhập</a> để bình luận.
+                        </div>
                     @endauth
 
                     @forelse($article->comments as $comment)
                         <x-comment :comment="$comment" :article="$article" :viewer-can-comment="$viewerCanComment" :viewer-can-report="$viewerCanReport" />
                     @empty
-                    <div class="text-center py-4" style="color:var(--text-muted);font-size:.9rem">
-                        Chưa có bình luận nào. Hãy là người đầu tiên!
-                    </div>
+                        <div class="vf-comment-empty">
+                            Chưa có bình luận nào. Hãy là người đầu tiên!
+                        </div>
                     @endforelse
-                </div>
-                @endif
-            </div>
-
-            {{-- Related Articles Sidebar --}}
-            <div class="col-lg-4">
-                <div class="sidebar-sticky">
-                @if($related->isNotEmpty())
-                    @php
-                        $featuredRelated = $related->take(3);
-                        $compactRelated = $related->slice(3);
-                    @endphp
-                    <div class="trending-sidebar">
-                        <div class="sidebar-title">Bài viết liên quan</div>
-
-                        <div class="related-featured-list">
-                            @foreach($featuredRelated as $r)
-                            <a href="{{ route('articles.show', $r->slug) }}" class="related-featured-item text-decoration-none">
-                                <div class="related-featured-thumb">
-                                    @if($r->image_url)
-                                        <img src="{{ $r->image_url }}" alt="{{ $r->title }}">
-                                    @else
-                                        <div class="related-featured-thumb-placeholder"><i class="bi bi-newspaper"></i></div>
-                                    @endif
-                                </div>
-                                <div class="related-featured-body">
-                                    <div class="category-badge mb-1">{{ $r->category?->name }}</div>
-                                    <div class="related-featured-title">{{ $r->title }}</div>
-                                    <div class="related-featured-meta">
-                                        {{ $r->source?->name }}
-                                        @if($r->published_at)
-                                            &middot; {{ $r->published_at->diffForHumans() }}
-                                        @endif
-                                    </div>
-                                </div>
-                            </a>
-                            @endforeach
-                        </div>
-
-                        @if($compactRelated->isNotEmpty())
-                        <div class="related-compact-list">
-                            @foreach($compactRelated as $r)
-                            <a href="{{ route('articles.show', $r->slug) }}" class="related-compact-item text-decoration-none">
-                                <span class="related-compact-index">{{ str_pad($loop->iteration + 3, 2, '0', STR_PAD_LEFT) }}</span>
-                                <div>
-                                    <div class="related-compact-title">{{ $r->title }}</div>
-                                    <div class="related-compact-meta">
-                                        {{ $r->source?->name }}
-                                        @if($r->published_at)
-                                            &middot; {{ $r->published_at->diffForHumans() }}
-                                        @endif
-                                    </div>
-                                </div>
-                            </a>
-                            @endforeach
-                        </div>
-                        @endif
-                    </div>
-                @endif
-
-                <div class="trending-sidebar">
-                    <div class="sidebar-title">Nguồn bài viết</div>
-                    <a href="{{ $article->source->url }}" target="_blank" rel="noopener"
-                       style="color:var(--text);text-decoration:none;font-size:.875rem">
-                        <i class="bi bi-newspaper me-2" style="color:var(--accent)"></i>
-                        {{ $article->source->name }}
-                    </a>
-                </div>
-                </div>
-            </div>
+                </section>
+            @endif
         </div>
     </div>
 

@@ -360,7 +360,7 @@ class ReadingPassService
         $limit = $plan['limit'];
         $used = $usage['used'];
         if ($plan['tier'] === 'verified') {
-            $resetLabel = 'Cửa sổ 5 giờ gần nhất';
+            $resetLabel = 'Lượt đọc được làm mới dần sau 5 giờ';
             $nextUnlockLabel = $used >= $limit ? $this->nextUserUnlockLabel($usage['oldest'], $now) : null;
             $window = 'Đã dùng '.$used.'/'.$limit.' lượt trong 5 giờ qua';
         } else {

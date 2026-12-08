@@ -9,14 +9,14 @@
         <div class="p-4 mb-4 position-relative overflow-hidden" style="background:linear-gradient(135deg, rgba(230,57,70,.12), var(--surface));border:1px solid rgba(230,57,70,.25);border-radius:18px">
             <div style="position:absolute;right:-30px;bottom:-70px;font-family:'Playfair Display',serif;font-size:9rem;color:rgba(230,57,70,.08);line-height:1">PASS</div>
             <div style="font-size:.78rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.1em">Trạng thái hiện tại</div>
-            <h1 class="serif mt-2 mb-2" style="color:var(--text);font-size:clamp(1.8rem,4vw,3rem)">
+            <h1 class="serif mt-2 mb-2" style="color:var(--text);font-size:clamp(1.8rem,4vw,3rem);font-variant-numeric:lining-nums">
                 @if($allowance['limit'] === -1)
                     Không giới hạn lượt mở bài
                 @else
                     Còn {{ $allowance['remaining'] }} lượt mở bài
                 @endif
             </h1>
-            <p class="mb-3" style="color:var(--text-muted)">{{ ucfirst($allowance['window']) }} · {{ $allowance['reset_label'] }}</p>
+            <p class="mb-3" style="color:var(--text-muted);text-wrap:pretty">{{ ucfirst($allowance['window']) }} · {{ $allowance['reset_label'] }}</p>
 
             @if($allowance['limit'] !== -1)
             <div style="height:10px;background:var(--surface-alt);border-radius:999px;overflow:hidden;max-width:520px">
@@ -27,9 +27,9 @@
 
         <div class="row g-3 mb-4">
             @foreach([
-                ['name' => 'Khách', 'quota' => '5 lượt/ngày', 'note' => 'Theo phiên trình duyệt, đặt lại lúc nửa đêm Việt Nam.'],
+                ['name' => 'Khách', 'quota' => '5 lượt/ngày', 'note' => 'Tự động làm mới vào lúc nửa đêm theo giờ Việt Nam.'],
                 ['name' => 'Tài khoản', 'quota' => '8 lượt/ngày', 'note' => 'Đăng ký tài khoản để giữ lượt mở theo người dùng.'],
-                ['name' => 'Đã xác minh', 'quota' => '15 lượt/5 giờ', 'note' => 'Cửa sổ cuộn 5 giờ cho người dùng đã xác minh email.'],
+                ['name' => 'Đã xác minh', 'quota' => '15 lượt/5 giờ', 'note' => 'Lượt đọc được làm mới dần sau 5 giờ khi bạn đã xác minh email.'],
                 ['name' => 'Pro', 'quota' => 'Không giới hạn', 'note' => 'Đọc không giới hạn; quản lý hoặc hủy gói bất cứ lúc nào.'],
             ] as $tier)
             <div class="col-md-6">
@@ -38,7 +38,7 @@
                         <strong style="color:var(--text)">{{ $tier['name'] }}</strong>
                         <span style="color:var(--accent);font-size:.86rem;font-weight:700">{{ $tier['quota'] }}</span>
                     </div>
-                    <p class="mb-0 mt-2" style="color:var(--text-muted);font-size:.86rem">{{ $tier['note'] }}</p>
+                    <p class="mb-0 mt-2" style="color:var(--text-muted);font-size:.86rem;text-wrap:pretty">{{ $tier['note'] }}</p>
                 </div>
             </div>
             @endforeach
@@ -48,7 +48,7 @@
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <div>
                     <h5 class="serif mb-1" style="color:var(--text)">VietFeed Pro</h5>
-                    <p class="mb-0" style="color:var(--text-muted);font-size:.9rem">Đọc không giới hạn, hủy bất cứ lúc nào.</p>
+                    <p class="mb-0" style="color:var(--text-muted);font-size:.9rem;text-wrap:pretty">Đọc không giới hạn, hủy bất cứ lúc nào.</p>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
                     @if(auth()->user()->isPro() || $paymentFailed)
@@ -75,7 +75,7 @@
 
         <div class="p-4" style="background:var(--surface);border:1px solid var(--border);border-radius:14px">
             <h5 class="serif mb-2" style="color:var(--text)">Vì sao có Gói đọc?</h5>
-            <p class="mb-0" style="color:var(--text-muted);font-size:.92rem;line-height:1.7">
+            <p class="mb-0" style="color:var(--text-muted);font-size:.92rem;line-height:1.7;text-wrap:pretty">
                 VietFeed tổng hợp và sắp xếp tin từ các nguồn uy tín. Gói đọc giới hạn trải nghiệm đọc tiện lợi trong VietFeed; khi hết lượt, hãy tạo tài khoản, xác minh email hoặc nâng cấp Pro để tiếp tục.
             </p>
         </div>

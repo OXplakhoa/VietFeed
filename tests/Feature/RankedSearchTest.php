@@ -131,7 +131,7 @@ class RankedSearchTest extends TestCase
     {
         $this->fakeService([], [$this->a['xang']->id, $this->a['old']->id]);
         $this->get(route('articles.show', $this->a['new']->slug))->assertOk()
-            ->assertSeeInOrder(['Bài viết liên quan', 'Giá xăng giảm', 'Giá vàng tuần trước']);
+            ->assertSeeInOrder(['Đọc tiếp', 'Giá xăng giảm', 'Giá vàng tuần trước']);
         Http::assertSent(fn (Request $r) => str_starts_with($r->url(), self::URL.'/related/'.$this->a['new']->id));
     }
 
@@ -139,6 +139,6 @@ class RankedSearchTest extends TestCase
     {
         Http::fake(fn () => throw new ConnectionException('Connection refused'));
         $this->get(route('articles.show', $this->a['new']->slug))->assertOk()
-            ->assertSeeInOrder(['Bài viết liên quan', 'Giá xăng giảm', 'Giá vàng tuần trước']);   // newest first
+            ->assertSeeInOrder(['Đọc tiếp', 'Giá xăng giảm', 'Giá vàng tuần trước']);   // newest first
     }
 }

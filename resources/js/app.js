@@ -165,6 +165,12 @@ function initBookmarkToggle() {
                 if (icon) {
                     icon.className = added ? 'bi bi-bookmark-fill' : 'bi bi-bookmark';
                 }
+                const labelEl = targetBtn.querySelector('.bookmark-label');
+                if (labelEl) {
+                    labelEl.textContent = added
+                        ? (targetBtn.dataset.savedLabel || 'Đã lưu bài viết')
+                        : (targetBtn.dataset.unsavedLabel || 'Lưu bài viết');
+                }
                 if (targetBtn.classList.contains('vf-save')) {
                     targetBtn.classList.remove('is-pop');
                     void targetBtn.offsetWidth;
@@ -414,15 +420,16 @@ function appendSkeletons(grid, count) {
         const el = document.createElement('div');
         el.className = 'col-sm-6 col-lg-4 mb-1';
         el.innerHTML = `
-            <div class="skeleton-card" aria-hidden="true">
+            <div class="skeleton-card h-100 d-flex flex-column" aria-hidden="true">
                 <div class="sk-img skeleton"></div>
-                <div class="sk-body">
-                    <div class="sk-line skeleton mb-2" style="width:32%;height:10px"></div>
+                <div class="sk-body d-flex flex-column flex-grow-1">
+                    <div class="sk-line skeleton mb-2" style="width:28%;height:10px"></div>
                     <div class="sk-line sk-w100 skeleton mb-2"></div>
                     <div class="sk-line sk-w80 skeleton mb-3"></div>
-                    <div class="d-flex align-items-center gap-2">
+                    <div class="d-flex align-items-center gap-2 mt-auto">
                         <div class="sk-line sk-w55 skeleton mb-0" style="height:10px"></div>
                         <div class="skeleton ms-auto" style="width:46px;height:26px;border-radius:999px"></div>
+                        <div class="skeleton" style="width:28px;height:28px;border-radius:6px"></div>
                     </div>
                 </div>
             </div>`;
@@ -670,6 +677,7 @@ function _renderPill(metric, d) {
 
     const valueEl   = pill.querySelector('.vf-ticker-pill__value');
     const deltaWrap = pill.querySelector('.vf-ticker-pill__delta');
+    const deltaSpan = pill.querySelector('.vf-ticker-delta-text');
     const rawVal    = metric === 'usd' ? d?.value : d?.sell;
 
     if (!d || !rawVal) {
@@ -677,6 +685,7 @@ function _renderPill(metric, d) {
         pill.classList.add('is-loading');
         if (valueEl) valueEl.innerHTML = '<span class="vf-ticker-sk" aria-hidden="true"></span>';
         deltaWrap?.setAttribute('hidden', '');
+        if (deltaSpan) deltaSpan.textContent = '';
         return;
     }
 
@@ -686,13 +695,13 @@ function _renderPill(metric, d) {
     const color = d.trend === 'up' ? '#22c55e' : 'var(--accent)';
     pill.style.setProperty('--spark-color', color);
 
-    const deltaSpan = pill.querySelector('.vf-ticker-delta-text');
     const arrowIcon = pill.querySelector('.vf-ticker-arrow');
+    const hideDelta = Math.abs(d.delta_pct ?? 0) < 0.005;
 
     if (valueEl)   valueEl.textContent   = metric === 'usd' ? _fmtVND(d.value) : _fmtGold(d.sell);
-    if (deltaSpan) deltaSpan.textContent = (d.delta_pct >= 0 ? '+' : '') + (d.delta_pct ?? 0).toFixed(2) + '%';
     // Hide what's weak: a flat day shows no "+0.00%" (DESIGN.md › Copy).
-    deltaWrap?.toggleAttribute('hidden', Math.abs(d.delta_pct ?? 0) < 0.005);
+    if (deltaSpan) deltaSpan.textContent = hideDelta ? '' : ((d.delta_pct >= 0 ? '+' : '') + (d.delta_pct ?? 0).toFixed(2) + '%');
+    deltaWrap?.toggleAttribute('hidden', hideDelta);
     if (arrowIcon) arrowIcon.className   = `vf-ticker-arrow bi bi-arrow-${d.trend === 'up' ? 'up' : 'down'}-short`;
 
     _drawSparkline(pill.querySelector('.vf-ticker-spark'), d.history, 48, 20, 2.5);
@@ -765,20 +774,22 @@ function _populatePopover(pill, data) {
     popover.querySelector('.vf-ticker-popover__badge').innerHTML =
         d.stale ? '<span class="vf-ticker-stale-tag">Dữ liệu cũ</span>' : '';
 
-    const valuesEl = popover.querySelector('.vf-ticker-popover__values');
-    const sign     = d.delta_pct >= 0 ? '+' : '';
-    const pctStr   = `${sign}${(d.delta_pct ?? 0).toFixed(4)}%`;
+    const valuesEl  = popover.querySelector('.vf-ticker-popover__values');
+    const hideDelta = Math.abs(d.delta_pct ?? 0) < 0.005;
+    const sign      = d.delta_pct >= 0 ? '+' : '';
+    const pctStr    = `${sign}${(d.delta_pct ?? 0).toFixed(4)}%`;
+    const deltaRow  = hideDelta ? '' : `
+            <div class="vf-ticker-pop-row">
+                <span class="vf-ticker-pop-label">Thay đổi</span>
+                <span class="vf-ticker-pop-delta" style="color:${color}">${pctStr}</span>
+            </div>`;
 
     if (metric === 'usd') {
         valuesEl.innerHTML = `
             <div class="vf-ticker-pop-row">
                 <span class="vf-ticker-pop-label">1 USD</span>
                 <span class="vf-ticker-pop-val">${_fmtVND(d.value)}</span>
-            </div>
-            <div class="vf-ticker-pop-row">
-                <span class="vf-ticker-pop-label">Thay đổi</span>
-                <span class="vf-ticker-pop-delta" style="color:${color}">${pctStr}</span>
-            </div>`;
+            </div>${deltaRow}`;
     } else {
         valuesEl.innerHTML = `
             <div class="vf-ticker-pop-row">
@@ -788,11 +799,7 @@ function _populatePopover(pill, data) {
             <div class="vf-ticker-pop-row">
                 <span class="vf-ticker-pop-label">Bán ra</span>
                 <span class="vf-ticker-pop-val">${_fmtGoldFull(d.sell)}</span>
-            </div>
-            <div class="vf-ticker-pop-row">
-                <span class="vf-ticker-pop-label">Thay đổi</span>
-                <span class="vf-ticker-pop-delta" style="color:${color}">${pctStr}</span>
-            </div>`;
+            </div>${deltaRow}`;
     }
 
     _drawSparkline(popover.querySelector('.vf-ticker-popover__chart'), d.history, 300, 80, 4);
