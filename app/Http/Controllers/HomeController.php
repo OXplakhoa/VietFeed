@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Content\ArticleCounts;
 use App\Content\CategoryList;
 use App\Content\HomeEdition;
+use App\Content\LeadCompanions;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\User;
@@ -111,6 +112,7 @@ class HomeController extends Controller
             $orderedCategories = $activeCategories->values();
         }
 
+        // Up to 6 per row: the major (mosaic) variant shows 1 lead + 5 side items; the others take 4.
         $catRowIdMap = [];
         foreach ($orderedCategories as $category) {
             $catId = (string) $category->getKey();
@@ -120,16 +122,16 @@ class HomeController extends Controller
                 if (! in_array($id, $usedIds, true)) {
                     $picked[] = $id;
                     $usedIds[] = $id;
-                    if (count($picked) >= 4) {
+                    if (count($picked) >= 6) {
                         break;
                     }
                 }
             }
-            if (count($picked) < 4) {
+            if (count($picked) < 6) {
                 foreach ($pool as $id) {
                     if (! in_array($id, $picked, true)) {
                         $picked[] = $id;
-                        if (count($picked) >= 4) {
+                        if (count($picked) >= 6) {
                             break;
                         }
                     }
@@ -209,6 +211,10 @@ class HomeController extends Controller
             : [];
         $isPro = (bool) $user?->isPro();
 
+        $leadCompanionsData = $lead
+            ? app(LeadCompanions::class)->forWithLabel($lead, $usedIds)
+            : ['items' => collect(), 'label' => LeadCompanions::LABEL_STORY];
+
         return view('home.index', [
             'lead' => $lead,
             'sideArticles' => $sideArticles,
@@ -219,6 +225,8 @@ class HomeController extends Controller
             'categoryRows' => $categoryRows,
             'bookmarkedIds' => $bookmarkedIds,
             'isPro' => $isPro,
+            'leadCompanions' => $leadCompanionsData['items'],
+            'leadCompanionsLabel' => $leadCompanionsData['label'],
         ]);
     }
 

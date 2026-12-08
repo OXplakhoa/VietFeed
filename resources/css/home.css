@@ -245,6 +245,60 @@ html.js .vf-media.img-err img {
     border-top: 1px solid var(--border);
     gap: 14px;
 }
+.vf-lead-comp {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+.vf-lead-comp__label {
+    margin: 0 0 8px;
+    font-family: var(--vf-sans);
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-caps: all-small-caps;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+.vf-lead-comp__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.vf-lead-comp__list li {
+    border-top: 1px solid var(--border);
+}
+.vf-lead-comp__list li:first-child {
+    border-top: 0;
+}
+.vf-lead-comp__link {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 10px 0;
+    text-decoration: none;
+    color: inherit;
+}
+.vf-lead-comp__list li:first-child .vf-lead-comp__link {
+    padding-top: 4px;
+}
+.vf-lead-comp__list li:last-child .vf-lead-comp__link {
+    padding-bottom: 0;
+}
+.vf-lead-comp__link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.vf-lead-comp__title {
+    font: 600 15.5px/1.4 var(--vf-sans);
+    letter-spacing: -0.01em;
+    color: var(--text);
+    text-wrap: pretty;
+}
+.vf-lead-comp__meta {
+    font-size: 12.5px;
+}
 
 .vf-side {
     border-left: 1px solid var(--border);
@@ -307,6 +361,13 @@ html.js .vf-media.img-err img {
 .vf-si .vf-media {
     width: 96px;
     aspect-ratio: 4 / 3;
+}
+.vf-si--text {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 0;
+}
+.vf-si--text:last-child {
+    padding-bottom: 0;
 }
 
 /* ── 2. Một buổi sáng, nhiều góc nhìn ───────────────────────────────── */
@@ -714,7 +775,7 @@ html.js .vf-media.img-err img {
     color: inherit;
 }
 .vf-cat-mosaic__lead .vf-media {
-    aspect-ratio: 3 / 2;
+    aspect-ratio: 16 / 9;
 }
 .vf-cat-mosaic__lead h3 {
     margin: 16px 0 0;
@@ -748,7 +809,7 @@ html.js .vf-media.img-err img {
     border-bottom: 1px solid var(--border);
 }
 .vf-cat-split__lead .vf-media {
-    aspect-ratio: 3 / 2;
+    aspect-ratio: 16 / 9;
 }
 .vf-cat-split__lead a {
     display: block;
@@ -899,10 +960,58 @@ html.js .vf-media.img-err img {
 .vf-btn:hover {
     color: #FFFFFF;
 }
+.vf-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
 @media (hover: hover) and (pointer: fine) {
     .vf-btn:hover {
         background-color: var(--vf-accent-dark);
     }
+}
+.vf-pro .vf-btn {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+}
+.vf-pro .vf-btn__arrow {
+    display: inline-flex;
+    align-items: center;
+    overflow: hidden;
+}
+.vf-pro .vf-btn::before,
+.vf-pro .vf-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.35) 50%, transparent 80%);
+    transform: translateX(-120%);
+    opacity: 0;
+}
+.vf-pro .vf-btn.is-seen::before {
+    animation: vf-pro-sheen 650ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@media (hover: hover) and (pointer: fine) {
+    .vf-pro .vf-btn:hover::after {
+        animation: vf-pro-sheen 650ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+    .vf-pro .vf-btn:hover svg {
+        animation: vf-pro-arrow-hop 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+}
+@keyframes vf-pro-sheen {
+    0% { transform: translateX(-120%); opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translateX(120%); opacity: 0; }
+}
+@keyframes vf-pro-arrow-hop {
+    0% { transform: translateX(0); opacity: 1; }
+    44% { transform: translateX(10px); opacity: 0; }
+    45% { transform: translateX(-10px); opacity: 0; }
+    100% { transform: translateX(0); opacity: 1; }
 }
 .vf-perks {
     list-style: none;
@@ -951,6 +1060,10 @@ html.js .vf-media.img-err img {
     font-variant-numeric: lining-nums;
 }
 .vf-cta {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: transparent;
     display: inline-flex;
     align-items: center;
     gap: 10px;
@@ -962,19 +1075,50 @@ html.js .vf-media.img-err img {
     font-weight: 500;
     color: var(--text);
     text-decoration: none;
-    transition: background-color 220ms var(--ease), color 220ms var(--ease), transform 150ms var(--ease);
+    transition: color 420ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 150ms var(--ease);
+}
+.vf-cta > * {
+    position: relative;
+    z-index: 1;
+}
+.vf-cta::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--text);
+    border-radius: inherit;
+    transform: translateY(101%);
+    transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    pointer-events: none;
 }
 .vf-cta svg {
-    transition: transform 220ms var(--ease);
+    transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @media (hover: hover) and (pointer: fine) {
     .vf-cta:hover {
-        background-color: var(--text);
         color: var(--bg);
     }
-    .vf-cta:hover svg {
-        transform: translateX(4px);
+    .vf-cta:hover::before {
+        transform: translateY(0);
     }
+    .vf-cta:hover svg {
+        transform: translateX(5px);
+    }
+}
+.vf-cta:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    color: var(--bg);
+    transition-duration: 0ms;
+}
+.vf-cta:focus-visible::before {
+    transform: translateY(0);
+    transition-duration: 0ms;
+}
+.vf-cta:focus-visible svg {
+    transform: translateX(5px);
+    transition-duration: 0ms;
 }
 
 /* ── /moi-nhat header, empty state & infinite scroll retry ──────────── */
@@ -1762,6 +1906,13 @@ html.js .vf-media.img-err img {
     .vf-si .vf-media {
         width: 88px;
     }
+    .vf-si--text {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 13px 0;
+    }
+    .vf-si--text:last-child {
+        padding-bottom: 0;
+    }
     .vf-si .vf-meta__tag,
     .vf-si .vf-meta__tag + .vf-meta__sep,
     .vf-fp-item .vf-meta__tag,
@@ -1985,16 +2136,24 @@ html.js .vf-media.img-err img {
     .vf-press:active,
     .vf-card:hover .vf-media img,
     .vf-more-link:hover svg,
-    .vf-cta:hover svg {
+    .vf-cta:hover svg,
+    .vf-cta:focus-visible svg {
         transform: none;
     }
-    .vf-save.is-pop svg {
+    .vf-save.is-pop svg,
+    .vf-pro .vf-btn:hover svg {
         animation: none;
+    }
+    .vf-pro .vf-btn::before,
+    .vf-pro .vf-btn::after,
+    .vf-cta::before {
+        display: none;
+        animation: none;
+        transition: none;
     }
     .vf-t,
     .vf-save,
     .vf-more-link,
-    .vf-cta,
     .vf-btn,
     .vf-btn-light,
     .vf-tl h3,
@@ -2008,6 +2167,20 @@ html.js .vf-media.img-err img {
     .vf-lock-card__actions .btn-accent,
     .vf-lock-card__actions .btn-outline-accent {
         transition-duration: 150ms;
+    }
+    .vf-cta,
+    .vf-cta svg {
+        transition: none;
+    }
+    .vf-cta:focus-visible {
+        background-color: var(--text);
+        color: var(--bg);
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .vf-cta:hover {
+            background-color: var(--text);
+            color: var(--bg);
+        }
     }
 }
 

@@ -16,7 +16,7 @@
     <div class="container-xl">
         <div class="vf-mast__row">
             <div class="vf-mast__ear vf-mast__ear--left">
-                <button type="button" class="vf-icon-btn" data-search-open aria-label="Tìm kiếm">{!! $vfIcon['search'] !!}</button>
+                <button type="button" class="vf-icon-btn" data-search-open aria-label="Tìm kiếm" aria-keyshortcuts="Control+K Meta+K /">{!! $vfIcon['search'] !!}</button>
             </div>
 
             {{-- One ticker element: left ear on desktop, its own quiet line on phones --}}
@@ -30,11 +30,11 @@
             </a>
 
             <div class="vf-mast__ear vf-mast__ear--right">
-                <button type="button" class="vf-icon-btn vf-only-lg" data-search-open aria-label="Tìm kiếm">{!! $vfIcon['search'] !!}</button>
+                <button type="button" class="vf-icon-btn vf-search-btn vf-only-lg" data-search-open aria-label="Tìm kiếm" aria-keyshortcuts="Control+K Meta+K /">{!! $vfIcon['search'] !!}<kbd class="vf-kbd" data-search-kbd aria-hidden="true">Ctrl K</kbd></button>
                 <a href="{{ route('pricing') }}" class="vf-mast__pro vf-only-lg">Pro</a>
-                <button id="dark-mode-toggle" type="button" aria-label="Chế độ tối/sáng">
-                    <i class="bi bi-sun-fill icon sun"></i>
-                    <i class="bi bi-moon-fill icon moon"></i>
+                <button id="dark-mode-toggle" type="button" class="vf-theme-toggle" data-theme-toggle aria-label="Chế độ tối/sáng">
+                    <i class="bi bi-sun-fill icon sun" aria-hidden="true"></i>
+                    <i class="bi bi-moon-fill icon moon" aria-hidden="true"></i>
                 </button>
                 @auth
                     @include('layouts.partials.account-menu', ['initials' => $vfInitials])
@@ -76,16 +76,23 @@
     </div>
 </header>
 
-{{-- ── Compact bar: search · wordmark · account. Never the section row (DESIGN.md › Interaction). ── --}}
+{{-- ── Compact bar: search · wordmark · controls. Never the section row (DESIGN.md › Interaction). ── --}}
 <div class="vf-bar" id="vf-bar" inert>
     <div class="container-xl vf-bar__row">
-        <button type="button" class="vf-icon-btn" data-search-open aria-label="Tìm kiếm">{!! $vfIcon['search'] !!}</button>
+        <button type="button" class="vf-icon-btn vf-search-btn" data-search-open aria-label="Tìm kiếm" aria-keyshortcuts="Control+K Meta+K /">{!! $vfIcon['search'] !!}<kbd class="vf-kbd" data-search-kbd aria-hidden="true">Ctrl K</kbd></button>
         <a class="vf-wordmark vf-bar__wordmark" href="{{ route('home') }}" aria-label="VietFeed, trang chủ">Viet<span>Feed</span></a>
-        @auth
-            <a href="{{ route('profile.edit') }}" class="vf-avatar" aria-label="Tài khoản của bạn">{{ $vfInitials }}</a>
-        @else
-            <a href="{{ route('login') }}" class="vf-icon-btn" aria-label="Đăng nhập">{!! $vfIcon['user'] !!}</a>
-        @endauth
+        <div class="vf-bar__actions">
+            <button type="button" class="vf-theme-toggle" data-theme-toggle aria-label="Chế độ tối/sáng">
+                <i class="bi bi-sun-fill icon sun" aria-hidden="true"></i>
+                <i class="bi bi-moon-fill icon moon" aria-hidden="true"></i>
+            </button>
+            <a href="{{ route('pricing') }}" class="vf-bar__pro">Pro</a>
+            @auth
+                <a href="{{ route('profile.edit') }}" class="vf-avatar" aria-label="Tài khoản của bạn">{{ $vfInitials }}</a>
+            @else
+                <a href="{{ route('login') }}" class="vf-icon-btn" aria-label="Đăng nhập">{!! $vfIcon['user'] !!}</a>
+            @endauth
+        </div>
     </div>
 </div>
 

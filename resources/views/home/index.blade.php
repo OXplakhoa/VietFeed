@@ -15,8 +15,8 @@
             {{-- 1. Trang nhất: 7 / 5 asymmetric broadsheet --}}
             <div class="container-xl">
                 <section class="vf-front {{ $sideArticles->isEmpty() ? 'vf-front--single' : '' }}" aria-label="Trang nhất">
-                    <article class="vf-lead vf-card">
-                        <a href="{{ route('articles.show', $lead->slug) }}">
+                    <article class="vf-lead">
+                        <a href="{{ route('articles.show', $lead->slug) }}" class="vf-card">
                             @if($lead->image_url)
                                 <div class="vf-media">
                                     <img src="{{ $lead->image_url }}"
@@ -52,6 +52,30 @@
                                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>
                             </button>
                         </div>
+                        @php
+                            $vfLeadCompanions = isset($leadCompanions) ? collect($leadCompanions) : collect();
+                            $vfLeadCompanionsLabel = (isset($leadCompanionsLabel) && is_string($leadCompanionsLabel) && $leadCompanionsLabel !== '')
+                                ? $leadCompanionsLabel
+                                : 'Cùng sự kiện';
+                        @endphp
+                        @if($vfLeadCompanions->isNotEmpty())
+                            <div class="vf-lead-comp" aria-label="{{ $vfLeadCompanionsLabel }}">
+                                <p class="vf-lead-comp__label">{{ $vfLeadCompanionsLabel }}</p>
+                                <ul class="vf-lead-comp__list">
+                                    @foreach($vfLeadCompanions->take(3) as $companion)
+                                        <li>
+                                            <a href="{{ route('articles.show', $companion->slug) }}" class="vf-lead-comp__link vf-card">
+                                                <span class="vf-lead-comp__title"><span class="vf-t"{!! $companion->langAttr() !!}>{{ $companion->title }}</span></span>
+                                                <span class="vf-meta vf-lead-comp__meta">
+                                                    @if($companion->publisher_name)<span class="vf-pub">{{ $companion->publisher_name }}</span>@endif
+                                                    @if($companion->published_at)@if($companion->publisher_name)<span class="vf-meta__sep" aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span>{{ $companion->published_at->diffForHumans() }}</span>@endif
+                                                </span>
+                                            </a>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
                     </article>
 
                     @if($sideArticles->isNotEmpty())
@@ -311,10 +335,12 @@
 
                 {{-- 5. Active Category Rows (cycled: mosaic -> split -> ruled) --}}
                 @foreach($categoryRows as $row)
-                    @php $cat = $row['category']; @endphp
-                    @php $items = $row['articles']->take(4)->values(); @endphp
+                    @php
+                        $cat = $row['category'];
+                        $variant = $loop->index % 3;
+                        $items = $row['articles']->take($variant === 0 ? 6 : 4)->values();
+                    @endphp
                     @continue($items->isEmpty())
-                    @php $variant = $loop->index % 3; @endphp
 
                     <section class="{{ $variant === 0 ? 'vf-sec-72' : 'vf-sec-40' }}" aria-labelledby="vf-cat-{{ $cat->slug }}">
                         <div class="vf-sh {{ $variant === 0 ? 'vf-sh--major' : 'vf-sh--desk' }}">
@@ -355,8 +381,9 @@
 
                                 @if($items->count() > 1)
                                     <div class="vf-cat-mosaic__list">
-                                        @foreach($items->slice(1) as $item)
-                                            <a href="{{ route('articles.show', $item->slug) }}" class="vf-si vf-card">
+                                        @foreach($items->slice(1)->values() as $sideIdx => $item)
+                                            @php $textOnly = $sideIdx >= 3; @endphp
+                                            <a href="{{ route('articles.show', $item->slug) }}" class="vf-si {{ $textOnly ? 'vf-si--text ' : '' }}vf-card">
                                                 <div>
                                                     <h3 class="{{ trim($vfHang($item->title)) }}"><span class="vf-t"{!! $item->langAttr() !!}>{{ $item->title }}</span></h3>
                                                     <span class="vf-meta">
@@ -365,17 +392,19 @@
                                                         @if($item->reading_time)@if($item->publisher_name || $item->published_at)<span aria-hidden="true">&#8201;&middot;&#8201;</span>@endif<span class="vf-rt">{{ $item->reading_time }}&nbsp;phút đọc</span>@endif
                                                     </span>
                                                 </div>
-                                                @if($item->image_url)
-                                                    <div class="vf-media">
-                                                        <img src="{{ $item->image_url }}"
-                                                             alt="{{ $item->title }}"
-                                                             loading="lazy"
-                                                             decoding="async"
-                                                             referrerpolicy="no-referrer">
-                                                    </div>
-                                                @else
-                                                    <div class="vf-media img-err"></div>
-                                                @endif
+                                                @unless($textOnly)
+                                                    @if($item->image_url)
+                                                        <div class="vf-media">
+                                                            <img src="{{ $item->image_url }}"
+                                                                 alt="{{ $item->title }}"
+                                                                 loading="lazy"
+                                                                 decoding="async"
+                                                                 referrerpolicy="no-referrer">
+                                                        </div>
+                                                    @else
+                                                        <div class="vf-media img-err"></div>
+                                                    @endif
+                                                @endunless
                                             </a>
                                         @endforeach
                                     </div>
@@ -511,8 +540,8 @@
                                 <span class="vf-meta">/tháng &middot; hủy bất cứ lúc nào</span>
                             </div>
                             <a href="{{ route('pricing') }}" class="vf-btn vf-press">
-                                Nâng cấp lên Pro
-                                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+                                <span>Nâng cấp lên Pro</span>
+                                <span class="vf-btn__arrow" aria-hidden="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span>
                             </a>
                         </div>
                         <ul class="vf-perks">
@@ -545,7 +574,7 @@
                 <section class="vf-latest" aria-label="Tin mới nhất">
                     <p>Còn nhiều tin hơn những gì một trang báo chứa được.</p>
                     <a href="{{ route('latest') }}" class="vf-cta vf-press">
-                        Xem tất cả tin mới nhất
+                        <span>Xem tất cả tin mới nhất</span>
                         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
                     </a>
                 </section>

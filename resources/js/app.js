@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initConfirmModal();
     initTicker();
     initStoryLens();
+    initProCtaSheen();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
@@ -22,20 +23,27 @@ document.addEventListener('DOMContentLoaded', () => {
 // ── Dark Mode (CSS-driven sun/moon rotation swap) ──────────────
 function initDarkMode() {
     const html = document.documentElement;
-    const toggle = document.getElementById('dark-mode-toggle');
+    const toggles = [...new Set([
+        ...document.querySelectorAll('[data-theme-toggle]'),
+        document.getElementById('dark-mode-toggle'),
+    ].filter(Boolean))];
 
     const saved = localStorage.getItem('vf-theme') || 'dark';
     html.setAttribute('data-theme', saved);
-    if (toggle) toggle.title = saved === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối';
+    const updateTitles = (theme) => {
+        const title = theme === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối';
+        toggles.forEach(t => { t.title = title; });
+    };
+    updateTitles(saved);
 
-    if (toggle) {
+    toggles.forEach(toggle => {
         toggle.addEventListener('click', () => {
             const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
             html.setAttribute('data-theme', next);
             localStorage.setItem('vf-theme', next);
-            toggle.title = next === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối';
+            updateTitles(next);
         });
-    }
+    });
 }
 
 // ── Masthead hand-off (DESIGN.md › Interaction) ────────────────
@@ -53,7 +61,7 @@ function initMasthead() {
     }).observe(sentinel);
 }
 
-// ── Search overlay ("/" opens it instantly; keyboard actions are not animated) ──
+// ── Search overlay ("/" and Ctrl/Cmd+K open it instantly; keyboard actions are not animated) ──
 function initSearchOverlay() {
     const box = document.getElementById('vf-search');
     const input = document.getElementById('live-search-input');
@@ -62,6 +70,14 @@ function initSearchOverlay() {
     let hideTimer;
     // aria-modal: everything behind the overlay is inert while searching (the bar's state belongs to the scroll observer).
     const behind = () => [...document.body.children].filter(el => el !== box && el.tagName !== 'SCRIPT');
+
+    const isMac = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+    if (isMac) {
+        document.querySelectorAll('[data-search-kbd]').forEach(el => { el.textContent = '⌘K'; });
+    }
+    const isEditable = (target) => Boolean(
+        target instanceof Element && target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]')
+    );
 
     const open = (instant) => {
         clearTimeout(hideTimer);
@@ -91,7 +107,14 @@ function initSearchOverlay() {
     box.addEventListener('click', e => { if (e.target === box) close(false); });
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape' && !box.hidden) { e.preventDefault(); close(true); return; }
-        if (e.key === '/' && box.hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea, select, [contenteditable="true"]')) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+            if (!box.hidden) { e.preventDefault(); close(true); return; }
+            if (isEditable(e.target)) return;
+            e.preventDefault();
+            open(true);
+            return;
+        }
+        if (e.key === '/' && box.hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !isEditable(e.target)) {
             e.preventDefault();
             open(true);
         }
@@ -938,4 +961,20 @@ function initStoryLens() {
         else schedule();
     });
     schedule();
+}
+
+// ── Pro CTA Sheen (one-shot reveal on scroll) ──────────────────
+function initProCtaSheen() {
+    const btns = document.querySelectorAll('.vf-pro a.vf-btn');
+    if (!btns.length || matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('is-seen');
+            observer.unobserve(entry.target);
+        });
+    }, { threshold: 0.3 });
+
+    btns.forEach((btn) => observer.observe(btn));
 }
