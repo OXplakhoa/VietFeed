@@ -75,6 +75,13 @@ class RankedSearchTest extends TestCase
         Http::assertSent(fn (Request $r) => $r['ranker'] === 'tfidf');
     }
 
+    public function test_japanese_query_uses_like_without_calling_the_service(): void
+    {
+        $this->fakeService([$this->a['old']->id]);
+        $this->get('/search?q='.urlencode('自動運転'))->assertOk();
+        Http::assertNothingSent();
+    }
+
     public function test_freshness_boost_is_sent_when_configured(): void
     {
         config(['services.vietfeed_search.fresh_half_life' => 3.0]);

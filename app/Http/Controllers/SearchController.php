@@ -30,9 +30,11 @@ class SearchController extends Controller
         $q = trim($request->get('q', ''));
         $articles = collect();
         // Feature flag off: the page behaves exactly like the old LIKE search.
-        $requested = $ranked->enabled() ? $request->get('ranker', 'bm25') : 'like';
+        // Japanese queries also stay on LIKE: the ranked index has no Japanese tokenizer yet.
+        $rankable = $ranked->enabled() && ! preg_match('/[\p{Hiragana}\p{Katakana}\p{Han}]/u', $q);
+        $requested = $rankable ? $request->get('ranker', 'bm25') : 'like';
         $ranker = array_key_exists($requested, self::RANKERS) ? $requested : 'like';
-        $compare = $ranked->enabled() && $request->boolean('compare');
+        $compare = $rankable && $request->boolean('compare');
         $scores = [];
         $tookMs = null;
         $fallback = false;
