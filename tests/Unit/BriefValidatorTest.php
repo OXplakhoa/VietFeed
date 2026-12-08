@@ -112,5 +112,8 @@ class BriefValidatorTest extends TestCase
         $this->assertSame(['Tình hình đã được cập nhật.', 'Tiêu đề'],
             array_column(BriefEvidence::extract([array_replace($first, ['excerpt' => 'Tình hình đã được cập nhật.'])]), 'text'));
         $this->assertSame([], BriefEvidence::extract([]));
+        // Japanese sentences end with 。 and no space.
+        $this->assertSame(['消費支出は減少した。', '旅行は増えた。'],
+            array_column(BriefEvidence::extract([array_replace($first, ['excerpt' => '消費支出は減少した。旅行は増えた。'])]), 'text'));
     }
 }
