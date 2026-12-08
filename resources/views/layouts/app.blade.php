@@ -228,6 +228,7 @@ $vfI18n = [
     'Xem tất cả kết quả →' => __('Xem tất cả kết quả →'),
     'Không thể tải thêm tin lúc này.' => __('Không thể tải thêm tin lúc này.'),
     'Thử lại' => __('Thử lại'),
+    'Lên đầu trang' => __('Lên đầu trang'),
     'Đang gửi…' => __('Đang gửi…'),
     '✓ Đã gửi! Kiểm tra hộp thư' => __('✓ Đã gửi! Kiểm tra hộp thư'),
     'Gửi lại email xác minh' => __('Gửi lại email xác minh'),
