@@ -8,7 +8,7 @@
                   style="max-width:600px" autocomplete="off">
                 <input type="text" name="q" class="form-control"
                        placeholder="{{ __('Tìm kiếm bài viết…') }}"
-                       value="{{ $q }}" autofocus>
+                       value="{{ $q }}" @unless($q) autofocus @endunless>
                 @if($compare)<input type="hidden" name="compare" value="1">@endif
                 <input type="hidden" name="ranker" value="{{ $ranker }}">
                 <button type="submit" class="btn px-4">

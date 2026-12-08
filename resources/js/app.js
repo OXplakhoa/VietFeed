@@ -35,6 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initProCtaSheen();
     initSearchHighlight();
     initReadProgress();
+    initBackToTop();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
@@ -107,6 +108,37 @@ function markTerms(elements, rawTerms) {
 }
 
 // ── Article page: a thin bar showing how far down the page the reader is.
+// ── Back to top: shows once the reader is far down and starts scrolling up.
+function initBackToTop() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vf-to-top';
+    btn.setAttribute('aria-label', t('Lên đầu trang'));
+    btn.innerHTML = '<i class="bi bi-arrow-up" aria-hidden="true"></i>';
+    document.body.append(btn);
+
+    let lastY = window.scrollY;
+    let ticking = false;
+    window.addEventListener('scroll', () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+            const y = window.scrollY;
+            if (y < window.innerHeight * 1.5) btn.classList.remove('is-on');
+            else if (y < lastY - 4) btn.classList.add('is-on');
+            else if (y > lastY + 4) btn.classList.remove('is-on');
+            lastY = y;
+            ticking = false;
+        });
+    }, { passive: true });
+
+    btn.addEventListener('click', () => {
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        btn.classList.remove('is-on');
+    });
+}
+
 function initReadProgress() {
     const bar = document.querySelector('.vf-read-progress');
     if (!bar) return;
@@ -534,6 +566,36 @@ function initInfiniteScroll() {
     let loading = false;
     let failed  = false;
 
+    // Back from an article should land the reader where they were, with the
+    // pages they already scrolled through — not on a fresh page 1.
+    const feedKey = 'vf-feed:' + location.pathname + location.search;
+    const chunks  = [];
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(feedKey) || 'null'); } catch {}
+    const cameBack = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+    if (!cameBack || !saved || Date.now() - saved.at > 30 * 60 * 1000) saved = null;
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    if (saved) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = (saved.chunks || []).join('');
+        grid.append(...tmp.children);
+        chunks.push(...(saved.chunks || []));
+        initMediaFade(grid);
+        page    = saved.page;
+        hasMore = saved.hasMore;
+        anchor.dataset.hasMore  = hasMore;
+        anchor.dataset.nextPage = page;
+        const y = saved.y || 0;
+        requestAnimationFrame(() => window.scrollTo(0, y));
+        window.addEventListener('load', () => { if (Math.abs(window.scrollY - y) > 40) window.scrollTo(0, y); }, { once: true });
+    }
+    try { sessionStorage.removeItem(feedKey); } catch {}
+    window.addEventListener('pagehide', () => {
+        try {
+            sessionStorage.setItem(feedKey, JSON.stringify({ chunks, page, hasMore, y: Math.round(window.scrollY), at: Date.now() }));
+        } catch {}
+    });
+
     const showRetry = () => {
         failed = true;
         statusEl.hidden = false;
@@ -576,6 +638,7 @@ function initInfiniteScroll() {
 
             const tmp = document.createElement('div');
             tmp.innerHTML = data.html;
+            chunks.push(data.html);
             [...tmp.children].forEach((card) => {
                 grid.appendChild(card);
             });
@@ -598,7 +661,7 @@ function initInfiniteScroll() {
         if (entry.isIntersecting) loadNextPage();
     }, { rootMargin: '300px' });
 
-    observer.observe(anchor);
+    if (hasMore) observer.observe(anchor);
 }
 
 function appendSkeletons(grid, count) {
