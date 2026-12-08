@@ -2,28 +2,32 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\StreamsWork;
 use App\Console\ProjectionConsumeBudget;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Exceptions;
 use Tests\TestCase;
 
 class DemoScheduleTest extends TestCase
 {
-    public function test_demo_consumers_and_repair_are_scheduled_with_overlap_protection(): void
+    public function test_stream_workers_and_repair_are_scheduled_with_overlap_protection(): void
     {
         $events = collect(app(Schedule::class)->events());
-        foreach ([
-            'storylens consume --section=timeline --consumer=scheduler --limit=100',
-            'storylens consume --section=graph --consumer=scheduler --limit=100',
-            'moderation:audit consume --consumer=scheduler --limit=100',
-            'moderation:repair',
-        ] as $command) {
-            $event = $events->sole(fn ($event) => str_ends_with($event->command, ' '.$command));
+        foreach (['core', 'history', 'projections'] as $group) {
+            $event = $events->sole(fn ($event) => str_ends_with($event->command, " streams:work {$group} --max-time=57"));
             $this->assertTrue($event->withoutOverlapping);
             $this->assertTrue($event->runInBackground);
-            $this->assertSame($command === 'moderation:repair' ? 30 : 5, $event->expiresAt);
-            $this->assertSame($command === 'moderation:repair' ? null : 10, $event->repeatSeconds);
-            $this->assertSame($command === 'moderation:repair' ? '*/5 * * * *' : '* * * * *', $event->expression);
+            $this->assertSame(2, $event->expiresAt);
+            $this->assertSame('* * * * *', $event->expression);
         }
+        // No consumer is booted per tick any more.
+        $this->assertFalse($events->contains(fn ($event) => str_contains($event->command, ' consume ')));
+
+        $repair = $events->sole(fn ($event) => str_ends_with($event->command, ' moderation:repair'));
+        $this->assertTrue($repair->withoutOverlapping);
+        $this->assertTrue($repair->runInBackground);
+        $this->assertSame(30, $repair->expiresAt);
+        $this->assertSame('*/5 * * * *', $repair->expression);
 
         if (function_exists('pcntl_alarm') && function_exists('pcntl_signal') && function_exists('pcntl_signal_get_handler')
             && function_exists('pcntl_signal_dispatch') && function_exists('pcntl_async_signals')) {
@@ -97,5 +101,16 @@ class DemoScheduleTest extends TestCase
                 pcntl_alarm($previousAlarm);
             }
         }
+    }
+
+    public function test_streams_work_runs_its_group_without_errors_and_rejects_unknown_groups(): void
+    {
+        $this->artisan('streams:work nope')->assertFailed();
+
+        Exceptions::fake();
+        foreach (array_keys(StreamsWork::GROUPS) as $group) {
+            $this->artisan("streams:work {$group} --max-time=0")->assertSuccessful();
+        }
+        Exceptions::assertNothingReported();
     }
 }
