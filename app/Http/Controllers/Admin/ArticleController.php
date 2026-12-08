@@ -11,7 +11,6 @@ use App\Models\Boost;
 use App\Models\Category;
 use App\Models\Source;
 use App\ReadingPass\UnlockLedger;
-use App\Support\ArticleSlug;
 use App\Support\MongoCounts;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -120,16 +119,8 @@ class ArticleController extends Controller
             'published_at' => 'nullable|date',
         ]);
 
-        if ($request->title !== $article->title) {
-            $slug = ArticleSlug::base($request->title);
-            $base = $slug;
-            $i = 1;
-            while (Article::where('slug', $slug)->where('id', '!=', $article->id)->exists()) {
-                $slug = $base.'-'.$i++;
-            }
-            $data['slug'] = $slug;
-        }
-
+        // The slug is the article's public address: bookmarks, shares and the
+        // search index point at it, so a headline fix must not move the page.
         $article->update($data);
 
         return redirect()->route('admin.articles.index')
