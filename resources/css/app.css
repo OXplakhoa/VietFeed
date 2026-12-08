@@ -2175,3 +2175,13 @@ main nav:has(.pagination) > div {
     outline: none;
 }
 .vf-search-form .form-control::placeholder { color: var(--text-muted); }
+
+/* Search: words the index matched */
+mark.vf-hl {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: inherit;
+    padding: 0 1px;
+    border-radius: 2px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}

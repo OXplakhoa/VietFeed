@@ -41,11 +41,14 @@ class SearchController extends Controller
         $tookMs = null;
         $fallback = false;
         $columns = [];
+        // Words to highlight in results: the query itself, plus what the index matched.
+        $highlight = preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         if (strlen($q) >= 2) {
             if ($compare) {
                 foreach (array_keys(self::RANKERS) as $method) {
                     $columns[$method] = $this->column($q, $method, $ranked);
+                    $highlight = [...$highlight, ...$columns[$method]['terms']];
                 }
                 ArticleCounts::attach(collect($columns)->flatMap(fn ($c) => $c['articles']));
             } else {
@@ -57,6 +60,7 @@ class SearchController extends Controller
                 }
                 if ($result !== null) {
                     $scores = $result['scores'];
+                    $highlight = [...$highlight, ...$result['terms']];
                     $page = LengthAwarePaginator::resolveCurrentPage();
                     $articles = new LengthAwarePaginator(
                         $result['articles']->forPage($page, self::PER_PAGE)->values(),
@@ -88,7 +92,7 @@ class SearchController extends Controller
         return view('search.index', compact(
             'articles', 'q', 'bookmarkedIds', 'boostedIds', 'ranker', 'rankers', 'compare',
             'columns', 'scores', 'tookMs', 'fallback', 'rankedAvailable',
-        ));
+        ) + ['highlight' => array_values(array_unique($highlight))]);
     }
 
     public function liveSearch(Request $request)
@@ -132,7 +136,7 @@ class SearchController extends Controller
     /**
      * Ranked ids from the service, loaded from Mongo in service order, active sources/categories only.
      *
-     * @return array{articles: Collection, scores: array<string, float>}|null null when the service is unavailable
+     * @return array{articles: Collection, scores: array<string, float>, terms: list<string>}|null null when the service is unavailable
      */
     private function rankedArticles(string $q, string $ranker, int $k, RankedSearchClient $ranked): ?array
     {
@@ -142,7 +146,7 @@ class SearchController extends Controller
         }
         $scores = collect($response['results'])->pluck('score', 'doc_id')->all();
 
-        return ['articles' => OrderedArticles::load(array_keys($scores)), 'scores' => $scores];
+        return ['articles' => OrderedArticles::load(array_keys($scores)), 'scores' => $scores, 'terms' => $response['terms'] ?? []];
     }
 
     /** @return array{articles: Collection, scores: array<string, float>, took_ms: float, fallback: bool} */
@@ -157,6 +161,7 @@ class SearchController extends Controller
         return [
             'articles' => $articles,
             'scores' => $result['scores'] ?? [],
+            'terms' => $result['terms'] ?? [],
             'took_ms' => round((microtime(true) - $started) * 1000, 1),
             'fallback' => $method !== 'like' && $result === null,
         ];
