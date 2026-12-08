@@ -19,6 +19,7 @@
     <title>{{ config('app.name', 'VietFeed') }} — {{ $title }}</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=laravel-2">
     <link rel="alternate icon" href="{{ asset('favicon.ico') }}?v=laravel-2" sizes="32x32">
+    @include('layouts.partials.pwa-head', ['themeColor' => '#F5F5F0'])
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
