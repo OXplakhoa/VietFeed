@@ -75,11 +75,14 @@ class RankedSearchTest extends TestCase
         Http::assertSent(fn (Request $r) => $r['ranker'] === 'tfidf');
     }
 
-    public function test_japanese_query_uses_like_without_calling_the_service(): void
+    public function test_japanese_kanji_query_is_ranked_but_hiragana_only_uses_like(): void
     {
         $this->fakeService([$this->a['old']->id]);
-        $this->get('/search?q='.urlencode('自動運転'))->assertOk();
-        Http::assertNothingSent();
+        $this->get('/search?q='.urlencode('自動運転'))->assertOk()->assertSee('Giá vàng tuần trước');
+        Http::assertSent(fn (Request $r) => $r['q'] === '自動運転');
+
+        $this->get('/search?q='.urlencode('ことし'))->assertOk();
+        Http::assertSentCount(1);
     }
 
     public function test_freshness_boost_is_sent_when_configured(): void

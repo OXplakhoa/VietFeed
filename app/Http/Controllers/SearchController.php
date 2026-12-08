@@ -30,8 +30,10 @@ class SearchController extends Controller
         $q = trim($request->get('q', ''));
         $articles = collect();
         // Feature flag off: the page behaves exactly like the old LIKE search.
-        // Japanese queries also stay on LIKE: the ranked index has no Japanese tokenizer yet.
-        $rankable = $ranked->enabled() && ! preg_match('/[\p{Hiragana}\p{Katakana}\p{Han}]/u', $q);
+        // Japanese is indexed as kanji/katakana bigrams; hiragana is not indexed, so a
+        // query written only in hiragana (and nothing else) stays on LIKE.
+        $hiraganaOnly = preg_match('/\p{Hiragana}/u', $q) && ! preg_match('/[^\p{Hiragana}\s\p{P}ー]/u', $q);
+        $rankable = $ranked->enabled() && ! $hiraganaOnly;
         $requested = $rankable ? $request->get('ranker', 'bm25') : 'like';
         $ranker = array_key_exists($requested, self::RANKERS) ? $requested : 'like';
         $compare = $rankable && $request->boolean('compare');
