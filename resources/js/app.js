@@ -480,6 +480,15 @@ function renderSearchResults(container, results, q) {
             </div>
         </a>`).join('')
         + `<a href="/search?q=${encodeURIComponent(q)}" class="ls-see-all">${escHtml(t('Xem tất cả kết quả →'))}</a>`;
+    // A thumbnail that fails to load becomes the same placeholder as "no image".
+    container.querySelectorAll('.live-search-item img').forEach((img) => {
+        img.addEventListener('error', () => {
+            const ph = document.createElement('div');
+            ph.className = 'ls-placeholder';
+            ph.innerHTML = '<i class="bi bi-newspaper"></i>';
+            img.replaceWith(ph);
+        }, { once: true });
+    });
     container.style.display = 'block';
 }
 
