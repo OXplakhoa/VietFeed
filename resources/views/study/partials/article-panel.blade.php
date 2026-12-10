@@ -1,0 +1,106 @@
+@php
+    $isJapanese = $studyItem->lang === 'ja';
+    $paragraphCount = count($studyItem->paragraphs ?? []);
+    $sourceUrl = $studyItem->source_url ?: \App\Support\StudyText::normalizeUrl($article->original_url);
+@endphp
+
+<section id="hoc" class="my-4" style="scroll-margin-top:96px" aria-label="{{ __('Toàn văn để học') }}">
+    @if($studyItem->status === \App\Models\StudyItem::STATUS_FETCHING)
+        <div class="vf-card p-4 text-center" data-study-fetching data-poll-url="{{ route('study.show', $studyItem) }}">
+            <div class="spinner-border spinner-border-sm mb-3" role="status" aria-hidden="true"></div>
+            <p class="mb-1 fw-medium">{{ __('Đang lấy nội dung bài viết…') }}</p>
+            <p class="mb-3" style="font-size:.9rem;color:var(--text-muted)">
+                {{ __('Trang sẽ tự làm mới ngay khi sẵn sàng.') }}
+            </p>
+            <a href="{{ route('study.show', $studyItem) }}" class="btn-outline-accent vf-press" style="text-decoration:none">
+                {{ __('Làm mới') }}
+            </a>
+        </div>
+    @elseif($studyItem->status === \App\Models\StudyItem::STATUS_FAILED)
+        <div class="vf-card p-4">
+            <p class="mb-3 fw-medium">{{ __('Không thể tự động lấy nội dung bài viết này.') }}</p>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <form method="POST" action="{{ route('study.fromArticle', $article->id) }}" class="m-0">
+                    @csrf
+                    <button type="submit" class="btn-accent vf-press">
+                        {{ __('Thử lấy lại') }}
+                    </button>
+                </form>
+                <a href="{{ route('study.paste', array_filter(['url' => $sourceUrl, 'title' => $studyItem->title])) }}"
+                   class="btn-outline-accent vf-press" style="text-decoration:none">
+                    {{ __('Dán nội dung thủ công') }}
+                </a>
+                @if($sourceUrl)
+                    <a href="{{ $sourceUrl }}" target="_blank" rel="noopener noreferrer"
+                       class="btn-outline-accent vf-press" style="text-decoration:none">
+                        {{ __('Mở bài gốc') }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                    </a>
+                @endif
+                <form method="POST" action="{{ route('study.destroy', $studyItem) }}" class="ms-auto m-0">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-sm btn-link text-danger text-decoration-none px-1">
+                        {{ __('Bỏ học bài này') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    @elseif($studyItem->needsCaptureFromSource())
+        <div class="vf-card p-3">
+            <p class="mb-3" style="font-size:.94rem">
+                {!! __('Bài đầy đủ: mở bài gốc rồi bấm nút <strong>Gửi về VietFeed</strong> trên thanh dấu trang.') !!}
+            </p>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if($sourceUrl)
+                    <a href="{{ $sourceUrl }}" target="_blank" rel="noopener noreferrer"
+                       class="btn-outline-accent vf-press" style="text-decoration:none">
+                        {{ __('Mở bài gốc') }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                    </a>
+                @endif
+                <a href="{{ route('study.index') }}" class="btn-outline-accent vf-press" style="text-decoration:none">
+                    {{ __('Cài nút Gửi về VietFeed') }}
+                </a>
+                <form method="POST" action="{{ route('study.destroy', $studyItem) }}" class="ms-auto m-0">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-sm btn-link text-danger text-decoration-none px-1">
+                        {{ __('Bỏ học bài này') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    @else
+        <div class="pt-3 border-top">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                    <h2 class="h5 mb-1">{{ __('Toàn văn để học') }}</h2>
+                    <div class="vf-meta d-flex flex-wrap align-items-center gap-1" style="font-size:.84rem;color:var(--text-muted)">
+                        <span>{{ $studyItem->originLabel() }}</span>
+                        <span aria-hidden="true">&middot;</span>
+                        <span>{{ __(':n đoạn văn', ['n' => $paragraphCount]) }}</span>
+                    </div>
+                </div>
+                <form method="POST" action="{{ route('study.destroy', $studyItem) }}" class="m-0">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                        <i class="bi bi-trash" aria-hidden="true"></i>
+                        <span>{{ __('Bỏ học bài này') }}</span>
+                    </button>
+                </form>
+            </div>
+
+            <div class="vf-study-text vf-article-body"
+                 lang="{{ $studyItem->lang }}"
+                 @if($isJapanese)
+                     style="font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;line-height:2;font-size:1.08rem"
+                 @else
+                     style="line-height:1.85;font-size:1.06rem"
+                 @endif>
+                @foreach($studyItem->paragraphs ?? [] as $paragraph)
+                    <p class="mb-3">{{ $paragraph }}</p>
+                @endforeach
+            </div>
+        </div>
+    @endif
+</section>

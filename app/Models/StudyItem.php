@@ -105,6 +105,17 @@ class StudyItem extends Model
             && ! $this->isAllowlistedHost();
     }
 
+    public function studyUrl(?Article $article = null): string
+    {
+        $resolved = $article ?? ($this->article_id !== null ? $this->article : null);
+
+        if ($resolved !== null && filled($resolved->slug)) {
+            return route('articles.show', $resolved->slug).'#hoc';
+        }
+
+        return route('study.show', $this);
+    }
+
     public function originLabel(): string
     {
         return match ($this->origin) {

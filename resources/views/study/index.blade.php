@@ -37,7 +37,7 @@
             <div class="row g-3">
                 @foreach($items as $item)
                     <div class="col-md-6 col-lg-4 fade-in">
-                        <a href="{{ route('study.show', $item) }}" class="vf-card d-flex flex-column h-100 p-3 text-decoration-none" style="color:inherit">
+                        <a href="{{ $item->studyUrl() }}" class="vf-card d-flex flex-column h-100 p-3 text-decoration-none" style="color:inherit">
                             <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                                 <span class="badge bg-secondary-subtle text-body-emphasis text-uppercase">{{ $item->lang }}</span>
                                 @if($item->status === \App\Models\StudyItem::STATUS_FETCHING)

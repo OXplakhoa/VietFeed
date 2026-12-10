@@ -205,7 +205,7 @@ class StudyText
         }
 
         return (bool) preg_match(
-            '/^(?:(?:©|\(c\)|copyright\b).*|all rights reserved\.?|advertisement|sponsored(?:\s+content)?|image source,\s*.+|image caption,\s*.+|share this (?:article|story)|copy link|related topics|more on this story|more from bbc|sign up for (?:our )?newsletters?|this video can not be played|to play this video you need to enable javascript.*|nhk\s+all\s+rights\s+reserved\.?|無断転載を禁じます。?|シェア|印刷|関連ニュース|あわせて読みたい)$/iu',
+            '/^(?:(?:©|\(c\)|copyright\b).*|all rights reserved\.?|advertisement|sponsored(?:\s+content)?|image source,\s*.+|image caption,\s*.+|share this (?:article|story)|copy link|(?:go to|follow us on|listen to|watch|sign up|download the)\b.*\bexternal\b.*|.*,\s*external(?:\s+.*)?|related topics|more on this story|more from bbc|sign up for (?:our )?newsletters?|this video can not be played|to play this video you need to enable javascript.*|nhk\s+all\s+rights\s+reserved\.?|無断転載を禁じます。?|シェア|印刷|関連ニュース|あわせて読みたい)$/iu',
             $line,
         );
     }

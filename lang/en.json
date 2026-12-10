@@ -412,5 +412,9 @@
     "Không tìm thấy nội dung văn bản hợp lệ.": "No valid text content was found.",
     "Liên kết gốc phải bắt đầu bằng https://.": "The source URL must start with https://.",
     "Tính năng này dành cho thành viên VietFeed Pro.": "This feature is available for VietFeed Pro members.",
-    "Bài học": "Study item"
+    "Bài học": "Study item",
+    "Toàn văn để học": "Full text to study",
+    "Cài nút Gửi về VietFeed": "Install Send to VietFeed",
+    "Bỏ học bài này": "Remove from study",
+    "Đang học": "Studying"
 }

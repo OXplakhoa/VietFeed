@@ -13,6 +13,12 @@
             'ja' => 'n月j日',
             default => 'd/m',
         };
+        $showingStudyFullText = $canAccessArticle
+            && isset($studyItem)
+            && $studyItem !== null
+            && $studyItem->status === \App\Models\StudyItem::STATUS_READY
+            && ! $studyItem->needsCaptureFromSource()
+            && ! empty($studyItem->paragraphs);
     @endphp
 
     <div class="container-xl py-4">
@@ -83,10 +89,15 @@
                 @endif
 
                 {{-- Description --}}
-                @if($article->description)
+                @if($article->description && ! $showingStudyFullText)
                     <div class="vf-article-body"{!! $article->langAttr() !!}>
                         {!! nl2br(e($article->description)) !!}
                     </div>
+                @endif
+
+                {{-- Study Panel --}}
+                @if($canAccessArticle && isset($studyItem) && $studyItem !== null)
+                    @include('study.partials.article-panel', ['studyItem' => $studyItem, 'article' => $article])
                 @endif
 
                 @if($canAccessArticle)
@@ -120,13 +131,20 @@
                             </button>
 
                             @if($viewerIsPro)
-                                <form method="POST" action="{{ route('study.fromArticle', $article->id) }}" class="d-inline m-0">
-                                    @csrf
-                                    <button type="submit" class="vf-article-action-btn">
-                                        <i class="bi bi-journal-text" aria-hidden="true"></i>
-                                        <span>{{ __('Học bài này') }}</span>
-                                    </button>
-                                </form>
+                                @if(isset($studyItem) && $studyItem !== null)
+                                    <a href="#hoc" class="vf-article-action-btn active" style="text-decoration:none">
+                                        <i class="bi bi-journal-check" aria-hidden="true"></i>
+                                        <span>{{ __('Đang học') }}</span>
+                                    </a>
+                                @else
+                                    <form method="POST" action="{{ route('study.fromArticle', $article->id) }}" class="d-inline m-0">
+                                        @csrf
+                                        <button type="submit" class="vf-article-action-btn">
+                                            <i class="bi bi-journal-text" aria-hidden="true"></i>
+                                            <span>{{ __('Học bài này') }}</span>
+                                        </button>
+                                    </form>
+                                @endif
                             @else
                                 <a href="{{ route('study.index') }}" class="vf-article-action-btn" style="text-decoration:none">
                                     <i class="bi bi-journal-text" aria-hidden="true"></i>

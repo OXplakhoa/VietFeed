@@ -422,5 +422,9 @@
     "Không tìm thấy nội dung văn bản hợp lệ.": "有効な本文が見つかりませんでした。",
     "Liên kết gốc phải bắt đầu bằng https://.": "元記事のURLは https:// で始まる必要があります。",
     "Tính năng này dành cho thành viên VietFeed Pro.": "この機能はVietFeed Pro会員向けです。",
-    "Bài học": "学習記事"
+    "Bài học": "学習記事",
+    "Toàn văn để học": "学習用の全文",
+    "Cài nút Gửi về VietFeed": "「VietFeedへ送る」を設定",
+    "Bỏ học bài này": "学習から外す",
+    "Đang học": "学習中"
 }

@@ -15,7 +15,8 @@ class StudyController extends Controller
 {
     public function index(Request $request): View
     {
-        $items = StudyItem::where('user_id', (string) $request->user()->id)
+        $items = StudyItem::with('article')
+            ->where('user_id', (string) $request->user()->id)
             ->orderByDesc('updated_at')
             ->orderByDesc('created_at')
             ->paginate(20);
@@ -25,18 +26,23 @@ class StudyController extends Controller
 
     public function fromArticle(Request $request, Article $article): RedirectResponse
     {
-        $user = $request->user();
+        $userId = (string) $request->user()->id;
         $article->loadMissing('source');
 
         $sourceUrl = StudyText::normalizeUrl($article->original_url);
         $title = StudyText::cleanTitle($article->title, __('Bài học'));
         $edition = $article->source?->edition;
+        $articleUrl = route('articles.show', $article->slug).'#hoc';
 
-        $existing = $sourceUrl !== null
-            ? StudyItem::where('user_id', (string) $user->id)
+        $existing = StudyItem::where('user_id', $userId)
+            ->where('article_id', (string) $article->id)
+            ->first();
+
+        if ($existing === null && $sourceUrl !== null) {
+            $existing = StudyItem::where('user_id', $userId)
                 ->where('source_url', $sourceUrl)
-                ->first()
-            : null;
+                ->first();
+        }
 
         if (StudyText::allowedFetchHost($sourceUrl) !== null) {
             if (
@@ -44,7 +50,11 @@ class StudyController extends Controller
                 && $existing->status === StudyItem::STATUS_READY
                 && in_array($existing->origin, [StudyItem::ORIGIN_FETCH, StudyItem::ORIGIN_CAPTURE], true)
             ) {
-                return redirect()->route('study.show', $existing);
+                if ($existing->article_id === null) {
+                    $existing->update(['article_id' => (string) $article->id]);
+                }
+
+                return redirect()->to($articleUrl);
             }
 
             $lang = StudyText::detectLang(trim($title.' '.($article->description ?? '')), $edition);
@@ -60,7 +70,7 @@ class StudyController extends Controller
                 $item = $existing;
             } else {
                 $item = StudyItem::create([
-                    'user_id' => (string) $user->id,
+                    'user_id' => $userId,
                     'article_id' => (string) $article->id,
                     'source_url' => $sourceUrl,
                     'title' => $title,
@@ -73,7 +83,7 @@ class StudyController extends Controller
 
             FetchStudyText::dispatch((string) $item->id);
 
-            return redirect()->route('study.show', $item);
+            return redirect()->to($articleUrl);
         }
 
         if (
@@ -81,7 +91,11 @@ class StudyController extends Controller
             && $existing->status === StudyItem::STATUS_READY
             && $existing->origin === StudyItem::ORIGIN_CAPTURE
         ) {
-            return redirect()->route('study.show', $existing);
+            if ($existing->article_id === null) {
+                $existing->update(['article_id' => (string) $article->id]);
+            }
+
+            return redirect()->to($articleUrl);
         }
 
         $paragraphs = StudyText::clean((string) ($article->description ?? ''));
@@ -100,10 +114,9 @@ class StudyController extends Controller
                 'origin' => StudyItem::ORIGIN_PASTE,
                 'status' => StudyItem::STATUS_READY,
             ]);
-            $item = $existing;
         } else {
-            $item = StudyItem::create([
-                'user_id' => (string) $user->id,
+            StudyItem::create([
+                'user_id' => $userId,
                 'article_id' => (string) $article->id,
                 'source_url' => $sourceUrl,
                 'title' => $title,
@@ -114,7 +127,7 @@ class StudyController extends Controller
             ]);
         }
 
-        return redirect()->route('study.show', $item);
+        return redirect()->to($articleUrl);
     }
 
     public function paste(Request $request): View
@@ -183,7 +196,7 @@ class StudyController extends Controller
             ]);
         }
 
-        return redirect()->route('study.show', $item);
+        return redirect()->to($item->studyUrl());
     }
 
     public function capture(): View
@@ -218,21 +231,33 @@ class StudyController extends Controller
             ? StudyItem::where('user_id', $userId)->where('source_url', $sourceUrl)->first()
             : null;
 
-        $edition = $item?->article?->source?->edition;
+        $article = $item?->article;
+        if ($article === null && $sourceUrl !== null) {
+            $article = Article::with('source')
+                ->where('original_url', $sourceUrl)
+                ->first();
+        }
+        $article?->loadMissing('source');
+
+        $edition = $article?->source?->edition;
         $lang = StudyText::detectLang(array_merge([$title], $paragraphs), $edition);
 
         if ($item !== null) {
-            $item->update([
+            $attributes = [
                 'title' => $title,
                 'lang' => $lang,
                 'paragraphs' => $paragraphs,
                 'origin' => StudyItem::ORIGIN_CAPTURE,
                 'status' => StudyItem::STATUS_READY,
-            ]);
+            ];
+            if ($item->article_id === null && $article !== null) {
+                $attributes['article_id'] = (string) $article->id;
+            }
+            $item->update($attributes);
         } else {
             $item = StudyItem::create([
                 'user_id' => $userId,
-                'article_id' => null,
+                'article_id' => $article !== null ? (string) $article->id : null,
                 'source_url' => $sourceUrl,
                 'title' => $title,
                 'lang' => $lang,
@@ -243,11 +268,11 @@ class StudyController extends Controller
         }
 
         return response()->json([
-            'url' => route('study.show', $item),
+            'url' => $item->studyUrl($article),
         ]);
     }
 
-    public function show(Request $request, StudyItem $item): View|JsonResponse
+    public function show(Request $request, StudyItem $item): View|JsonResponse|RedirectResponse
     {
         abort_unless((string) $item->user_id === (string) $request->user()->id, 404);
 
@@ -257,6 +282,13 @@ class StudyController extends Controller
             ]);
         }
 
+        if ($item->article_id !== null) {
+            $article = $item->article;
+            if ($article !== null && filled($article->slug)) {
+                return redirect()->to(route('articles.show', $article->slug).'#hoc');
+            }
+        }
+
         return view('study.show', compact('item'));
     }
 
@@ -264,7 +296,14 @@ class StudyController extends Controller
     {
         abort_unless((string) $item->user_id === (string) $request->user()->id, 404);
 
+        $article = $item->article_id !== null ? $item->article : null;
         $item->delete();
+
+        if ($article !== null && filled($article->slug)) {
+            return redirect()
+                ->route('articles.show', $article->slug)
+                ->with('success', __('Đã xóa bài học.'));
+        }
 
         return redirect()
             ->route('study.index')
