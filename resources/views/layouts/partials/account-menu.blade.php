@@ -1,12 +1,13 @@
+@php($viewerIsPro = auth()->user()->isPro())
 <div class="dropdown vf-user-dropdown">
     <button class="vf-avatar" type="button" data-bs-toggle="dropdown" aria-expanded="false"
             aria-label="{{ __('Tài khoản của :name', ['name' => auth()->user()->name]) }}">
         {{ $initials }}
-        @if(auth()->user()->isPro())<span class="vf-avatar__pro" aria-hidden="true"></span>@endif
+        @if($viewerIsPro)<span class="vf-avatar__pro" aria-hidden="true"></span>@endif
     </button>
     <ul class="dropdown-menu dropdown-menu-end">
         <li class="px-3 pt-2 pb-1">
-            <div class="vf-acct-name">{{ auth()->user()->name }}@if(auth()->user()->isPro()) <span class="vf-pro-badge vf-pro-badge--nav">PRO</span>@endif</div>
+            <div class="vf-acct-name">{{ auth()->user()->name }}@if($viewerIsPro) <span class="vf-pro-badge vf-pro-badge--nav">PRO</span>@endif</div>
         </li>
         <li class="px-3 py-2" style="min-width:250px">
             <div style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em">{{ __('Gói đọc VietFeed') }}</div>
@@ -44,6 +45,10 @@
             <i class="bi bi-person me-2"></i>{{ __('Hồ sơ') }}</a></li>
         <li><a class="dropdown-item" href="{{ route('bookmarks.index') }}">
             <i class="bi bi-bookmark me-2"></i>{{ __('Bài đã lưu') }}</a></li>
+        @if($viewerIsPro)
+        <li><a class="dropdown-item" href="{{ route('study.index') }}">
+            <i class="bi bi-journal-text me-2"></i>{{ __('Bài đang học') }}</a></li>
+        @endif
         <li><a class="dropdown-item" href="{{ route('onboarding.interests') }}">
             <i class="bi bi-heart me-2"></i>{{ __('Sở thích') }}</a></li>
         @if(auth()->user()->isAdmin())

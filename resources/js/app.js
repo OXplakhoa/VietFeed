@@ -37,6 +37,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initReadProgress();
     initBackToTop();
     initInstallableApp();
+    initStudyCapture();
+    initStudyFetchPoll();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
@@ -1313,4 +1315,175 @@ function initProCtaSheen() {
     }, { threshold: 0.3 });
 
     btns.forEach((btn) => observer.observe(btn));
+}
+
+// ── Study Mode: bookmarklet receiver (/hoc/nhan) ───────────────
+function initStudyCapture() {
+    const root = document.getElementById('study-capture');
+    if (!root) return;
+
+    const waitingEl = root.querySelector('[data-capture-waiting]');
+    const noOpenerEl = root.querySelector('[data-capture-no-opener]');
+    const previewEl = root.querySelector('[data-capture-preview]');
+    const titleEl = root.querySelector('[data-capture-title]');
+    const hostEl = root.querySelector('[data-capture-host]');
+    const countEl = root.querySelector('[data-capture-count]');
+    const excerptEl = root.querySelector('[data-capture-excerpt]');
+    const saveBtn = root.querySelector('[data-capture-save]');
+    const errorEl = root.querySelector('[data-capture-error]');
+
+    if (!window.opener) {
+        if (waitingEl) waitingEl.hidden = true;
+        if (noOpenerEl) noOpenerEl.hidden = false;
+        return;
+    }
+
+    let captured = null;
+    let saving = false;
+
+    const showError = (message) => {
+        if (!errorEl) return;
+        errorEl.textContent = message;
+        errorEl.hidden = false;
+    };
+
+    window.addEventListener('message', (e) => {
+        if (e.source !== window.opener) return;
+        if (!e.data || typeof e.data !== 'object' || e.data.type !== 'vf-study') return;
+
+        const title = typeof e.data.title === 'string' ? e.data.title.trim() : '';
+        const url = typeof e.data.url === 'string' ? e.data.url.trim() : '';
+        const paragraphs = Array.isArray(e.data.paragraphs)
+            ? e.data.paragraphs.filter((p) => typeof p === 'string' && p.trim() !== '').map((p) => p.trim())
+            : [];
+
+        if (waitingEl) waitingEl.hidden = true;
+        if (previewEl) previewEl.hidden = false;
+
+        if (!paragraphs.length) {
+            if (saveBtn) saveBtn.disabled = true;
+            showError(root.dataset.labelEmpty || t('Không tìm thấy nội dung phù hợp từ trang vừa mở.'));
+            return;
+        }
+
+        captured = { title: title || url, url, paragraphs };
+
+        if (titleEl) titleEl.textContent = captured.title;
+        if (hostEl) {
+            try {
+                hostEl.textContent = url ? new URL(url).hostname.replace(/^www\./, '') : '';
+            } catch {
+                hostEl.textContent = '';
+            }
+        }
+        if (countEl) {
+            const tpl = root.dataset.labelParagraphs || ':n đoạn văn';
+            countEl.textContent = tpl.replace(':n', String(paragraphs.length));
+        }
+        if (excerptEl) {
+            excerptEl.replaceChildren(...paragraphs.slice(0, 3).map((text) => {
+                const p = document.createElement('p');
+                p.className = 'mb-2';
+                p.textContent = text;
+                return p;
+            }));
+        }
+        if (errorEl) errorEl.hidden = true;
+        if (saveBtn) saveBtn.disabled = false;
+    });
+
+    const signalReady = () => {
+        if (captured || !window.opener) return;
+        try { window.opener.postMessage({ type: 'vf-study-ready' }, '*'); } catch {}
+    };
+    signalReady();
+    setTimeout(signalReady, 300);
+
+    saveBtn?.addEventListener('click', async () => {
+        if (!captured || saving) return;
+        saving = true;
+        saveBtn.disabled = true;
+        saveBtn.textContent = root.dataset.labelSaving || t('Đang lưu…');
+        if (errorEl) errorEl.hidden = true;
+
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+        try {
+            const res = await fetch(root.dataset.storeUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify(captured),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.url) {
+                throw new Error(data.message || root.dataset.labelError || t('Không thể lưu bài học lúc này. Vui lòng thử lại.'));
+            }
+            window.location.href = data.url;
+        } catch (err) {
+            saving = false;
+            saveBtn.disabled = false;
+            saveBtn.textContent = root.dataset.labelSave || t('Lưu để học');
+            showError(err instanceof Error && err.message ? err.message : (root.dataset.labelError || t('Không thể lưu bài học lúc này. Vui lòng thử lại.')));
+        }
+    });
+}
+
+// ── Study Mode: poll/refresh while fetching article text ───────
+function initStudyFetchPoll() {
+    const el = document.querySelector('[data-study-fetching]');
+    if (!el) return;
+
+    const pollUrl = el.dataset.pollUrl || window.location.href;
+    let timer;
+    let request;
+    let attempts = 0;
+    let stopped = false;
+
+    const schedule = (ms = 2000) => {
+        clearTimeout(timer);
+        if (!stopped && !document.hidden && attempts < 30) {
+            timer = setTimeout(poll, ms);
+        }
+    };
+
+    const poll = async () => {
+        if (stopped || document.hidden || request) return;
+        attempts += 1;
+        const controller = new AbortController();
+        request = controller;
+        const timeout = setTimeout(() => controller.abort(), 8000);
+
+        try {
+            const res = await fetch(pollUrl, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store',
+                signal: controller.signal,
+            });
+            if (!res.ok) throw new Error('Unavailable');
+            const data = await res.json();
+            if (data.status && data.status !== 'fetching') {
+                stopped = true;
+                window.location.reload();
+                return;
+            }
+        } catch {
+            // Keep polling until max attempts or user refreshes.
+        } finally {
+            clearTimeout(timeout);
+            request = null;
+            schedule();
+        }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+        clearTimeout(timer);
+        if (document.hidden) request?.abort();
+        else schedule(1000);
+    });
+
+    schedule();
 }

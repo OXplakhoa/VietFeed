@@ -118,6 +118,22 @@
                                 <i class="bi {{ $isBookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}" aria-hidden="true"></i>
                                 <span class="bookmark-label">{{ $isBookmarked ? __('Đã lưu') : __('Lưu bài') }}</span>
                             </button>
+
+                            @if($viewerIsPro)
+                                <form method="POST" action="{{ route('study.fromArticle', $article->id) }}" class="d-inline m-0">
+                                    @csrf
+                                    <button type="submit" class="vf-article-action-btn">
+                                        <i class="bi bi-journal-text" aria-hidden="true"></i>
+                                        <span>{{ __('Học bài này') }}</span>
+                                    </button>
+                                </form>
+                            @else
+                                <a href="{{ route('study.index') }}" class="vf-article-action-btn" style="text-decoration:none">
+                                    <i class="bi bi-journal-text" aria-hidden="true"></i>
+                                    <span>{{ __('Học bài này') }}</span>
+                                    <span class="badge bg-secondary-subtle text-body-emphasis ms-1" style="font-size:.68rem;font-weight:600">Pro</span>
+                                </a>
+                            @endif
                         @endauth
 
                         {{-- Share Buttons --}}

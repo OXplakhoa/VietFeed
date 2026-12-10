@@ -160,8 +160,9 @@ class ArticleController extends Controller
         $blockingSanction = $user?->blockingCommentSanction();
         $viewerCanComment = $user !== null && $blockingSanction === null;
         $viewerCanReport = $user?->canReport() ?? false;
+        $viewerIsPro = $user?->isPro() ?? false;
 
-        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
+        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'viewerIsPro', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
     }
 
     /** One recent article per other publisher (story siblings first, then BM25-related), at most 4. */
