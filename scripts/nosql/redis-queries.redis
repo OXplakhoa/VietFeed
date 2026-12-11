@@ -1,0 +1,57 @@
+# VietFeed — Redis commands for the NoSQL report (docs/report/access-patterns.md).
+# LOCAL dev Redis only. Application keys live in DB 2 (the `nosql` connection) with the
+# prefix "vietfeed-database-" (from APP_NAME). Run:
+#   scripts/nosql/run-queries.sh redis
+# or paste line by line into redis-cli / RedisInsight after "SELECT 2".
+# Write demos only touch keys under "report:", never application keys.
+
+SELECT 2
+
+# ---------- Basic ----------
+
+# Q-R01 (AP-09) a cache entry with a lifetime: set for 10 minutes, read it, check TTL
+SET report:cache:article:demo "{\"title\":\"Bài demo\"}" EX 600
+GET report:cache:article:demo
+TTL report:cache:article:demo
+
+# Q-R02 (AP-09) fixed-window rate limit: count requests, expire the window after 60 s
+INCR report:rate-limit:demo-ip
+EXPIRE report:rate-limit:demo-ip 60 NX
+GET report:rate-limit:demo-ip
+
+# Q-R03 (AP-13) moderation queue in priority order, plus its metadata hash
+ZREVRANGE vietfeed-database-moderation:queue:v1 0 9 WITHSCORES
+HGETALL vietfeed-database-moderation:queue:v1:meta
+
+# ---------- Advanced ----------
+
+# Q-R04 (AP-10) top 10 hottest articles (score high to low, only positive scores)
+ZRANGE vietfeed-database-interactions:trending:v1 +inf (0 BYSCORE REV LIMIT 0 10 WITHSCORES
+ZCARD vietfeed-database-interactions:trending:v1
+
+# Q-R05 (AP-12) Reading Pass windows: generation counter, then every window key
+# (u:<user-id>:w for members, s:<session-hash>:w for guests). Open one with
+#   ZRANGE <window-key> 0 -1 WITHSCORES      (member = unlocked article, score = unlock time)
+GET vietfeed-database-reading-pass:v1:gen
+SCAN 0 MATCH vietfeed-database-reading-pass:v1:*:w COUNT 1000
+
+# Q-R06 (AP-11) idempotent score bump in Lua: the same event id counts once
+EVAL "if redis.call('SADD', KEYS[2], ARGV[1]) == 0 then return 'duplicate' end redis.call('EXPIRE', KEYS[2], 86400) return redis.call('ZINCRBY', KEYS[1], ARGV[2], ARGV[3])" 2 report:trending report:trending:seen evt-1 5 article-demo
+EVAL "if redis.call('SADD', KEYS[2], ARGV[1]) == 0 then return 'duplicate' end redis.call('EXPIRE', KEYS[2], 86400) return redis.call('ZINCRBY', KEYS[1], ARGV[2], ARGV[3])" 2 report:trending report:trending:seen evt-1 5 article-demo
+ZRANGE report:trending 0 -1 WITHSCORES
+
+# Q-R07 (AP-22) story pipeline stream: groups, pending deliveries, latest events, dead letters
+XINFO GROUPS vietfeed-database-stories:events:v1
+XPENDING vietfeed-database-stories:events:v1 story-graph-v1
+XREVRANGE vietfeed-database-stories:events:v1 + - COUNT 3
+XLEN vietfeed-database-stories:dead:graph:v1
+
+# Q-R08 (AP-10) MULTI/EXEC: bump a score and log the change in one transaction
+MULTI
+ZINCRBY report:trending 2 article-demo
+LPUSH report:trending:log "article-demo +2"
+EXEC
+LRANGE report:trending:log 0 -1
+
+# Clean up the demo keys
+DEL report:cache:article:demo report:rate-limit:demo-ip report:trending report:trending:seen report:trending:log
