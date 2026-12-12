@@ -25,7 +25,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600..800;1,500..600&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-    @if (app()->getLocale() === 'ja')
+    {{-- Study pages (and articles with a Japanese study item) show Japanese text whatever the interface language is. --}}
+    @if (app()->getLocale() === 'ja' || request()->routeIs('study.*') || ! empty($needsJaFonts))
         <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
     @endif
 

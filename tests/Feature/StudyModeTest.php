@@ -1,0 +1,412 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Content\Edition;
+use App\Jobs\FetchStudyText;
+use App\Models\Article;
+use App\Models\Category;
+use App\Models\Source;
+use App\Models\StudyItem;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class StudyModeTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.stripe.pro_price_id' => 'price_study_test']);
+        StudyItem::query()->delete();
+    }
+
+    public function test_non_pro_gets_upsell_and_pro_gets_index(): void
+    {
+        $freeUser = User::factory()->create(['email_verified_at' => now()]);
+        $proUser = $this->proUser();
+
+        $this->actingAs($freeUser)
+            ->get(route('study.index'))
+            ->assertOk()
+            ->assertViewIs('study.upsell')
+            ->assertSee(route('billing.checkout'), false);
+
+        $this->actingAs($proUser)
+            ->get(route('study.index'))
+            ->assertOk()
+            ->assertViewIs('study.index');
+    }
+
+    public function test_paste_creates_cleaned_item_and_enforces_caps(): void
+    {
+        $proUser = $this->proUser();
+
+        $response = $this->actingAs($proUser)->post(route('study.paste.store'), [
+            'title' => "  <b>Breaking</b>   News \n",
+            'source_url' => 'https://example.com/story-1',
+            'text' => "<p>First   paragraph\twith <strong>HTML</strong>.</p>\n\n<script>alert(1)</script>\n\nCopyright 2026 Example\n\nSecond paragraph here.",
+        ]);
+
+        $item = StudyItem::where('user_id', (string) $proUser->id)
+            ->where('source_url', 'https://example.com/story-1')
+            ->firstOrFail();
+
+        $response->assertRedirect(route('study.show', $item));
+        $this->assertSame('Breaking News', $item->title);
+        $this->assertSame(StudyItem::ORIGIN_PASTE, $item->origin);
+        $this->assertSame(StudyItem::STATUS_READY, $item->status);
+        $this->assertSame('en', $item->lang);
+        $this->assertSame([
+            'First paragraph with HTML.',
+            'Second paragraph here.',
+        ], $item->paragraphs);
+
+        $overCapText = implode("\n\n", array_map(
+            fn (int $i) => "Paragraph {$i}: ".str_repeat('a', 220),
+            range(1, 250),
+        ));
+
+        $capResponse = $this->actingAs($proUser)->post(route('study.paste.store'), [
+            'title' => str_repeat('T', 350),
+            'text' => $overCapText,
+        ]);
+
+        $capped = StudyItem::where('user_id', (string) $proUser->id)
+            ->whereNull('source_url')
+            ->firstOrFail();
+
+        $capResponse->assertRedirect(route('study.show', $capped));
+        $this->assertLessThanOrEqual(300, mb_strlen($capped->title, 'UTF-8'));
+        $this->assertLessThanOrEqual(200, count($capped->paragraphs));
+        $this->assertLessThanOrEqual(40000, mb_strlen(implode('', $capped->paragraphs), 'UTF-8'));
+    }
+
+    public function test_another_users_item_returns_404(): void
+    {
+        $owner = $this->proUser();
+        $other = $this->proUser();
+
+        $item = StudyItem::create([
+            'user_id' => (string) $owner->id,
+            'article_id' => null,
+            'source_url' => 'https://example.com/private-item',
+            'title' => 'Private study note',
+            'lang' => 'en',
+            'paragraphs' => ['Only the owner should ever see this paragraph.'],
+            'origin' => StudyItem::ORIGIN_PASTE,
+            'status' => StudyItem::STATUS_READY,
+        ]);
+
+        $this->actingAs($other)
+            ->get(route('study.show', $item))
+            ->assertNotFound();
+
+        $this->actingAs($other)
+            ->delete(route('study.destroy', $item))
+            ->assertNotFound();
+
+        $this->assertNotNull($item->fresh());
+    }
+
+    public function test_from_article_bbc_dispatches_fetch_job_and_blocks_disallowed_redirects(): void
+    {
+        Queue::fake();
+
+        $proUser = $this->proUser();
+        $article = $this->createArticle(
+            url: 'https://www.bbc.com/news/world-12345',
+            title: 'BBC World Report',
+            description: 'Short lead from RSS.',
+            edition: Edition::QUOC_TE,
+        );
+
+        $response = $this->actingAs($proUser)
+            ->post(route('study.fromArticle', $article));
+
+        $item = StudyItem::where('user_id', (string) $proUser->id)
+            ->where('source_url', $article->original_url)
+            ->firstOrFail();
+
+        $response->assertRedirect(route('articles.show', $article->slug).'#hoc');
+        $this->assertSame(StudyItem::STATUS_FETCHING, $item->status);
+        Queue::assertPushedOn('images', FetchStudyText::class, fn (FetchStudyText $job) => $job->studyItemId === (string) $item->id);
+
+        $this->actingAs($proUser)
+            ->getJson(route('study.show', $item))
+            ->assertOk()
+            ->assertJson(['status' => StudyItem::STATUS_FETCHING]);
+
+        $redirectItem = StudyItem::create([
+            'user_id' => (string) $proUser->id,
+            'article_id' => (string) $article->id,
+            'source_url' => 'https://www.bbc.com/news/redirect-out',
+            'title' => 'Redirect test',
+            'lang' => 'en',
+            'paragraphs' => [],
+            'origin' => StudyItem::ORIGIN_FETCH,
+            'status' => StudyItem::STATUS_FETCHING,
+        ]);
+
+        Http::fake([
+            'https://www.bbc.com/news/world-12345' => Http::response(
+                '<html><body><nav><p>Navigation paragraph that should be ignored completely.</p></nav>'
+                .'<article><p>Too short</p>'
+                .'<p>First real BBC News paragraph with plenty of words to study carefully.</p>'
+                .'<p>Second real BBC News paragraph discussing global events in clear English.</p></article></body></html>',
+                200,
+                ['Content-Type' => 'text/html; charset=utf-8'],
+            ),
+            'https://www.bbc.com/news/redirect-out' => Http::response(
+                '',
+                302,
+                ['Location' => 'https://evil.example/secret-article'],
+            ),
+            'https://evil.example/*' => Http::response(
+                '<article><p>Secret content from a disallowed host that must never be stored.</p></article>',
+                200,
+                ['Content-Type' => 'text/html; charset=utf-8'],
+            ),
+        ]);
+
+        (new FetchStudyText((string) $item->id))->handle();
+        $item->refresh();
+
+        $this->assertSame(StudyItem::STATUS_READY, $item->status);
+        $this->assertSame(StudyItem::ORIGIN_FETCH, $item->origin);
+        $this->assertSame([
+            'First real BBC News paragraph with plenty of words to study carefully.',
+            'Second real BBC News paragraph discussing global events in clear English.',
+        ], $item->paragraphs);
+
+        (new FetchStudyText((string) $redirectItem->id))->handle();
+        $redirectItem->refresh();
+
+        $this->assertSame(StudyItem::STATUS_FAILED, $redirectItem->status);
+        $this->assertSame([], $redirectItem->paragraphs);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'evil.example'));
+    }
+
+    public function test_from_article_nhk_creates_summary_without_job_and_capture_replaces_it(): void
+    {
+        Queue::fake();
+
+        $proUser = $this->proUser();
+        $article = $this->createArticle(
+            url: 'https://news.web.nhk/news/html/20261210/k100123456.html',
+            title: '東京で桜が開花',
+            description: '気象庁は東京で桜が開花したと発表しました。',
+            edition: Edition::NHAT_BAN,
+        );
+
+        $response = $this->actingAs($proUser)
+            ->post(route('study.fromArticle', $article));
+
+        Queue::assertNotPushed(FetchStudyText::class);
+
+        $item = StudyItem::where('user_id', (string) $proUser->id)
+            ->where('source_url', $article->original_url)
+            ->firstOrFail();
+
+        $response->assertRedirect(route('articles.show', $article->slug).'#hoc');
+        $this->assertSame(StudyItem::ORIGIN_PASTE, $item->origin);
+        $this->assertSame(StudyItem::STATUS_READY, $item->status);
+        $this->assertSame('ja', $item->lang);
+        $this->assertSame(['気象庁は東京で桜が開花したと発表しました。'], $item->paragraphs);
+
+        $captureResponse = $this->actingAs($proUser)
+            ->postJson(route('study.capture.store'), [
+                'title' => '東京で桜が開花',
+                'url' => $article->original_url,
+                'paragraphs' => [
+                    '気象庁は東京で桜が開花したと発表しました。',
+                    '平年より3日早い開花となり、多くの人が公園を訪れています。',
+                ],
+            ]);
+
+        $captureResponse
+            ->assertOk()
+            ->assertJson(['url' => route('articles.show', $article->slug).'#hoc']);
+
+        $this->assertSame(
+            1,
+            StudyItem::where('user_id', (string) $proUser->id)
+                ->where('source_url', $article->original_url)
+                ->count(),
+        );
+
+        $item->refresh();
+        $this->assertSame(StudyItem::ORIGIN_CAPTURE, $item->origin);
+        $this->assertSame('ja', $item->lang);
+        $this->assertSame([
+            '気象庁は東京で桜が開花したと発表しました。',
+            '平年より3日早い開花となり、多くの人が公園を訪れています。',
+        ], $item->paragraphs);
+    }
+
+    public function test_article_page_shows_full_text_to_owner_only_and_links_back_from_study_routes(): void
+    {
+        $owner = $this->proUser();
+        $otherPro = $this->proUser();
+        $article = $this->createArticle(
+            url: 'https://www.bbc.com/news/world-owner-only',
+            title: 'BBC Owner Study Article',
+            description: 'Short lead from RSS.',
+            edition: Edition::QUOC_TE,
+        );
+
+        $item = StudyItem::create([
+            'user_id' => (string) $owner->id,
+            'article_id' => (string) $article->id,
+            'source_url' => $article->original_url,
+            'title' => $article->title,
+            'lang' => 'en',
+            'paragraphs' => [
+                'Owner full study paragraph one.',
+                'Owner full study paragraph two.',
+            ],
+            'origin' => StudyItem::ORIGIN_FETCH,
+            'status' => StudyItem::STATUS_READY,
+        ]);
+
+        $articleUrl = route('articles.show', $article->slug);
+
+        $this->actingAs($owner)
+            ->get($articleUrl)
+            ->assertOk()
+            ->assertSee('Toàn văn để học')
+            ->assertSee('Owner full study paragraph one.')
+            ->assertSee('Owner full study paragraph two.')
+            ->assertSee('Đang học')
+            ->assertDontSee('Short lead from RSS.');
+
+        $this->actingAs($otherPro)
+            ->get($articleUrl)
+            ->assertOk()
+            ->assertSee('Short lead from RSS.')
+            ->assertSee('Học bài này')
+            ->assertDontSee('Owner full study paragraph one.')
+            ->assertDontSee('Toàn văn để học');
+
+        $this->get($articleUrl)
+            ->assertOk()
+            ->assertSee('Short lead from RSS.')
+            ->assertDontSee('Owner full study paragraph one.');
+
+        $this->actingAs($owner)
+            ->get(route('study.show', $item))
+            ->assertRedirect($articleUrl.'#hoc');
+
+        $this->actingAs($owner)
+            ->get(route('study.index'))
+            ->assertOk()
+            ->assertSee($articleUrl.'#hoc', false);
+
+        $this->actingAs($owner)
+            ->delete(route('study.destroy', $item))
+            ->assertRedirect($articleUrl);
+
+        $this->assertNull($item->fresh());
+    }
+
+    public function test_capture_attaches_to_existing_nhk_article_and_article_page_shows_text(): void
+    {
+        $owner = $this->proUser();
+        $otherPro = $this->proUser();
+        $article = $this->createArticle(
+            url: 'https://news.web.nhk/news/html/20261210/k100999888.html',
+            title: '東京で新駅が開業',
+            description: 'NHK summary lead.',
+            edition: Edition::NHAT_BAN,
+        );
+
+        $articleUrl = route('articles.show', $article->slug);
+
+        $captureResponse = $this->actingAs($owner)
+            ->postJson(route('study.capture.store'), [
+                'title' => '東京で新駅が開業',
+                'url' => $article->original_url,
+                'paragraphs' => [
+                    '東京都心で新しい駅が今朝開業しました。',
+                    '多くの利用者が記念の列車に乗車しました。',
+                ],
+            ]);
+
+        $captureResponse
+            ->assertOk()
+            ->assertJson(['url' => $articleUrl.'#hoc']);
+
+        $item = StudyItem::where('user_id', (string) $owner->id)
+            ->where('article_id', (string) $article->id)
+            ->firstOrFail();
+
+        $this->assertSame('ja', $item->lang);
+        $this->assertSame(StudyItem::ORIGIN_CAPTURE, $item->origin);
+        $this->assertSame(StudyItem::STATUS_READY, $item->status);
+
+        $this->actingAs($owner)
+            ->get($articleUrl)
+            ->assertOk()
+            ->assertSee('Toàn văn để học')
+            ->assertSee('東京都心で新しい駅が今朝開業しました。')
+            ->assertSee('多くの利用者が記念の列車に乗車しました。')
+            ->assertSee('Noto+Sans+JP', false)
+            ->assertDontSee('NHK summary lead.');
+
+        $this->actingAs($otherPro)
+            ->get($articleUrl)
+            ->assertOk()
+            ->assertSee('NHK summary lead.')
+            ->assertDontSee('東京都心で新しい駅が今朝開業しました。');
+    }
+
+    private function proUser(): User
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        DB::connection('mongodb')->table('subscriptions')->insert([
+            'user_id' => (string) $user->id,
+            'type' => 'pro',
+            'stripe_subscription_id' => 'sub_study_'.Str::random(8),
+            'status' => 'active',
+            'price_id' => 'price_study_test',
+            'quantity' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $user->fresh();
+    }
+
+    private function createArticle(string $url, string $title, string $description, string $edition): Article
+    {
+        $suffix = Str::lower(Str::random(6));
+        $category = Category::create([
+            'name' => 'Thế giới '.$suffix,
+            'slug' => 'the-gioi-'.$suffix,
+        ]);
+
+        $source = Source::create([
+            'name' => 'Study Source '.$suffix,
+            'url' => 'https://example.com',
+            'feed_url' => 'https://example.com/rss-'.$suffix,
+            'category_id' => $category->id,
+            'is_active' => true,
+            'prestige' => 3,
+            'edition' => $edition,
+        ]);
+
+        return Article::create([
+            'source_id' => $source->id,
+            'category_id' => $category->id,
+            'title' => $title,
+            'slug' => 'study-article-'.$suffix,
+            'description' => $description,
+            'original_url' => $url,
+            'published_at' => now(),
+        ]);
+    }
+}
