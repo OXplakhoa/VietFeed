@@ -176,6 +176,8 @@ class ModerationNosqlTest extends TestCase
 
     public function test_failed_sanction_insert_releases_the_claim_and_reports_arriving_meanwhile_are_kept(): void
     {
+        // Fixed clock: round_started_at comes from report timestamps, so the run's speed must not matter.
+        $this->travelTo(now()->startOfSecond());
         $author = $this->user();
         $comment = $this->comment($author, $this->article());
         $r1 = $this->report($this->user(), $comment, ['reason' => 'harassment']);
@@ -184,6 +186,7 @@ class ModerationNosqlTest extends TestCase
         $before = $this->cases()->find($caseId);
 
         [$opId] = $this->cases()->decide($caseId, 'actioned', (string) $admin->id, null, ['sanction_id' => (string) Str::uuid7(), 'hide' => true]);
+        $this->travel(1)->seconds(); // r2 is strictly later, so the merged round keeps r1's start
         $r2 = $this->report($this->user(), $comment); // arrives while the claim is in flight: new round
         $this->assertSame('pending', $this->cases()->find($caseId)['status']);
         $this->assertTrue($this->cases()->release($caseId, $opId));
