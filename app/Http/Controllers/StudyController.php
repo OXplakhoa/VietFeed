@@ -5,11 +5,17 @@ namespace App\Http\Controllers;
 use App\Jobs\FetchStudyText;
 use App\Models\Article;
 use App\Models\StudyItem;
+use App\Models\StudyWord;
+use App\Study\LookupCapExceededException;
+use App\Study\LookupInvalidInputException;
+use App\Study\LookupUnavailableException;
+use App\Study\StudyLookup;
 use App\Support\StudyText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use MongoDB\Driver\Exception\BulkWriteException;
 
 class StudyController extends Controller
 {
@@ -289,7 +295,100 @@ class StudyController extends Controller
             }
         }
 
-        return view('study.show', compact('item'));
+        $studyWords = StudyWord::where('user_id', (string) $request->user()->id)
+            ->where('item_id', (string) $item->id)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('created_at')
+            ->limit(50)
+            ->get();
+
+        return view('study.show', compact('item', 'studyWords'));
+    }
+
+    public function lookup(Request $request, StudyItem $item, StudyLookup $lookup): JsonResponse
+    {
+        abort_unless((string) $item->user_id === (string) $request->user()->id, 404);
+
+        if ($item->status !== StudyItem::STATUS_READY || empty($item->paragraphs)) {
+            return response()->json([
+                'message' => __('Bài học chưa sẵn sàng để tra nghĩa.'),
+            ], 422);
+        }
+
+        $maxChars = max(1, (int) config('study.lookup.max_sentence_chars', 400));
+        $validated = $request->validate([
+            'text' => ['required', 'string', 'max:'.$maxChars],
+            'context' => ['nullable', 'string', 'max:600'],
+        ]);
+
+        try {
+            $result = $lookup->lookup(
+                $request->user(),
+                $item,
+                $validated['text'],
+                (string) ($validated['context'] ?? ''),
+            );
+        } catch (LookupInvalidInputException) {
+            return response()->json([
+                'message' => __('Hãy chọn một từ hoặc đoạn ngắn hơn để tra.'),
+            ], 422);
+        } catch (LookupCapExceededException) {
+            return response()->json([
+                'message' => __('Hôm nay bạn đã tra khá nhiều, mai tra tiếp nhé.'),
+            ], 429);
+        } catch (LookupUnavailableException) {
+            return response()->json([
+                'message' => __('Chưa tra được lúc này, thử lại sau ít phút.'),
+            ], 503);
+        }
+
+        return response()->json($result);
+    }
+
+    public function saveWord(Request $request, StudyItem $item): JsonResponse
+    {
+        abort_unless((string) $item->user_id === (string) $request->user()->id, 404);
+
+        $validated = $request->validate([
+            'headword' => ['required', 'string', 'max:40'],
+            'reading' => ['nullable', 'string', 'max:60'],
+            'meaning' => ['nullable', 'string', 'max:200'],
+            'sentence' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        $headword = StudyLookup::normalizeText($validated['headword']);
+        if ($headword === '') {
+            return response()->json([
+                'message' => __('Không tìm thấy từ hợp lệ để lưu.'),
+            ], 422);
+        }
+
+        $reading = isset($validated['reading']) ? StudyLookup::normalizeText($validated['reading']) : '';
+        $meaning = isset($validated['meaning']) ? StudyLookup::normalizeText($validated['meaning']) : '';
+        $sentence = isset($validated['sentence']) ? StudyLookup::normalizeText($validated['sentence']) : '';
+
+        $userId = (string) $request->user()->id;
+        $lang = (string) ($item->lang ?: 'en');
+        $attributes = [
+            'item_id' => (string) $item->id,
+            'article_id' => $item->article_id !== null ? (string) $item->article_id : null,
+            'reading' => $reading !== '' ? $reading : null,
+            'meaning' => $meaning !== '' ? $meaning : null,
+            'sentence' => $sentence !== '' ? $sentence : null,
+        ];
+
+        $word = $this->upsertWord($userId, $lang, $headword, $attributes);
+
+        return response()->json([
+            'word' => [
+                'id' => (string) $word->id,
+                'headword' => $word->headword,
+                'reading' => $word->reading,
+                'meaning' => $word->meaning,
+                'sentence' => $word->sentence,
+                'lang' => $word->lang,
+            ],
+        ], 201);
     }
 
     public function destroy(Request $request, StudyItem $item): RedirectResponse
@@ -308,5 +407,36 @@ class StudyController extends Controller
         return redirect()
             ->route('study.index')
             ->with('status', __('Đã xóa bài học.'));
+    }
+
+    /**
+     * @param  array<string, ?string>  $attributes
+     */
+    private function upsertWord(string $userId, string $lang, string $headword, array $attributes): StudyWord
+    {
+        $word = StudyWord::where('user_id', $userId)
+            ->where('lang', $lang)
+            ->where('headword', $headword)
+            ->first();
+
+        if ($word !== null) {
+            $word->update($attributes);
+
+            return $word;
+        }
+
+        try {
+            return StudyWord::create(array_merge([
+                'user_id' => $userId,
+                'lang' => $lang,
+                'headword' => $headword,
+            ], $attributes));
+        } catch (BulkWriteException $e) {
+            if ($e->getCode() !== 11000) {
+                throw $e;
+            }
+
+            return $this->upsertWord($userId, $lang, $headword, $attributes);
+        }
     }
 }

@@ -139,6 +139,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/nhan', [StudyController::class, 'capture'])->name('capture');
         Route::post('/nhan', [StudyController::class, 'storeCapture'])->middleware('throttle:20,1')->name('capture.store');
         Route::get('/{item}', [StudyController::class, 'show'])->whereUuid('item')->name('show');
+        Route::post('/{item}/tra', [StudyController::class, 'lookup'])->whereUuid('item')->middleware('throttle:60,1')->name('lookup');
+        Route::post('/{item}/tu', [StudyController::class, 'saveWord'])->whereUuid('item')->middleware('throttle:60,1')->name('words.store');
         Route::delete('/{item}', [StudyController::class, 'destroy'])->whereUuid('item')->name('destroy');
     });
 });

@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Source;
 use App\Models\Story;
 use App\Models\StudyItem;
+use App\Models\StudyWord;
 use App\Models\User;
 use App\ReadingHistory\ReadingHistory;
 use App\Search\OrderedArticles;
@@ -166,6 +167,7 @@ class ArticleController extends Controller
         $viewerIsPro = $user?->isPro() ?? false;
 
         $studyItem = null;
+        $studyWords = collect();
         if ($viewerIsPro && $canAccessArticle) {
             $userId = (string) $user->id;
             $studyItem = StudyItem::where('user_id', $userId)
@@ -180,11 +182,20 @@ class ArticleController extends Controller
                         ->first();
                 }
             }
+
+            if ($studyItem !== null) {
+                $studyWords = StudyWord::where('user_id', $userId)
+                    ->where('item_id', (string) $studyItem->id)
+                    ->orderByDesc('updated_at')
+                    ->orderByDesc('created_at')
+                    ->limit(50)
+                    ->get();
+            }
         }
 
         View::share('needsJaFonts', $studyItem?->lang === 'ja');
 
-        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'viewerIsPro', 'studyItem', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
+        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'viewerIsPro', 'studyItem', 'studyWords', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
     }
 
     /** One recent article per other publisher (story siblings first, then BM25-related), at most 4. */

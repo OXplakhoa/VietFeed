@@ -2,6 +2,20 @@
     $isJapanese = $studyItem->lang === 'ja';
     $paragraphCount = count($studyItem->paragraphs ?? []);
     $sourceUrl = $studyItem->source_url ?: \App\Support\StudyText::normalizeUrl($article->original_url);
+    $savedWords = $studyWords ?? collect();
+    $lookupLabels = [
+        'title' => __('Tra nghĩa'),
+        'close' => __('Đóng'),
+        'loading' => __('Đang tra nghĩa…'),
+        'too_long' => __('Chọn đoạn ngắn hơn (tối đa 400 ký tự).'),
+        'save' => __('Lưu từ'),
+        'saving' => __('Đang lưu…'),
+        'saved' => __('Đã lưu'),
+        'estimate' => __('Ước lượng: :level'),
+        'grammar' => __('Ngữ pháp'),
+        'error' => __('Chưa tra được lúc này, thử lại sau ít phút.'),
+        'save_error' => __('Chưa lưu được từ lúc này, thử lại sau.'),
+    ];
 @endphp
 
 <section id="hoc" class="my-4" style="scroll-margin-top:96px" aria-label="{{ __('Toàn văn để học') }}">
@@ -90,8 +104,29 @@
                 </form>
             </div>
 
+            <div class="mb-3" data-study-words @if($savedWords->isEmpty()) hidden @endif>
+                <div class="small mb-1" style="color:var(--text-muted)"
+                     data-study-words-heading
+                     data-label-template="{{ __('Từ đã lưu (:n)') }}">
+                    {{ __('Từ đã lưu (:n)', ['n' => $savedWords->count()]) }}
+                </div>
+                <div class="d-flex flex-wrap gap-1" data-study-words-list>
+                    @foreach($savedWords as $word)
+                        <span class="vf-card d-inline-flex align-items-baseline gap-1 px-2 py-1 rounded-pill"
+                              data-study-word="{{ $word->headword }}"
+                              title="{{ trim(($word->reading ? $word->reading.' — ' : '').($word->meaning ?? '')) }}"
+                              style="font-size:.82rem;line-height:1.3">
+                            <span class="fw-medium">{{ $word->headword }}</span>@if($word->meaning)<span style="color:var(--text-muted)">· {{ \Illuminate\Support\Str::limit($word->meaning, 36) }}</span>@endif
+                        </span>
+                    @endforeach
+                </div>
+            </div>
+
             <div class="vf-study-text vf-article-body"
                  lang="{{ $studyItem->lang }}"
+                 data-lookup-url="{{ route('study.lookup', $studyItem) }}"
+                 data-save-word-url="{{ route('study.words.store', $studyItem) }}"
+                 data-study-i18n='@json($lookupLabels)'
                  @if($isJapanese)
                      style="font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;line-height:2;font-size:1.08rem"
                  @else

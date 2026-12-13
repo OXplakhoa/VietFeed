@@ -34,4 +34,13 @@ return [
         'requests' => 1,
         'per_seconds' => 2,
     ],
+
+    'lookup' => [
+        // null falls back to config('ai.gemini.model') at runtime.
+        'model' => env('STUDY_LOOKUP_MODEL') ?: null,
+        'daily_cap' => (int) env('STUDY_LOOKUP_DAILY_CAP', 200),
+        'max_sentence_chars' => 400,
+        'max_word_chars' => 30,
+        'timeout' => 10,
+    ],
 ];
