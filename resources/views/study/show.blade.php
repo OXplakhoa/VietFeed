@@ -59,7 +59,7 @@
                 </header>
 
                 @if($item->status === \App\Models\StudyItem::STATUS_FETCHING)
-                    <div class="vf-card p-4 text-center" data-study-fetching data-poll-url="{{ route('study.show', $item) }}">
+                    <div class="vf-study-card p-4 text-center" data-study-fetching data-poll-url="{{ route('study.show', $item) }}">
                         <div class="spinner-border spinner-border-sm mb-3" role="status" aria-hidden="true"></div>
                         <p class="mb-1 fw-medium">{{ __('Đang lấy nội dung bài viết…') }}</p>
                         <p class="mb-3" style="font-size:.9rem;color:var(--text-muted)">
@@ -70,7 +70,7 @@
                         </a>
                     </div>
                 @elseif($item->status === \App\Models\StudyItem::STATUS_FAILED)
-                    <div class="vf-card p-4">
+                    <div class="vf-study-card p-4">
                         <p class="mb-3 fw-medium">{{ __('Không thể tự động lấy nội dung bài viết này.') }}</p>
                         <div class="d-flex flex-wrap gap-2">
                             @if($item->article_id)
@@ -95,7 +95,7 @@
                     </div>
                 @else
                     @if($item->needsCaptureFromSource())
-                        <div class="vf-card p-3 mb-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2">
+                        <div class="vf-study-card p-3 mb-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2">
                             <p class="mb-0" style="font-size:.92rem">
                                 {!! __('Bài đầy đủ: mở bài gốc rồi bấm nút <strong>Gửi về VietFeed</strong> trên thanh dấu trang.') !!}
                             </p>
@@ -114,7 +114,7 @@
                         </div>
                         <div class="d-flex flex-wrap gap-1" data-study-words-list>
                             @foreach($savedWords as $word)
-                                <span class="vf-card d-inline-flex align-items-baseline gap-1 px-2 py-1 rounded-pill"
+                                <span class="vf-study-card d-inline-flex align-items-baseline gap-1 px-2 py-1 rounded-pill"
                                       data-study-word="{{ $word->headword }}"
                                       title="{{ trim(($word->reading ? $word->reading.' — ' : '').($word->meaning ?? '')) }}"
                                       style="font-size:.82rem;line-height:1.3">

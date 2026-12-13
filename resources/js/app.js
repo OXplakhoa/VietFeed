@@ -1502,7 +1502,7 @@ function initStudyLookup() {
     const msg = (k, fallback) => labels[k] || t(fallback);
 
     const pop = document.createElement('div');
-    pop.className = 'vf-card shadow-lg p-3';
+    pop.className = 'vf-study-card shadow-lg p-3';
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', msg('title', 'Tra nghĩa'));
     pop.hidden = true;
@@ -1588,7 +1588,7 @@ function initStudyLookup() {
         wrap.hidden = false;
         const existing = [...list.children].find((el) => el.dataset.studyWord === word.headword);
         const chip = existing || document.createElement('span');
-        chip.className = 'vf-card d-inline-flex align-items-baseline gap-1 px-2 py-1 rounded-pill';
+        chip.className = 'vf-study-card d-inline-flex align-items-baseline gap-1 px-2 py-1 rounded-pill';
         chip.dataset.studyWord = word.headword;
         chip.style.cssText = 'font-size:.82rem;line-height:1.3;';
         chip.title = [word.reading, word.meaning].filter(Boolean).join(' — ');

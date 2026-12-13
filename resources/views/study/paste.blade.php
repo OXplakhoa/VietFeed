@@ -13,7 +13,7 @@
                 <h2>{{ __('Dán bài để học') }}</h2>
             </div>
 
-            <form method="POST" action="{{ route('study.paste.store') }}" class="vf-card p-4">
+            <form method="POST" action="{{ route('study.paste.store') }}" class="vf-study-card p-4">
                 @csrf
 
                 <div class="mb-3">
