@@ -101,7 +101,7 @@ Features only use an extra store when a concrete access pattern needs it (for ex
 
 **No transactions on standalone MongoDB.** The single-node deployment cannot use multi-document transactions, so state changes use conditional single-document writes, version fields and time-bounded leases (for example brief generation, moderation claims, Super Admin guard). Interrupted multi-step actions are converged by repair commands. See [`docs/database/nosql-local.md`](docs/database/nosql-local.md) (sections for Gates 9b, 9.6 and 9.7a; "Gate" = project milestone).
 
-**Redis Streams to Cassandra and Neo4j projections.** Consumers use consumer groups, claim stale deliveries, retry after 1, 2, 4 and 8 seconds, and write a fifth failure to a dead-letter stream before acknowledging. Projections are idempotent and can be replayed or re-emitted from canonical state. Cross-store reads are explicitly not transactional. See [`docs/database/nosql-local.md`](docs/database/nosql-local.md) (Gate 5 and Gate 6 sections) and the [failure scenarios](docs/demo/failure-scenarios.md).
+**Redis Streams to Cassandra and Neo4j projections.** Consumers use consumer groups, claim stale deliveries, retry after 1, 2, 4 and 8 seconds, and write a fifth failure to a dead-letter stream before acknowledging. Projections are idempotent and can be replayed or re-emitted from canonical state. Cross-store reads are explicitly not transactional. See [`docs/database/nosql-local.md`](docs/database/nosql-local.md) (Gate 5 and Gate 6 sections).
 
 **Super Admin invariant under concurrency.** A single guard document in MongoDB is changed only by conditional updates with a generation and repair token, and `users.authorization_version` fences stale writes, so concurrent demotions cannot leave the system without a Super Admin. Permission checks read MongoDB, never a Redis cache. See [Gate 9.7a report](docs/gates/9.7a-rbac.md).
 
@@ -162,7 +162,7 @@ Optional integrations, all off by default:
 | Stripe Test Mode | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_PRO_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` |
 | Google OAuth | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (read in `config/services.php`; not listed in `.env.example`) |
 
-Live RSS ingestion is `php artisan feeds:fetch` (also scheduled every 30 minutes). Without keys the app still runs; AI generation is disabled and billing and Google login are unavailable. Full runbooks: [`docs/demo/runbook.md`](docs/demo/runbook.md).
+Live RSS ingestion is `php artisan feeds:fetch` (also scheduled every 30 minutes). Without keys the app still runs; AI generation is disabled and billing and Google login are unavailable. Detailed operating and recovery notes: [`docs/database/nosql-local.md`](docs/database/nosql-local.md).
 
 ## Project structure
 
@@ -185,7 +185,6 @@ docs/
   specs/           canonical spec (vietfeed-nosql-storylens.md)
   architecture/    database feature map
   database/        local stack and per-gate operating notes
-  demo/            runbook, failure scenarios, per-module demos
   planning/        technical gates
   evaluation/      human annotation guide
   gates/           gate reports
@@ -195,9 +194,9 @@ docs/
 
 Gates 1 to 9.7 and Gate 10.1 (demo wiring, scheduler, synthetic workload) are complete, as recorded in the gate reports under [`docs/gates/`](docs/gates/) (gate scope: [`docs/planning/technical-gates.md`](docs/planning/technical-gates.md)). Remaining in Gate 10:
 
-- **Failure-fallback verification:** fallbacks for Gemini, Stripe, Google, a live RSS source or a projection outage are documented ([failure scenarios](docs/demo/failure-scenarios.md)) but not yet verified end to end (planned Gate 10.2).
+- **Failure-fallback verification:** fallbacks for Gemini, Stripe, Google, a live RSS source or a projection outage have not yet been verified end to end (planned Gate 10.2).
 - **Evaluation dataset:** the frozen real-RSS fixture currently holds 10 items with two manually assigned story keys; the larger annotated dataset, human reconciliation and AI claim review are not done (planned Gate 10.3). Stories are attached through this fixture; automatic clustering of live RSS items into Stories is not implemented.
-- **Demo rehearsal:** the 15, 20 and 30 minute runbooks exist but have not been rehearsed from a clean reset (planned Gate 10.4).
+- **Demo rehearsal:** the demo runbooks (kept outside the repository) have not been rehearsed from a clean reset (planned Gate 10.4).
 
 The project targets local development and demo only: single-node containers, no production deployment or high-availability setup.
 

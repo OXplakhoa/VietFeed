@@ -648,9 +648,9 @@ admin controls, AI and real clustering remain deferred.
 
 ### Gate 6 PR-B: progressive HTTP rendering
 
-Public Story and JSON section routes, admin inspection/retry, and the complete
-seven-step browser failure/recovery walkthrough are documented in
-[StoryLens progressive rendering](../demo/storylens-progressive-rendering.md).
+Public Story and JSON section routes (`/stories/{story}`,
+`/stories/{story}/sections`) and admin inspection/retry (`/admin/processing`)
+are documented in [`docs/API.md`](../API.md).
 Run `vendor/bin/phpunit tests/Feature/StoryPageTest.php` for Mongo/Redis HTTP behavior
 (included in `composer run test`) and
 `vendor/bin/phpunit tests/Integration/StoryPageProjectionsTest.php` for tiny,
@@ -756,8 +756,9 @@ TTL -2 means metadata gone, not a reliable expired-vs-revoked diagnosis. No raw
 credentials should appear in these values. Tests scan **all DB15 keys and dumped
 values**, and capture the flow's logger output, to assert raw-token absence.
 
-See [the curl walkthrough](../demo/api-token-demo.md). Its commands were not
-executed; each HTTP step is mapped there to an automated passing test.
+See [`docs/API.md`](../API.md) for `/api/v1` endpoint specs and `curl` examples,
+and [`tests/Feature/ApiTokensTest.php`](../../tests/Feature/ApiTokensTest.php)
+for automated coverage of each HTTP step.
 
 ### Gate 8 API errors and login limits (review-fix round 1)
 
@@ -797,9 +798,9 @@ Remaining non-billing SQL stores and Redis web sessions are unchanged.
 Migration: `2026_11_17_000001_create_mongodb_billing_indexes.php`. It is safe to
 rerun; it never replaces an existing new customer ID or deletes the legacy ID.
 Mongo's unique index rejects conflicting customer/subscription/event identities.
-Apply just this migration using the Mongo connection before real acceptance;
-see [the billing walkthrough](../demo/billing-demo.md) for the exact command and
-read-only native queries. No dev migration was executed by the worker.
+Apply this migration on the `mongodb` connection before real acceptance (see
+the setup commands in [Gate 9.5 slice 5](#gate-95-slice-5--sql-runtime-removed)).
+No dev migration was executed by the worker.
 
 `User::isPro()` delegates to the gateway: true iff any Mongo subscription is
 `type=pro`, status `active` or `trialing` and `price_id` equal to `STRIPE_PRO_PRICE_ID` (when that is empty, type and status only). Period-end cancellation keeps Pro while
