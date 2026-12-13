@@ -11,12 +11,12 @@
                  data-label-empty="{{ __('Không tìm thấy nội dung phù hợp từ trang vừa mở.') }}"
                  data-label-error="{{ __('Không thể lưu bài học lúc này. Vui lòng thử lại.') }}">
 
-                <div class="vf-card p-4 text-center" data-capture-waiting>
+                <div class="vf-study-card p-4 text-center" data-capture-waiting>
                     <div class="spinner-border spinner-border-sm mb-3" role="status" aria-hidden="true"></div>
                     <p class="mb-0">{{ __('Đang chờ nội dung từ trang bài viết…') }}</p>
                 </div>
 
-                <div class="vf-card p-4 text-center" data-capture-no-opener hidden>
+                <div class="vf-study-card p-4 text-center" data-capture-no-opener hidden>
                     <p class="mb-3">{{ __('Trang này dùng để nhận bài từ nút “Gửi về VietFeed” trên thanh dấu trang.') }}</p>
                     <div class="d-flex justify-content-center gap-2 flex-wrap">
                         <a href="{{ route('study.index') }}" class="btn-accent vf-press" style="text-decoration:none">
@@ -28,7 +28,7 @@
                     </div>
                 </div>
 
-                <div class="vf-card p-4" data-capture-preview hidden>
+                <div class="vf-study-card p-4" data-capture-preview hidden>
                     <p class="mb-1" style="font-size:.85rem;color:var(--text-muted)">{{ __('Xem trước trước khi lưu') }}</p>
                     <h1 class="h4 mb-2" data-capture-title></h1>
                     <div class="vf-meta d-flex flex-wrap gap-2 mb-3" style="font-size:.85rem;color:var(--text-muted)">

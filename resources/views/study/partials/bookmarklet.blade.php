@@ -25,7 +25,7 @@
     $bookmarkletHref = 'javascript:'.rawurlencode($bookmarkletScript);
 @endphp
 
-<div class="vf-card p-3 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+<div class="vf-study-card p-3 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
     <div class="d-flex align-items-center gap-3 flex-wrap">
         <a href="{{ $bookmarkletHref }}"
            class="btn-outline-accent vf-press d-inline-flex align-items-center gap-2"

@@ -2194,21 +2194,15 @@ mark.vf-hl {
     -webkit-box-decoration-break: clone;
 }
 
-/* Study mode: cards, popover and word chips on the article page and the reader */
-.vf-card {
+/* Study mode: popover, word chips and capture boxes. Not .vf-card: that class is an unstyled
+   hook on every home/article card, and styling it boxes the whole front page. */
+.vf-study-card {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 12px;
 }
 
 /* ── Article Full Text ────────────────────────────────────────── */
-.vf-article-body {
-    max-width: 68ch;
-    font-size: 1.05rem;
-    line-height: 1.8;
-    color: var(--text);
-    text-wrap: pretty;
-}
 .vf-article-body p {
     margin: 0 0 1.25em;
 }
