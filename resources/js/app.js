@@ -1506,7 +1506,7 @@ function initStudyLookup() {
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', msg('title', 'Tra nghĩa'));
     pop.hidden = true;
-    pop.style.cssText = 'position:fixed;z-index:1060;max-height:70vh;overflow-y:auto;';
+    pop.style.cssText = 'position:fixed;z-index:1060;max-height:70vh;overflow-y:auto;color:inherit;';
 
     const head = document.createElement('div');
     head.className = 'd-flex align-items-center justify-content-between gap-2 mb-2';

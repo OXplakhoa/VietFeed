@@ -12,6 +12,9 @@ use Normalizer;
 
 final class StudyLookup
 {
+    /** Bump when the prompt or schema changes, so answers from the old prompt are not reused. */
+    private const PROMPT_VERSION = 2;
+
     private const JA_WORD_MAX_CHARS = 12;
 
     private const JA_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
@@ -38,7 +41,7 @@ final class StudyLookup
         $itemLang = in_array($item->lang, ['ja', 'en', 'vi'], true) ? $item->lang : 'en';
         $targetLang = $this->resolveTargetLang($itemLang);
         $mode = $this->detectMode($normalizedText, $itemLang);
-        $cacheKey = hash('sha256', "{$mode}|{$itemLang}|{$targetLang}|{$normalizedText}");
+        $cacheKey = hash('sha256', 'v'.self::PROMPT_VERSION."|{$mode}|{$itemLang}|{$targetLang}|{$normalizedText}");
 
         $cached = $this->findCached($cacheKey, $mode, $itemLang);
         if ($cached !== null) {
