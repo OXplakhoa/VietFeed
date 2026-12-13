@@ -34,6 +34,9 @@ return [
         'http_port' => env('NEO4J_HTTP_PORT', 7474),
         'username' => env('NEO4J_USER'),
         'password' => env('NEO4J_PASSWORD'),
+        'connect_timeout' => (float) env('NEO4J_CONNECT_TIMEOUT', 2.0),
+        'socket_timeout' => (float) env('NEO4J_SOCKET_TIMEOUT', 5.0),
+        'read_timeout' => (float) env('NEO4J_READ_TIMEOUT', 3.0),
     ],
 
     // Backoff base; production default 1s, exponential to 16s, at most five attempts.
