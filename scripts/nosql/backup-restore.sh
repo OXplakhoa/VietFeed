@@ -36,6 +36,12 @@ mongo() {
   say "MongoDB: restore only articles from the same archive, count again"
   restore 'articles'
   mongosh_eval "$count"
+  say "MongoDB: mongoexport categories (JSON) -> $OUT/mongo-categories.json"
+  docker exec vietfeed-mongo sh -c 'mongoexport --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db vietfeed --collection categories' > "$OUT/mongo-categories.json"
+  ls -lh "$OUT/mongo-categories.json" | awk '{print "    size", $5}'
+  say "MongoDB: mongoimport JSON into vietfeed_restore.categories_import and verify counts"
+  docker exec -i vietfeed-mongo sh -c 'mongoimport --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db vietfeed_restore --collection categories_import --drop' < "$OUT/mongo-categories.json"
+  mongosh_eval 'const s=db.getSiblingDB("vietfeed").categories.countDocuments(), r=db.getSiblingDB("vietfeed_restore").categories_import.countDocuments(); print("categories source:", s, "imported:", r); db.getSiblingDB("vietfeed_restore").categories_import.drop();'
 }
 
 cql() { docker exec -i vietfeed-cassandra cqlsh "$@"; }
@@ -95,6 +101,19 @@ neo4j() {
   say "Neo4j: neo4j-admin database load (offline), count again"
   offline load neo4j --from-path=/backups --overwrite-destination=true
   q "$counts"
+  say "Neo4j: LOAD CSV into throwaway label :ReportCsvDemo on drill instance, then delete"
+  cat > "$OUT/neo4j-report-sources.csv" <<'CSV'
+uuid,name,edition
+csv-demo-1,VnExpress Demo,viet_nam
+csv-demo-2,Tuoi Tre Demo,viet_nam
+csv-demo-3,NHK World Demo,nhat_ban
+CSV
+  docker cp "$OUT/neo4j-report-sources.csv" "$name:/var/lib/neo4j/import/report-sources.csv"
+  docker exec -u 0 "$name" chmod 644 /var/lib/neo4j/import/report-sources.csv
+  q "LOAD CSV WITH HEADERS FROM 'file:///report-sources.csv' AS row CREATE (:ReportCsvDemo {uuid: row.uuid, name: row.name, edition: row.edition})" >/dev/null
+  q "MATCH (n:ReportCsvDemo) RETURN count(n) AS imported_nodes"
+  q "MATCH (n:ReportCsvDemo) DELETE n" >/dev/null
+  q "MATCH (n:ReportCsvDemo) RETURN count(n) AS remaining_nodes"
   cleanup
 }
 
@@ -113,8 +132,10 @@ redis() {
   rcli DBSIZE
   say "Redis: BGSAVE + copy dump.rdb"
   before=$(rcli LASTSAVE)
+  echo "    LASTSAVE before: $before"
   rcli BGSAVE
   for _ in $(seq 1 30); do [ "$(rcli LASTSAVE)" != "$before" ] && break; sleep 1; done
+  echo "    LASTSAVE after:  $(rcli LASTSAVE)"
   docker cp vietfeed-redis:/data/dump.rdb "$OUT/redis-dump.rdb"
   ls -lh "$OUT/redis-dump.rdb" | awk '{print "    size", $5}'
   say "Redis: DEL report:backup:zset on the live server"
@@ -127,6 +148,21 @@ redis() {
   docker exec vietfeed-redis-restore redis-cli -n 2 DBSIZE
   docker exec vietfeed-redis-restore redis-cli -n 2 ZRANGE report:backup:zset 0 -1 WITHSCORES
   docker rm -f vietfeed-redis-restore >/dev/null
+
+  say "Redis: AOF drill (CONFIG SET appendonly yes + BGREWRITEAOF, then restore original setting)"
+  local orig_aof
+  orig_aof=$(rcli --raw CONFIG GET appendonly | tail -n1 | tr -d '\r')
+  restore_aof() { rcli CONFIG SET appendonly "$orig_aof" >/dev/null 2>&1 || true; }
+  trap restore_aof EXIT
+  echo "    original appendonly: $orig_aof"
+  rcli CONFIG SET appendonly yes
+  for _ in $(seq 1 20); do rcli INFO persistence | tr -d '\r' | grep -q "^aof_rewrite_in_progress:0$" && break; sleep 1; done
+  rcli BGREWRITEAOF
+  for _ in $(seq 1 20); do rcli INFO persistence | tr -d '\r' | grep -q "^aof_rewrite_in_progress:0$" && break; sleep 1; done
+  docker exec vietfeed-redis ls -lh /data /data/appendonlydir 2>/dev/null || docker exec vietfeed-redis ls -lh /data
+  rcli CONFIG SET appendonly "$orig_aof"
+  echo "    restored appendonly: $(rcli --raw CONFIG GET appendonly | tail -n1 | tr -d '\r')"
+  trap - EXIT
 }
 
 case "${1:-all}" in

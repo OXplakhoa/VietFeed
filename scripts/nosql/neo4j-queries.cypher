@@ -51,3 +51,16 @@ RETURN source, articles;
 // In Neo4j Browser run the same lookup with a literal id and the PROFILE prefix:
 // PROFILE MATCH (:Story {uuid: '<story-uuid>'})<-[:PART_OF]-(a:Article)-[:FROM]->(src:Source)
 //         RETURN src.name, count(DISTINCT a);
+
+// Q-N07 (báo cáo) Tính độ trung tâm bậc (degree centrality) của các node Source theo số bài viết và số Story phủ sóng
+MATCH (src:Source)<-[:FROM]-(a:Article)
+OPTIONAL MATCH (a)-[:PART_OF]->(s:Story)
+RETURN src.name AS source, count(DISTINCT a) AS degree_articles, count(DISTINCT s) AS stories_covered
+ORDER BY degree_articles DESC, stories_covered DESC;
+
+// Q-N08 (báo cáo) Phân cụm Story theo nguồn tin chung (góc nhìn cộng đồng đồ thị chỉ đọc bằng Cypher thuần)
+MATCH (s1:Story)<-[:PART_OF]-(:Article)-[:FROM]->(src:Source)<-[:FROM]-(:Article)-[:PART_OF]->(s2:Story)
+WHERE s1.uuid < s2.uuid
+WITH s1, s2, collect(DISTINCT src.name) AS shared_sources
+RETURN s1.title AS story_a, s2.title AS story_b, size(shared_sources) AS shared_source_count, shared_sources
+ORDER BY shared_source_count DESC;

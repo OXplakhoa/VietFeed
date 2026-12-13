@@ -55,3 +55,7 @@ LRANGE report:trending:log 0 -1
 
 # Clean up the demo keys
 DEL report:cache:article:demo report:rate-limit:demo-ip report:trending report:trending:seen report:trending:log
+
+# Q-R09 (báo cáo) Minh họa cơ chế Pub/Sub trên kênh nháp report:demo:channel (SUBSCRIBE nền + PUBLISH; thực thi tự động trong scripts/nosql/run-queries.sh redis)
+# Terminal 1: SUBSCRIBE report:demo:channel
+# Terminal 2: PUBLISH report:demo:channel "{\"event\":\"story.updated\",\"channel\":\"report:demo:channel\"}"

@@ -24,11 +24,11 @@ Số lượng là số thật trên dev ngày 2026-12-13; tốc độ là ước
 
 | Nhóm dữ liệu | Volume | Velocity | Variety | Vòng đời / TTL | CSDL |
 |---|---|---|---|---|---|
-| Bài viết | 4.366 bài, ~5 MB nén (mongodump) | ghi: 48 nguồn × mỗi 30 phút; đọc: mọi trang | bán cấu trúc: bản VN/JP/Quốc tế, snapshot nguồn, ảnh tuỳ chọn | vĩnh viễn | MongoDB |
-| Người dùng, nguồn, chuyên mục | 9 user, 48 nguồn, 9 chuyên mục | ít ghi, đọc mỗi request | document có mảng sở thích, quyền | vĩnh viễn | MongoDB |
+| Bài viết | 4.377 bài, ~5 MB nén (mongodump) | ghi: 49 nguồn × mỗi 30 phút; đọc: mọi trang | bán cấu trúc: bản VN/JP/Quốc tế, snapshot nguồn, ảnh tuỳ chọn | vĩnh viễn | MongoDB |
+| Người dùng, nguồn, chuyên mục | 13 user, 49 nguồn, 10 chuyên mục | ít ghi, đọc mỗi request | document có mảng quyền, sở thích; `categories`/`sources` có `$jsonSchema` validator | vĩnh viễn | MongoDB |
 | Phiên, cache, hàng đợi | vài chục key | mỗi request | key-value, list, hash | phiên 120 phút, cache vài phút | Redis |
-| Trending, hạn mức, stream sự kiện | 31 bài trong trending, 12 key ở DB 2 | mỗi bookmark/boost/mở bài | sorted set, stream, Lua | trending trượt theo thời gian; stream cắt theo độ dài | Redis |
-| Lịch sử đọc, hoạt động, fetch nguồn, audit | 15 + 29 + 4 dòng (dev) | append-only theo sự kiện | bản ghi theo thời gian | theo tháng/ngày (partition bucket) | Cassandra |
+| Trending, hạn mức, stream sự kiện | 31 bài trong trending, 14 key ở DB 2 | mỗi bookmark/boost/mở bài | sorted set, stream, Lua, Pub/Sub | trending trượt theo thời gian; stream cắt theo độ dài | Redis |
+| Lịch sử đọc, hoạt động, Story, fetch nguồn, audit | 15 đọc + 10 hoạt động + 10 Story + 29 fetch + 7 audit (dev) | append-only theo sự kiện | bản ghi theo thời gian | theo tháng/ngày (partition bucket) | Cassandra |
 | Đồ thị Story–Article–Source–Category | 15 node (dev) | cập nhật khi StoryLens gom bài | node + quan hệ | dựng lại được từ Mongo | Neo4j |
 
 ## 3. Import/export, backup và restore (mục 5.6)
@@ -37,28 +37,30 @@ Lệnh: `scripts/nosql/backup-restore.sh mongo|cassandra|neo4j|redis|all`. Bản
 `~/backups/vietfeed-dev/<thời-điểm>/`. Script không bao giờ xoá dữ liệu ứng dụng: phần "xoá" của
 drill chỉ đụng bản sao hoặc dữ liệu demo.
 
-| CSDL | Backup | Drill xoá → khôi phục | Kết quả 2026-12-13 |
+| CSDL | Backup / Import-Export | Drill xoá → khôi phục & Import/Export | Kết quả 2026-12-13 |
 |---|---|---|---|
-| MongoDB | `mongodump --db vietfeed --archive --gzip` (5,0 MB) | restore toàn bộ vào `vietfeed_restore`, `drop` collection `articles`, restore riêng `articles` từ cùng archive (`--nsInclude`, `--nsFrom/--nsTo`) | 4.366 → 0 → 4.366; 6 collection đếm khớp nguồn; DB `vietfeed` không đổi |
+| MongoDB | `mongodump --db vietfeed --archive --gzip` (5,0 MB) + `mongoexport` JSON `categories` (2,1 KB) | restore toàn bộ vào `vietfeed_restore`, `drop` `articles`, restore riêng `articles` (`--nsInclude`, `--nsFrom/--nsTo`); `mongoimport` JSON vào `vietfeed_restore.categories_import` rồi đếm khớp và xoá bản tạm | `articles`: 4.377 → 0 → 4.377; 6 collection khớp 100% (`users` 13, `sources` 49, `categories` 10, `bookmarks` 24, `comments` 14); `mongoimport` `categories`: 10 → 10; DB `vietfeed` không đổi |
 | Cassandra | `nodetool snapshot -t report-<ts> vietfeed` (14 bảng) + `COPY … TO` CSV | `TRUNCATE vietfeed.report_demo_events` rồi `COPY … FROM` CSV | 8 → 0 → 8 dòng |
-| Neo4j | `neo4j-admin database dump` (Community chỉ dump được khi tắt DB) | trên một container Neo4j tạm (cùng image): tạo 10 node, dump, `DETACH DELETE` hết, `neo4j-admin database load`, đếm lại | 10 → 0 → 10 node; container tạm tự xoá |
-| Redis | `BGSAVE` rồi chép `dump.rdb` | `DEL` key `report:backup:zset` trên server thật, khởi động một Redis tạm đọc file RDB đã chép, đếm lại | key: 1 → 0 trên server thật; Redis tạm có đủ 12 key DB 2 và sorted set `a:5 b:3 c:1` |
+| Neo4j | `neo4j-admin database dump` (offline, 15 KB) + `LOAD CSV WITH HEADERS` | trên container Neo4j tạm (cùng image): tạo 10 node, dump, `DETACH DELETE` hết, `neo4j-admin database load`, đếm lại; sau đó `LOAD CSV` 3 dòng vào nhãn tạm `:ReportCsvDemo`, đếm rồi xoá riêng `:ReportCsvDemo` | Backup/restore: 10 → 0 → 10 node; `LOAD CSV`: 3 → 0 node `:ReportCsvDemo`; container tạm tự xoá, không chạm Neo4j dùng chung |
+| Redis | RDB (`BGSAVE`/`LASTSAVE` + chép `dump.rdb`, 306 KB) + AOF (`CONFIG SET appendonly yes` + `BGREWRITEAOF`, khôi phục `appendonly = no`) | `DEL` key `report:backup:zset` trên server thật, khởi động Redis tạm đọc `dump.rdb`, đếm lại; bật AOF tạm, chạy `BGREWRITEAOF`, kiểm tra file trong `/data/appendonlydir`, rồi khôi phục cấu hình cũ | RDB: `LASTSAVE` `1797152204 → 1797152602`, key 1 → 0 trên server thật, Redis tạm có đủ 14 key DB 2 và `a:5 b:3 c:1`; AOF: tạo `appendonly.aof.2.base.rdb` (305,2 KB), `appendonly.aof.2.incr.aof`, `appendonly.aof.manifest` (88 B), đã khôi phục `appendonly = no` |
 
 Ghi chú khi bảo vệ:
 
-- **Neo4j dùng chung với bản demo đang chạy**, nên drill không tắt Neo4j thật. Muốn backup Neo4j
-  thật phải chấp nhận vài chục giây ngừng: `docker stop -t 120 vietfeed-neo4j`, chạy `neo4j-admin
-  database dump` bằng container một lần trên volume `vietfeed_neo4j-data`, rồi `docker start`.
+- **Neo4j dùng chung với bản demo đang chạy**, nên drill không tắt Neo4j thật và cả bước `LOAD CSV`
+  cũng chạy trên container tạm `vietfeed-neo4j-drill` (cùng image `neo4j:5-community`). Muốn backup
+  Neo4j thật phải chấp nhận vài chục giây ngừng: `docker stop -t 120 vietfeed-neo4j`, chạy
+  `neo4j-admin database dump` bằng container một lần trên volume `vietfeed_neo4j-data`, rồi `docker start`.
 - Đồ thị và lịch sử Cassandra là dữ liệu chiếu (projection) từ Mongo, nên ngoài backup còn có thể
   dựng lại bằng lệnh replay (`docs/database/nosql-local.md`).
-- Import/export: `mongoexport`/Compass (Mongo), `COPY TO/FROM` (Cassandra), `LOAD CSV` (Neo4j),
-  `redis-cli --rdb` hoặc RedisInsight (Redis).
+- Import/export đã diễn tập tự động trong `scripts/nosql/backup-restore.sh`: `mongoexport`/`mongoimport`
+  JSON (MongoDB), `COPY TO/FROM` CSV (Cassandra), `LOAD CSV WITH HEADERS` (Neo4j), RDB `BGSAVE` và AOF
+  `BGREWRITEAOF` (Redis).
 
 ## 4. Kiểm thử chức năng (mục 7.1)
 
 Toàn bộ test chạy bằng `composer run test` trên Mongo `vietfeed_test`, Redis DB 15, Cassandra keyspace
-`vietfeed_test`: **680/680 đạt** ngày 2026-12-13 (nhánh `feat/study-lookup`, gồm toàn bộ `dev` cộng chế
-độ học), cộng `php artisan test tests/Integration` **34/34 đạt**. Bảng dưới chọn một test đại diện cho mỗi yêu cầu.
+`vietfeed_test`: **690/690 đạt** ngày 2026-12-13 (gồm test mới `MongoSchemaValidationTest`), cộng
+`php artisan test tests/Integration` **34/34 đạt**. Bảng dưới chọn một test đại diện cho mỗi yêu cầu.
 
 | Mã TC | Yêu cầu / AP | Bước thực hiện | Kết quả mong đợi | Test tự động | Đạt |
 |---|---|---|---|---|---|
@@ -80,3 +82,4 @@ Toàn bộ test chạy bằng `composer run test` trên Mongo `vietfeed_test`, R
 | TC-16 | AP-17 nguồn RSS | Fetch nguồn thành công / lỗi | Ghi lịch sử theo ngày ở Cassandra | `SourceFetchHistoryTest` (7 test) | ✅ |
 | TC-17 | NFR-06 backup | Chạy `backup-restore.sh all` | Đếm sau khôi phục khớp trước khi xoá | thủ công, mục 3 | ✅ |
 | TC-18 | NFR-01 index | Chạy Q-M10 | `IXSCAN`, đọc 12 doc | thủ công, `scripts/nosql/run-queries.sh mongo` | ✅ |
+| TC-19 | Schema validation MongoDB | Lưu `Category`/`Source` hợp lệ; chèn bản ghi thiếu trường bắt buộc | Bản ghi hợp lệ lưu thành công; bản ghi thiếu trường bị MongoDB từ chối (mã lỗi `121`) | `MongoSchemaValidationTest::test_categories_and_sources_enforce_json_schema_validation` | ✅ |

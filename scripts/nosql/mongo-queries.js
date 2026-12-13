@@ -102,3 +102,38 @@ show('Q-M11', db.sources.findOneAndUpdate(
 
 // Clean up the Q-M05 demo document
 show('Q-M05 delete', db.sources.deleteOne({ feed_url: demoFeed }));
+
+// Q-M12 (báo cáo) Tìm kiếm toàn văn bằng text index và sắp xếp theo điểm khớp ($meta: textScore) trên bản sao vietfeed_restore.report_articles_text (không tạo text index trên vietfeed.articles)
+const textDb = db.getSiblingDB('vietfeed_restore');
+const textCol = textDb.report_articles_text;
+textCol.drop();
+const sampleArticles = db.articles.find(
+  { title: { $exists: true, $type: 'string' } },
+  { title: 1, description: 1, published_at: 1 },
+).limit(500).toArray();
+if (sampleArticles.length > 0) {
+  textCol.insertMany(sampleArticles);
+}
+textCol.createIndex({ title: 'text', description: 'text' }, { name: 'report_title_desc_text', default_language: 'none' });
+show('Q-M12 text search', textCol.find(
+  { $text: { $search: '"kinh tế" công nghệ' } },
+  { title: 1, score: { $meta: 'textScore' } },
+).sort({ score: { $meta: 'textScore' } }).limit(5).toArray());
+
+// Q-M13 (báo cáo) Cập nhật mảng lồng nhau bằng $push và khôi phục bằng $pull trên mảng quyền users.permissions của một tài khoản dev
+const arrayUser = db.users.findOne({ 'permissions.0': { $exists: true }, permissions: { $type: 'array' } }, { email: 1, permissions: 1 })
+  || db.users.findOne({ permissions: { $type: 'array' } }, { email: 1, permissions: 1 });
+if (arrayUser) {
+  const demoPerm = 'report.demo.permission';
+  const afterPush = db.users.findOneAndUpdate(
+    { _id: arrayUser._id },
+    { $push: { permissions: demoPerm } },
+    { returnDocument: 'after', projection: { email: 1, permissions: 1 } },
+  );
+  const afterPull = db.users.findOneAndUpdate(
+    { _id: arrayUser._id },
+    { $pull: { permissions: demoPerm } },
+    { returnDocument: 'after', projection: { email: 1, permissions: 1 } },
+  );
+  show('Q-M13 $push + $pull revert', { email: arrayUser.email, afterPush: afterPush.permissions, afterPull: afterPull.permissions });
+}
