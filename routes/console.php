@@ -9,7 +9,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('feeds:fetch')->everyThirtyMinutes();
+Schedule::command('feeds:fetch')->everyThirtyMinutes()->withoutOverlapping(25)->runInBackground();
 Schedule::command('home:warm')->everyMinute()->withoutOverlapping(2)->runInBackground();
 Schedule::command('unlocks:cleanup')->dailyAt('02:15');
 // Stream consumers: one long-lived process per group each minute (it runs the consume commands every
