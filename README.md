@@ -83,7 +83,8 @@ Features only use an extra store when a concrete access pattern needs it (for ex
 - Editorial review: admins accept, reject or retry a brief. Public pages show a brief only after acceptance and only for the current Story version.
 
 **Admin and RBAC**
-- Fixed roles (`user`, `admin`, `super_admin`) and a fixed permission catalog, granted by a Super Admin. Admin areas: dashboard, processing/projection status with retry, sources and source health, categories, articles, comments, users, reports, sanctions, Story review, authorization audit.
+- Fixed roles (`user`, `admin`, `super_admin`) and a fixed permission catalog, granted by a Super Admin. Admin areas: dashboard, processing/projection status with retry, sources and source health, categories, articles, comments, users, reports, sanctions, Story review, authorization audit, and content data export & backup (`/admin/data`, gated by `data.export` and `data.backup`).
+- Content export streams public-only CSV (UTF-8 BOM) and JSON Lines via MongoDB cursor; queued read-only backups write gzipped JSONL + SHA-256 `manifest.json` under `storage/app/backups/` with Redis locking, retention pruning, gated ZIP downloads, and Cassandra audit (`data_operations_by_day`). Restore is intentionally CLI-only (`mongoimport` / `scripts/nosql/backup-restore.sh`).
 
 **Moderation**
 - User reports on comments, admin case review, sanctions and appeals. Review queue in Redis (rebuildable from MongoDB), audit history in Cassandra, with `moderation:repair` completing interrupted actions.
@@ -140,6 +141,7 @@ php artisan reading-pass schema                  # Cassandra Reading Pass histor
 php artisan moderation:audit schema              # Cassandra moderation audit
 php artisan sources:history-manage bootstrap     # Cassandra source fetch history
 php artisan rbac:audit schema                    # Cassandra authorization audit
+php artisan data:audit schema                    # Cassandra data export/backup audit
 php artisan db:seed --force                      # categories, sources, users, demo engagement
 php artisan storylens ingest                     # frozen real-RSS StoryLens fixture
 # db:seed creates the local admin account and makes it Super Admin via rbac:bootstrap (local credentials: see database/seeders/UserSeeder.php)

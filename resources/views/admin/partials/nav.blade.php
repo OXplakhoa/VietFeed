@@ -15,6 +15,11 @@
             ['route' => 'admin.authorization.audit', 'pattern' => 'admin.authorization.audit', 'icon' => 'bi-shield-lock', 'label' => 'Nhật ký phân quyền'],
             ['route' => 'admin.users.index',     'pattern' => 'admin.users.*',         'icon' => 'bi-people',       'label' => 'Người dùng'],
         ];
+        if (\App\Authorization\AdminRoutes::allows('admin.data.index')) {
+            $navItems[] = ['route' => 'admin.data.index', 'pattern' => 'admin.data.*', 'icon' => 'bi-database-down', 'label' => 'Dữ liệu'];
+        } elseif (\App\Authorization\AdminRoutes::allows('admin.data.backups.index')) {
+            $navItems[] = ['route' => 'admin.data.backups.index', 'pattern' => 'admin.data.*', 'icon' => 'bi-database-down', 'label' => 'Dữ liệu'];
+        }
         @endphp
         @foreach($navItems as $item)
             @continue(! \App\Authorization\AdminRoutes::allows($item['route']))

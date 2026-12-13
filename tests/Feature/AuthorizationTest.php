@@ -52,6 +52,7 @@ class AuthorizationTest extends TestCase
         $ids = [
             'article' => $article->id, 'category' => $category->id, 'source' => $source->id, 'comment' => $comment->id,
             'user' => $target->id, 'story' => (string) Str::uuid7(), 'report' => (string) Str::uuid7(), 'sanction' => (string) Str::uuid7(),
+            'backup' => '20261213-120000',
         ];
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn (AdminRoute $route) => $route->uri() === 'admin' || str_starts_with($route->uri(), 'admin/'));
         $this->assertNotEmpty($routes);

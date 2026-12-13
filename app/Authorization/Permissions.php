@@ -31,7 +31,20 @@ final class Permissions
 
     public const USERS = 'users.manage';
 
-    public const ALL = [self::CONTENT, self::COMMENTS, self::MODERATION, self::OPERATIONS, self::STORIES, self::USERS];
+    public const DATA_EXPORT = 'data.export';
+
+    public const DATA_BACKUP = 'data.backup';
+
+    public const ALL = [
+        self::CONTENT,
+        self::COMMENTS,
+        self::MODERATION,
+        self::OPERATIONS,
+        self::STORIES,
+        self::USERS,
+        self::DATA_EXPORT,
+        self::DATA_BACKUP,
+    ];
 
     public const MANAGE_USER = 'manage-user-account';
 

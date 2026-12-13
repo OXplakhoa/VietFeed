@@ -62,11 +62,11 @@ Mọi phản hồi lỗi đều là JSON kèm header `Cache-Control: no-store`, 
 
 Định nghĩa trong `App\Authorization\Permissions`, `App\Authorization\AdminRoutes`, `App\Authorization\UserAuthorization` và `App\Models\User`.
 
-| Vai trò (`user.role`) | `admin-dashboard` | `content.manage` | `comments.manage` | `moderation.manage` | `operations.manage` | `stories.review` | `users.manage` | `super-admin` | Ghi chú thực thi |
-|---|---|---|---|---|---|---|---|---|---|
-| `user` (mặc định) | — | — | — | — | — | — | — | — | Truy cập khu vực người dùng; bình luận/lưu/Pro phụ thuộc `email_verified_at`, gói Pro và trạng thái xử phạt |
-| `admin` | Có | Theo `permissions` | Theo `permissions` | Theo `permissions` | Theo `permissions` | Theo `permissions` | Theo `permissions` | — | Chỉ có các quyền được cấp trong mảng `user.permissions`. Với `users.manage` (`manage-user-account`): chỉ sửa/xóa/khôi phục tài khoản `role=user`, không được đổi `role`/`permissions`, không được ban quản trị viên |
-| `super_admin` | Có | Có | Có | Có | Có | Có | Có | Có | Tự động có toàn bộ 6 quyền + `super-admin` + `manage-user-account` với mọi tài khoản; được đổi `role`/`permissions` và ban `admin` (không thể ban `super_admin` trước khi hạ vai trò; không thể hạ quyền `super_admin` cuối cùng) |
+| Vai trò (`user.role`) | `admin-dashboard` | `content.manage` | `comments.manage` | `moderation.manage` | `operations.manage` | `stories.review` | `users.manage` | `data.export` | `data.backup` | `super-admin` | Ghi chú thực thi |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `user` (mặc định) | — | — | — | — | — | — | — | — | — | — | Truy cập khu vực người dùng; bình luận/lưu/Pro phụ thuộc `email_verified_at`, gói Pro và trạng thái xử phạt |
+| `admin` | Có | Theo `permissions` | Theo `permissions` | Theo `permissions` | Theo `permissions` | Theo `permissions` | Theo `permissions` | Theo `permissions` | Theo `permissions` | — | Chỉ có các quyền được cấp trong mảng `user.permissions`. Với `users.manage` (`manage-user-account`): chỉ sửa/xóa/khôi phục tài khoản `role=user`, không được đổi `role`/`permissions`, không được ban quản trị viên |
+| `super_admin` | Có | Có | Có | Có | Có | Có | Có | Có | Có | Có | Tự động có toàn bộ 8 quyền + `super-admin` + `manage-user-account` với mọi tài khoản; được đổi `role`/`permissions` và ban `admin` (không thể ban `super_admin` trước khi hạ vai trò; không thể hạ quyền `super_admin` cuối cùng) |
 
 > Gate bổ sung trong `Permissions::register()`: `review-story-brief` (tương đương `stories.review`) và `manage-user-account` (kiểm tra cặp actor–target ở `Admin\UserController`).
 
@@ -815,7 +815,27 @@ Request mẫu — `PUT|PATCH /admin/users/{user}` (`role` và `permissions` ch�
 }
 ```
 
-### 7.8. Quyền `super-admin` (chỉ `super_admin`)
+### 7.8. Quyền `data.export`
+
+| Method | Đường dẫn | Route name | Ý nghĩa & Phản hồi |
+|---|---|---|---|
+| `GET` | `/admin/data` | `admin.data.index` | Trang HTML: giao diện xuất dữ liệu nội dung công khai (và phần sao lưu nếu tài khoản đồng thời có quyền `data.backup`), kèm lịch sử thao tác gần đây từ Cassandra (`data_operations_by_day`) |
+| `GET` | `/admin/data/export` | `admin.data.export` | Stream tệp xuất dữ liệu bằng MongoDB cursor (`StreamedResponse`, không tải toàn bộ vào RAM). Query: `dataset=articles\|sources\|categories\|stories`, `format=csv\|jsonl`, `date_from` & `date_to` (tùy chọn, chỉ áp dụng cho `articles`). CSV có UTF-8 BOM và vô hiệu hóa công thức (CSV injection cho ô bắt đầu bằng `=`, `+`, `-`, `@`, tab/CR); tuyệt đối chỉ gồm trường nội dung công khai (không xuất `users`, mật khẩu, email, token hay thanh toán). Mỗi lần xuất đều ghi audit vào Cassandra (bảng `data_operations_by_day`, khởi tạo tường minh bằng `php artisan data:audit schema`) |
+
+### 7.9. Quyền `data.backup`
+
+> Khóa Redis (`data:backup:lock:v1` trên kết nối `nosql`) ngăn 2 tác vụ sao lưu chạy song song. Job `CreateContentBackupJob` chỉ đọc 4 collection nội dung (`categories`, `sources`, `articles`, `stories`) với projection allowlist tường minh bằng driver MongoDB của ứng dụng, không ghi bất kỳ collection nào, lưu `<collection>.jsonl.gz` + `manifest.json` (số document, SHA-256, thời điểm) vào disk cục bộ `backups` (`storage/app/backups/<timestamp>/`, không public) và tự động cắt giữ tối đa `DATA_BACKUP_MAX_RETAINED` bản (mặc định 10). Mỗi lần tạo, tải xuống và xóa bản sao lưu đều ghi audit vào Cassandra (`data_operations_by_day`, khởi tạo bằng `php artisan data:audit schema`).
+
+| Method | Đường dẫn | Route name | Ý nghĩa & Phản hồi |
+|---|---|---|---|
+| `GET` | `/admin/data/backups` | `admin.data.backups.index` | Trang HTML: trang Dữ liệu hiển thị danh sách bản sao lưu và lịch sử thao tác (dành cho admin chỉ có quyền `data.backup`) |
+| `POST` | `/admin/data/backups` | `admin.data.backups.store` | Đẩy `CreateContentBackupJob` vào hàng đợi (từ chối nếu đang có bản sao lưu giữ khóa Redis) → `302` kèm flash `success` hoặc `error` |
+| `GET` | `/admin/data/backups/{backup}/download` | `admin.data.backups.download` | Đóng gói tạm và tải xuống tệp `.zip` gồm `manifest.json` và 4 tệp `.jsonl.gz` của một bản sao lưu hoàn tất (`{backup}` khớp `Ymd-His[-xxxx]`, trả `404` nếu không tồn tại/chưa hoàn tất) |
+| `DELETE` | `/admin/data/backups/{backup}` | `admin.data.backups.destroy` | Xóa thư mục bản sao lưu cũ khỏi disk cục bộ `backups` → `302` kèm flash `success` hoặc `error` |
+
+> **Khôi phục (Restore) chỉ thực hiện qua CLI/script (không hỗ trợ từ UI):** giải nén tệp `.zip` đã tải về, kiểm tra checksum SHA-256 theo `manifest.json`, sau đó khôi phục từng collection vào MongoDB bằng `gzip -dc <collection>.jsonl.gz | mongoimport --db <db> --collection <collection>` (hoặc diễn tập/khôi phục toàn bộ stack bằng `scripts/nosql/backup-restore.sh`).
+
+### 7.10. Quyền `super-admin` (chỉ `super_admin`)
 
 | Method | Đường dẫn | Route name | Ý nghĩa |
 |---|---|---|---|

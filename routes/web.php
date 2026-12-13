@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AuthorizationAuditController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategory;
 use App\Http\Controllers\Admin\CommentController as AdminComment;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboard;
+use App\Http\Controllers\Admin\DataController as AdminData;
 use App\Http\Controllers\Admin\ProcessingController;
 use App\Http\Controllers\Admin\ReportController as AdminReport;
 use App\Http\Controllers\Admin\SanctionController as AdminSanction;
@@ -180,6 +181,21 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     AdminRoutes::resource('sanctions', AdminSanction::class, ['index', 'store', 'show', 'update']);
 
     Route::get('authorization/audit', AuthorizationAuditController::class)->middleware(AdminRoutes::middleware('authorization.audit'))->name('authorization.audit');
+
+    Route::prefix('data')->name('data.')->group(function () {
+        Route::get('/', [AdminData::class, 'index'])->middleware(AdminRoutes::middleware('data.index'))->name('index');
+        Route::get('/export', [AdminData::class, 'export'])->middleware(AdminRoutes::middleware('data.export'))->name('export');
+        Route::get('/backups', [AdminData::class, 'backups'])->middleware(AdminRoutes::middleware('data.backups.index'))->name('backups.index');
+        Route::post('/backups', [AdminData::class, 'storeBackup'])->middleware(AdminRoutes::middleware('data.backups.store'))->name('backups.store');
+        Route::get('/backups/{backup}/download', [AdminData::class, 'downloadBackup'])
+            ->where('backup', '[0-9]{8}-[0-9]{6}(?:-[0-9a-z]{1,8})?')
+            ->middleware(AdminRoutes::middleware('data.backups.download'))
+            ->name('backups.download');
+        Route::delete('/backups/{backup}', [AdminData::class, 'destroyBackup'])
+            ->where('backup', '[0-9]{8}-[0-9]{6}(?:-[0-9a-z]{1,8})?')
+            ->middleware(AdminRoutes::middleware('data.backups.destroy'))
+            ->name('backups.destroy');
+    });
 });
 
 require __DIR__.'/auth.php';
