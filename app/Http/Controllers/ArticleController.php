@@ -8,6 +8,7 @@ use App\Models\Article;
 use App\Models\Category;
 use App\Models\Source;
 use App\Models\Story;
+use App\Models\StudyItem;
 use App\Models\User;
 use App\ReadingHistory\ReadingHistory;
 use App\Search\OrderedArticles;
@@ -15,9 +16,11 @@ use App\Search\RankedSearchClient;
 use App\Services\ReadingPassService;
 use App\StoryLens\Brief\BriefEvidence;
 use App\StoryLens\Brief\Briefs;
+use App\Support\StudyText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\View;
 use Throwable;
 
 class ArticleController extends Controller
@@ -160,8 +163,28 @@ class ArticleController extends Controller
         $blockingSanction = $user?->blockingCommentSanction();
         $viewerCanComment = $user !== null && $blockingSanction === null;
         $viewerCanReport = $user?->canReport() ?? false;
+        $viewerIsPro = $user?->isPro() ?? false;
 
-        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
+        $studyItem = null;
+        if ($viewerIsPro && $canAccessArticle) {
+            $userId = (string) $user->id;
+            $studyItem = StudyItem::where('user_id', $userId)
+                ->where('article_id', (string) $article->id)
+                ->first();
+
+            if ($studyItem === null) {
+                $normalizedUrl = StudyText::normalizeUrl($article->original_url);
+                if ($normalizedUrl !== null) {
+                    $studyItem = StudyItem::where('user_id', $userId)
+                        ->where('source_url', $normalizedUrl)
+                        ->first();
+                }
+            }
+        }
+
+        View::share('needsJaFonts', $studyItem?->lang === 'ja');
+
+        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'viewerIsPro', 'studyItem', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
     }
 
     /** One recent article per other publisher (story siblings first, then BM25-related), at most 4. */
