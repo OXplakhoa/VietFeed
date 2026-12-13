@@ -1,6 +1,6 @@
 # VietFeed NoSQL + StoryLens — Canonical Implementation Spec
 
-**Status:** Approved for implementation
+**Status:** Implemented (SQL runtime removed at Gate 9.5 slice 5; retained as canonical spec)
 
 **Audience:** Developers, reviewers, report authors, and implementation agents
 
@@ -24,7 +24,7 @@ Technical spikes may choose a concrete driver or adapter, but they may not silen
 
 ## 2. Problem statement
 
-VietFeed currently aggregates RSS articles into an article-first Laravel application backed by a relational database. The course project requires MongoDB, Cassandra, Neo4j, and Redis to be used for capabilities suited to each database. The upgraded project must preserve the existing user-facing and administrative features, remove SQL from runtime, and add a defensible innovation rather than four disconnected database demos.
+Prior to this upgrade, VietFeed aggregated RSS articles into an article-first Laravel application backed by a relational database. The course project requires MongoDB, Cassandra, Neo4j, and Redis to be used for capabilities suited to each database. The upgraded project preserves the existing user-facing and administrative features, removes SQL from runtime (completed at Gate 9.5 slice 5), and adds a defensible innovation rather than four disconnected database demos.
 
 Breaking-news readers also face repeated coverage across many publishers. Opening several nearly identical articles is slow, while asking an AI model to decide which publisher is correct would be unsafe and difficult to defend. VietFeed needs to organize source-attributed evidence around a Story and help readers catch up quickly without presenting generated content as established truth.
 
