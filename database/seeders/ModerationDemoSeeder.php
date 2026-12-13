@@ -13,7 +13,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Demo data for the moderation walkthrough (docs/demo/moderation-demo.md).
+ * Demo data for the moderation workflow (admin, author, reporters, sample comment, and reports).
  * Not part of DatabaseSeeder: run it explicitly, and never against data you care about.
  *   php artisan db:seed --class=ModerationDemoSeeder
  * Idempotent; every account uses the password "password".

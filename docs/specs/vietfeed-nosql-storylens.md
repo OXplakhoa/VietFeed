@@ -355,8 +355,7 @@ The project is complete when:
 - `docs/planning/technical-gates.md` — executable gate checklist.
 - `docs/planning/project-scope-notes.md` — decision history from grilling.
 - `docs/planning/future-features.md` — stretch/future backlog.
-- `docs/demo/runbook.md` — demo sequence.
-- `docs/demo/failure-scenarios.md` — failure contracts.
+- `docs/database/nosql-local.md` — local NoSQL stack setup, operating notes, and projection recovery walkthroughs.
 - `docs/evaluation/human-annotation-guide.md` — annotation/review protocol.
 - `docs/research/` — cited exploratory research and cost estimates.
 
