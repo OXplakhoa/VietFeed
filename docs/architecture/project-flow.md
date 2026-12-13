@@ -153,4 +153,4 @@ Mở lại bài đã mở thì không tính lượt. Cửa sổ đếm lưu ở 
 | `deploy/` | systemd, Caddy, `start-all.sh`, `health.sh` |
 | `lang/en.json`, `lang/ja.json` | bản dịch giao diện |
 
-Xem thêm: [API.md](API.md) · [CONTEXT.md](../CONTEXT.md) (thuật ngữ) · [deploy/README.md](../deploy/README.md).
+Xem thêm: [API.md](../API.md) · [CONTEXT.md](../../CONTEXT.md) (thuật ngữ) · [deploy/README.md](../../deploy/README.md).

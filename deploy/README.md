@@ -82,7 +82,7 @@ Redis của demo là **container riêng** (`vietfeed-demo-redis`, `127.0.0.1:638
 làm LRU đẩy mất session, job, bộ đếm rate-limit hay token reset (Redis dev dùng `allkeys-lru` 200 MB). Mongo, Cassandra, Neo4j vẫn là container dev.
 
 ```bash
-cd /home/dolakhoa/code/VietFeed && docker compose up -d && ./scripts/nosql-health.sh --wait 120   # kho dev nếu chưa chạy
+cd /home/dolakhoa/code/VietFeed && docker compose up -d && ./scripts/nosql/health.sh --wait 120   # kho dev nếu chưa chạy
 docker compose -p vietfeed-demo -f ~/vietfeed-demo/deploy/docker-compose.demo.yml --env-file ~/vietfeed-demo/.env up -d
 cd ~/vietfeed-demo && deploy/demo-reset.sh
 ```
@@ -216,7 +216,7 @@ docker compose -p vietfeed-demo -f ~/vietfeed-demo/deploy/docker-compose.demo.ym
 docker compose -f /home/dolakhoa/code/VietFeed/docker-compose.yml stop     # chỉ khi cả dev cũng không cần
 
 # Khởi động (kho dữ liệu trước)
-docker compose -f /home/dolakhoa/code/VietFeed/docker-compose.yml up -d && /home/dolakhoa/code/VietFeed/scripts/nosql-health.sh --wait 120
+docker compose -f /home/dolakhoa/code/VietFeed/docker-compose.yml up -d && /home/dolakhoa/code/VietFeed/scripts/nosql/health.sh --wait 120
 docker compose -p vietfeed-demo -f ~/vietfeed-demo/deploy/docker-compose.demo.yml --env-file ~/vietfeed-demo/.env up -d
 sudo systemctl start php8.4-fpm caddy cloudflared vietfeed-demo-queue vietfeed-demo-scheduler
 ```

@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 // Gate 5.1 spike (GitHub #13): sessions on live Redis (SESSION_DRIVER=redis).
 // Live-redis exception inside the suite (everything else uses array fakes per
-// phpunit.xml): requires compose redis healthy (`./scripts/nosql-health.sh`).
+// phpunit.xml): requires compose redis healthy (`./scripts/nosql/health.sh`).
 // Isolation: sessions ride the `default` connection on DB 15 (dev uses DB 0/1),
 // flushed in tearDown — never touches dev data. Run with:
 //   vendor/bin/phpunit tests/Feature/RedisSessionTest.php

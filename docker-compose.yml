@@ -18,9 +18,9 @@
 #
 # Usage:
 #   docker compose config                       # validate
-#   docker compose up -d && ./scripts/nosql-health.sh --wait 120
+#   docker compose up -d && ./scripts/nosql/health.sh --wait 120
 #   docker compose down                         # stop (keeps volumes)
-#   docker compose down -v && docker compose up -d && ./scripts/nosql-health.sh --wait 120   # reset
+#   docker compose down -v && docker compose up -d && ./scripts/nosql/health.sh --wait 120   # reset
 
 services:
   mongo:

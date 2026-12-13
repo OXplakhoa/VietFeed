@@ -3,15 +3,15 @@
 # Reports READY / NOT READY per DB using native CLIs inside the containers.
 #
 # Usage:
-#   ./scripts/nosql-health.sh              # single pass, exit 0 iff 4/4 READY
-#   ./scripts/nosql-health.sh --wait 120   # poll every 5s up to 120s (for `up -d && health`)
+#   ./scripts/nosql/health.sh              # single pass, exit 0 iff 4/4 READY
+#   ./scripts/nosql/health.sh --wait 120   # poll every 5s up to 120s (for `up -d && health`)
 #
 # Credential resolution per DB: shell env first, then .env in repo root,
 # then the same dev-defaults as docker-compose.yml. Export MONGO_*/NEO4J_*/REDIS_*
 # (or edit .env) if you changed them from the defaults.
 set -u
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # Read KEY from .env (repo root) without sourcing it (values may contain spaces).
 dotenv_get() {

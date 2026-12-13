@@ -1,10 +1,12 @@
 *.log
+*.swp
 .DS_Store
 .env
 .env.backup
 .env.production
 .phpactor.json
 .phpunit.result.cache
+/.aws/
 /.codex
 /.cursor/
 /.idea
@@ -13,6 +15,7 @@
 /.vscode
 /.zed
 /auth.json
+/coverage/
 /node_modules
 /public/build
 /public/fonts-manifest.dev.json
@@ -33,3 +36,6 @@ Thumbs.db
 /skills-lock.json
 /tmp
 /.playwright-mcp
+/.agent/
+/.pi/
+/pi-warden.md

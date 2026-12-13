@@ -103,20 +103,20 @@ Features only use an extra store when a concrete access pattern needs it (for ex
 
 **Redis Streams to Cassandra and Neo4j projections.** Consumers use consumer groups, claim stale deliveries, retry after 1, 2, 4 and 8 seconds, and write a fifth failure to a dead-letter stream before acknowledging. Projections are idempotent and can be replayed or re-emitted from canonical state. Cross-store reads are explicitly not transactional. See [`docs/database/nosql-local.md`](docs/database/nosql-local.md) (Gate 5 and Gate 6 sections) and the [failure scenarios](docs/demo/failure-scenarios.md).
 
-**Super Admin invariant under concurrency.** A single guard document in MongoDB is changed only by conditional updates with a generation and repair token, and `users.authorization_version` fences stale writes, so concurrent demotions cannot leave the system without a Super Admin. Permission checks read MongoDB, never a Redis cache. See [Gate 9.7a report](.agent/tasks/rbac/GATE-REPORT-9.7a.md).
+**Super Admin invariant under concurrency.** A single guard document in MongoDB is changed only by conditional updates with a generation and repair token, and `users.authorization_version` fences stale writes, so concurrent demotions cannot leave the system without a Super Admin. Permission checks read MongoDB, never a Redis cache. See [Gate 9.7a report](docs/gates/9.7a-rbac.md).
 
-**Idempotent, checkpointed account purge.** `accounts:purge` runs a fixed sequence of steps (Stripe, bookmarks, boosts, unlocks, comments, Redis, Cassandra anonymize and delete, Neo4j, user document), each safe to repeat, resuming from the first unfinished step. Comments are anonymized in place so other users' replies survive. See [Gate 9.7b report](.agent/tasks/account-lifecycle/GATE-REPORT-9.7b.md).
+**Idempotent, checkpointed account purge.** `accounts:purge` runs a fixed sequence of steps (Stripe, bookmarks, boosts, unlocks, comments, Redis, Cassandra anonymize and delete, Neo4j, user document), each safe to repeat, resuming from the first unfinished step. Comments are anonymized in place so other users' replies survive. See [Gate 9.7b report](docs/gates/9.7b-account-lifecycle.md).
 
-**AI brief only after human review, with extractive fallback.** `AI_BRIEF_REQUIRE_REVIEW` defaults to true. A Story version change invalidates a published brief immediately and fences older workers. If a model fails validation or is unavailable, the page shows an extractive brief from source excerpts. See [Gate 9.6 report](.agent/tasks/storylens-ai-brief/GATE-REPORT-9.6.md).
+**AI brief only after human review, with extractive fallback.** `AI_BRIEF_REQUIRE_REVIEW` defaults to true. A Story version change invalidates a published brief immediately and fences older workers. If a model fails validation or is unavailable, the page shows an extractive brief from source excerpts. See [Gate 9.6 report](docs/gates/9.6-storylens-ai-brief.md).
 
-**Deterministic, labelled synthetic workload.** `demo:synthetic` seeds a versioned manifest (fixed seed, 16 readers, 48 events) over the frozen real-RSS fixture. Synthetic records carry `synthetic: true` and are excluded from public counts, dashboard totals and live trending. See [Gate 10.1 report](.agent/tasks/demo-readiness/GATE-REPORT-10.1.md).
+**Deterministic, labelled synthetic workload.** `demo:synthetic` seeds a versioned manifest (fixed seed, 16 readers, 48 events) over the frozen real-RSS fixture. Synthetic records carry `synthetic: true` and are excluded from public counts, dashboard totals and live trending. See [Gate 10.1 report](docs/gates/10.1-demo-readiness.md).
 
 ## Testing and quality
 
 - `composer run test` runs the PHPUnit suite (`Unit` and `Feature`). `phpunit.xml` forces isolated stores: MongoDB database `vietfeed_test`, Cassandra keyspace `vietfeed_test`, array cache and session, sync queue, and no AI provider or API keys. `Tests\TestCase` also fails any test that resolves a non-Mongo connection.
-- Last verified result: **593 tests, 13,184 assertions, exit 0** (Gate 10.1 final run; see [the report](.agent/tasks/demo-readiness/GATE-REPORT-10.1.md)). The suite needs the four stores running.
+- Last verified result: **593 tests, 13,184 assertions, exit 0** (Gate 10.1 final run; see [the report](docs/gates/10.1-demo-readiness.md)). The suite needs the four stores running.
 - An opt-in integration suite under `tests/Integration` (`php artisan test tests/Integration`) exercises real driver and projection convergence; it passed 36/36 at Gate 10.1.
-- Process: work was split into small milestones ("gates"), each with acceptance criteria, a gate report and code reviews (AI-model reviews plus owner sign-off), kept under [`.agent/tasks/`](.agent/tasks/). For example, [Gate 10.1](.agent/tasks/demo-readiness/GATE-REPORT-10.1.md) went through five reviews and three fix rounds.
+- Process: work was split into small milestones ("gates"), each with acceptance criteria, a gate report and code reviews (AI-model reviews plus owner sign-off), kept under [`docs/gates/`](docs/gates/). For example, [Gate 10.1](docs/gates/10.1-demo-readiness.md) went through five reviews and three fix rounds.
 
 ## Getting started (local)
 
@@ -126,7 +126,7 @@ Prerequisites: PHP 8.3+ (tested on 8.4) with the `redis` extension and the Mongo
 composer install
 cp .env.example .env            # then set MONGO_ROOT_USER/PASSWORD, NEO4J_USER/PASSWORD and REDIS_PASSWORD to the local dev defaults in docker-compose.yml; never commit real secrets
 php artisan key:generate
-docker compose up -d && ./scripts/nosql-health.sh --wait 120
+docker compose up -d && ./scripts/nosql/health.sh --wait 120
 npm install --ignore-scripts && npm run build
 ```
 
@@ -188,12 +188,12 @@ docs/
   demo/            runbook, failure scenarios, per-module demos
   planning/        technical gates
   evaluation/      human annotation guide
-.agent/tasks/      gate reports and independent reviews
+  gates/           gate reports
 ```
 
 ## Roadmap and status
 
-Gates 1 to 9.7 and Gate 10.1 (demo wiring, scheduler, synthetic workload) are complete, as recorded in the gate reports under [`.agent/tasks/`](.agent/tasks/) (gate scope: [`docs/planning/technical-gates.md`](docs/planning/technical-gates.md)). Remaining in Gate 10:
+Gates 1 to 9.7 and Gate 10.1 (demo wiring, scheduler, synthetic workload) are complete, as recorded in the gate reports under [`docs/gates/`](docs/gates/) (gate scope: [`docs/planning/technical-gates.md`](docs/planning/technical-gates.md)). Remaining in Gate 10:
 
 - **Failure-fallback verification:** fallbacks for Gemini, Stripe, Google, a live RSS source or a projection outage are documented ([failure scenarios](docs/demo/failure-scenarios.md)) but not yet verified end to end (planned Gate 10.2).
 - **Evaluation dataset:** the frozen real-RSS fixture currently holds 10 items with two manually assigned story keys; the larger annotated dataset, human reconciliation and AI claim review are not done (planned Gate 10.3). Stories are attached through this fixture; automatic clustering of live RSS items into Stories is not implemented.
