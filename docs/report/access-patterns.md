@@ -77,7 +77,7 @@ cho báo cáo/demo trên cấu trúc dữ liệu có sẵn, ứng dụng chưa g
 
 ## 4. Bộ truy vấn (Chương 5.4–5.5)
 
-Tổng cộng 35 truy vấn: 18 cơ bản, 17 nâng cao; hệ nào cũng có cả hai loại (template yêu cầu tối thiểu 10 + 10).
+Tổng cộng 41 truy vấn: 18 cơ bản, 23 nâng cao; hệ nào cũng có cả hai loại (template yêu cầu tối thiểu 10 + 10).
 
 | Mã | Yêu cầu (lời người dùng) | CSDL | Loại | AP |
 |---|---|---|---|---|
@@ -93,6 +93,8 @@ Tổng cộng 35 truy vấn: 18 cơ bản, 17 nâng cao; hệ nào cũng có c�
 | Q-M09 | Dashboard: số bài theo chuyên mục và top nguồn trong một lần gọi | MongoDB | Nâng cao (`$facet`, `$group`) | AP-21 |
 | Q-M10 | Chứng minh index: explain() trước/sau khi tạo index ESR | MongoDB | Nâng cao (explain, IXSCAN) | AP-02 |
 | Q-M11 | Tăng số lần lỗi liên tiếp của một nguồn RSS nguyên tử, trả về bản sau cập nhật | MongoDB | Nâng cao (atomic `findOneAndUpdate`) | AP-17 |
+| Q-M12 | Tìm kiếm toàn văn bài viết theo từ khoá và xếp hạng `textScore` trên bản sao `vietfeed_restore.report_articles_text` | MongoDB | Nâng cao (text index, `$text`, `textScore`) | AP-04 (báo cáo) |
+| Q-M13 | Thêm và gỡ phần tử trong mảng quyền `users.permissions` bằng `$push`/`$pull` rồi hoàn tác | MongoDB | Nâng cao (cập nhật mảng `$push`/`$pull`) | AP-08 (báo cáo) |
 | Q-C01 | 20 bài user đã đọc trong tháng | Cassandra | Cơ bản | AP-14 |
 | Q-C02 | Hoạt động của một bài trong ngày | Cassandra | Cơ bản | AP-15 |
 | Q-C03 | Diễn biến của một Story | Cassandra | Cơ bản | AP-16 |
@@ -102,12 +104,15 @@ Tổng cộng 35 truy vấn: 18 cơ bản, 17 nâng cao; hệ nào cũng có c�
 | Q-C07 | Ghi sự kiện không trùng bằng lightweight transaction (`IF NOT EXISTS`) | Cassandra | Nâng cao (LWT) | AP-16 |
 | Q-C08 | Ghi một sự kiện vào hai bảng cùng lúc (logged batch) | Cassandra | Nâng cao (BATCH) | AP-15 |
 | Q-C09 | Sức khoẻ nguồn RSS trong ngày | Cassandra | Cơ bản | AP-17 |
+| Q-C10 | Tạo secondary index trên cột `type` của bảng nháp `report_demo_events` và lọc theo `type` | Cassandra | Nâng cao (Secondary Index) | — (báo cáo) |
 | Q-N01 | Đếm node theo nhãn | Neo4j | Cơ bản | — |
 | Q-N02 | Nguồn cùng đưa tin một Story | Neo4j | Cơ bản | AP-19 |
 | Q-N03 | Tạo ràng buộc duy nhất `uuid` cho các nhãn | Neo4j | Cơ bản (constraint) | — |
 | Q-N04 | Story liên quan qua nguồn chung (2 bước) | Neo4j | Nâng cao (nhiều bước) | AP-20 |
 | Q-N05 | Đường ngắn nhất giữa hai nguồn báo | Neo4j | Nâng cao (`shortestPath`) | AP-20 |
 | Q-N06 | PROFILE truy vấn AP-19 để xem có dùng index | Neo4j | Nâng cao (PROFILE) | AP-19 |
+| Q-N07 | Xếp hạng độ trung tâm bậc (degree centrality) của các node `Source` | Neo4j | Nâng cao (Degree centrality) | AP-19 (báo cáo) |
+| Q-N08 | Phân cụm Story theo nguồn tin chung (góc nhìn cộng đồng đồ thị chỉ đọc) | Neo4j | Nâng cao (Cộng đồng đồ thị, Cypher thuần) | AP-20 (báo cáo) |
 | Q-R01 | Phiên/cache: đặt key có hạn, xem TTL | Redis | Cơ bản | AP-09 |
 | Q-R02 | Đếm giới hạn tần suất (INCR + EXPIRE) | Redis | Cơ bản | AP-09 |
 | Q-R03 | Xem hàng đợi kiểm duyệt theo ưu tiên | Redis | Cơ bản | AP-13 |
@@ -116,41 +121,63 @@ Tổng cộng 35 truy vấn: 18 cơ bản, 17 nâng cao; hệ nào cũng có c�
 | Q-R06 | Cộng điểm nóng nguyên tử, chống trùng bằng Lua | Redis | Nâng cao (`EVAL`) | AP-11 |
 | Q-R07 | Stream sự kiện Story: consumer group, pending, dead-letter | Redis | Nâng cao (Stream) | AP-22 |
 | Q-R08 | MULTI/EXEC: cập nhật hai key trong một giao dịch | Redis | Nâng cao (MULTI/EXEC) | AP-10 |
+| Q-R09 | Pub/Sub: `SUBSCRIBE` nền nhận thông điệp từ `PUBLISH` trên kênh nháp `report:demo:channel` | Redis | Nâng cao (Pub/Sub) | — (báo cáo) |
 
 ## 5. Ghi chú trung thực cho báo cáo
 
 - **Index bài viết (AP-01, AP-02):** trước PR này collection `articles` chỉ có unique
   `original_url`. Mở bài theo `slug` và trang chuyên mục đều quét toàn collection (`COLLSCAN`,
-  sort trong bộ nhớ). PR thêm migration tạo `{slug: 1}` và `{category_id: 1, published_at: -1}`;
-  Q-M10 chụp explain() trước và sau làm minh chứng.
+  sort trong bộ nhớ). Migration `2026_12_11_000001_create_mongodb_article_read_indexes.php` tạo
+  `{slug: 1}` và `{category_id: 1, published_at: -1}`; Q-M10 chụp explain() trước và sau làm minh chứng.
+- **Schema validation MongoDB (`$jsonSchema`):** migration `2026_12_13_000003_add_mongodb_config_schema_validation.php`
+  áp `collMod` với `$jsonSchema`, `validationLevel: "moderate"`, `validationAction: "error"` cho
+  `categories` (bắt buộc `name`, `slug`, `is_active`; 10/10 document dev hợp lệ) và `sources` (bắt buộc
+  `name`, `feed_url`, `is_active`; 49/49 document dev hợp lệ). Feature test `MongoSchemaValidationTest`
+  kiểm chứng bản ghi hợp lệ lưu bình thường và bản ghi thiếu trường bắt buộc bị MongoDB từ chối (mã lỗi `121`).
+- **MongoDB Q-M12 (`$text`) & Q-M13 (`$push`/`$pull`):** mỗi collection MongoDB chỉ cho phép 1 text index
+  và stemming mặc định là tiếng Anh (không phù hợp dữ liệu Việt/Nhật; tìm kiếm xếp hạng thật dùng dịch vụ
+  `vietfeed-search`), nên Q-M12 chạy trên bản sao 500 bài ở `vietfeed_restore.report_articles_text` với
+  `default_language: 'none'` thay vì tạo text index trực tiếp trên `vietfeed.articles`. Q-M13 thao tác
+  `$push`/`$pull` trên mảng BSON thật `users.permissions` (rồi hoàn tác ngay trong script) vì
+  `favorite_category_ids` của các tài khoản seed cũ đang lưu dạng chuỗi JSON.
 - **Neo4j:** đồ thị hiện có bốn nhãn `Story`, `Article`, `Source`, `Category` và ba quan hệ
   `PART_OF`, `FROM`, `IN` (do StoryLens chiếu sang). `Entity`, `Aspect`, `INTERESTED_IN` trong
-  `docs/architecture/database-feature-map.md` là thiết kế dự kiến, chưa có trong code.
+  `docs/architecture/database-feature-map.md` là thiết kế dự kiến, chưa có trong code. Q-N07 và Q-N08
+  viết bằng Cypher thuần, chỉ đọc (không cài thêm GDS plugin).
 - **Cassandra:** keyspace dùng `SimpleStrategy`, RF = 1, một node (máy dev 8 GB). Q-C05, Q-C07,
-  Q-C08 ghi vào bảng nháp `report_demo_events` để không đụng dữ liệu ứng dụng.
+  Q-C08 và Q-C10 (secondary index `report_demo_events_type_idx`) chỉ thao tác trên bảng nháp
+  `report_demo_events*` để không đụng bảng ứng dụng.
 - **Redis:** key thật có tiền tố `vietfeed-database-` (từ `APP_NAME`) và nằm ở DB 2 (`nosql`);
-  cache ở DB 1, session/queue ở DB 0. Q-R01, Q-R02, Q-R08 dùng key `report:*` riêng.
+  cache ở DB 1, session/queue ở DB 0. Q-R01, Q-R02, Q-R08 dùng key `report:*` riêng; Q-R09 chạy
+  Pub/Sub trên kênh nháp `report:demo:channel` trong `scripts/nosql/run-queries.sh redis`.
 
-## 6. Kết quả chạy thử trên dev local (2026-12-11)
+## 6. Kết quả chạy thử trên dev local (2026-12-13)
 
-Chạy `scripts/nosql/run-queries.sh mongo|cassandra|neo4j|redis` trên stack `docker-compose.yml`
-(Mongo 4.366 bài, Cassandra 11 bảng, Neo4j 15 node, Redis DB 2). Tất cả 35 truy vấn chạy
-không lỗi.
+Chạy `scripts/nosql/run-queries.sh all` trên stack `docker-compose.yml` sau khi nạp dữ liệu bằng chính
+luồng ứng dụng (`interactions consume`, `storylens ingest` + `consume --section=timeline`,
+`ModerationDemoSeeder` + `moderation:rebuild-queue` + `moderation:audit consume`): Mongo 4.377 bài,
+10 chuyên mục, 49 nguồn, 13 user; Cassandra 11 bảng ứng dụng + 2 bảng nháp; Neo4j 15 node; Redis DB 2
+(14 key). **Tất cả 41/41 truy vấn chạy không lỗi và đều trả dữ liệu thật (0 truy vấn trả 0 dòng).**
 
-| Kiểm chứng | Trước | Sau |
+| Kiểm chứng | Trước / Mô tả | Sau / Kết quả thực tế (2026-12-13) |
 |---|---|---|
-| Q-M10 trang chuyên mục (AP-02) | `SORT <- COLLSCAN`, đọc 4.366 document | `LIMIT <- FETCH <- IXSCAN(category_id_1_published_at_-1)`, đọc 12 document, không sort trong bộ nhớ |
-| Q-M10 mở bài theo slug (AP-01) | `COLLSCAN`, đọc 4.366 document | `FETCH <- IXSCAN(slug_1)`, đọc 1 document |
-| Q-C07 LWT | lần 1 `[applied] = True` | lần 2 `[applied] = False` kèm dòng đang có (chạy lại script thì cả hai là `False`) |
-| Q-C05 TTL | `TTL(type)` = 7.776.000 giây (90 ngày) | — |
+| Q-M10 trang chuyên mục (AP-02) | `SORT <- COLLSCAN`, đọc 4.377 document | `LIMIT <- FETCH <- IXSCAN(category_id_1_published_at_-1)`, đọc 12 document, không sort trong bộ nhớ |
+| Q-M10 mở bài theo slug (AP-01) | `COLLSCAN`, đọc 4.377 document | `FETCH <- IXSCAN(slug_1)`, đọc 1 document |
+| Q-M12 tìm toàn văn (`$text`) | Bản sao 500 bài ở `vietfeed_restore.report_articles_text` | 5 bài khớp `"kinh tế" công nghệ`, `textScore` giảm dần `3,62 → 2,12` |
+| Q-M13 cập nhật mảng (`$push`/`$pull`) | `e2e-admin@vietfeed.test` (6 quyền) | `$push` thành 7 quyền (`report.demo.permission`) → `$pull` hoàn tác đúng về 6 quyền |
+| Q-C02 hoạt động bài viết (AP-15) | Trước nạp: 0 dòng | 10 dòng thật (`BOOKMARKED`/`UNBOOKMARKED`/`BOOSTED`/`UNBOOSTED`) |
+| Q-C03 diễn biến Story (AP-16) | Trước nạp: 0 dòng | 5 dòng (`story.article_added.v1`, `aggregate_version` 1→5) |
+| Q-C06 audit kiểm duyệt (AP-18) | Trước nạp: 0 dòng | 2 dòng (`REPORTED`, `case_version` 1→2) |
+| Q-C05 TTL | `TTL(type)` = 7.776.000 giây (90 ngày) | 8 dòng trong partition mẫu, dòng `ttl-demo` còn 7.776.000 giây |
+| Q-C07 LWT | lần 1 `[applied] = True` | lần 2 `[applied] = False` kèm dòng đang có (chạy lại script cả hai là `False`) |
+| Q-C10 Secondary Index | `report_demo_events_type_idx` trên cột `type` | 1 dòng (`type = 'batch-demo'`), không cần `ALLOW FILTERING` |
+| Q-N04 Story liên quan | 2 bước qua `Source` chung | 1 Story liên quan, chung 2 nguồn |
+| Q-N05 shortestPath | Giữa 2 nguồn báo | 2 nguồn nối nhau qua 4 bước |
+| Q-N07 Degree centrality `Source` | Đếm bậc theo bài viết & Story | `VnExpress – Thế giới`: 6 bài / 2 Story; `Tuổi Trẻ – Thế giới`: 4 bài / 2 Story |
+| Q-N08 Cộng đồng Story | Cụm Story qua nguồn chung (Cypher thuần) | 1 cặp Story liên kết qua 2 nguồn chung (`Tuổi Trẻ – Thế giới`, `VnExpress – Thế giới`) |
+| Q-R03 hàng đợi kiểm duyệt (AP-13) | Trước nạp: 0 phần tử | 1 vụ chờ duyệt (`count = 1`, điểm ưu tiên `41152520933`) |
 | Q-R06 Lua chống trùng | lần 1 trả điểm mới `5` | lần 2 trả `duplicate`, điểm giữ nguyên |
-| Q-N04 Story liên quan | 1 Story liên quan, chung 2 nguồn | — |
-| Q-N05 shortestPath | 2 nguồn nối nhau qua 4 bước | — |
+| Q-R09 Pub/Sub | Kênh nháp `report:demo:channel` | `PUBLISH` trả `1` subscriber; subscriber nhận đúng thông điệp JSON `{"event":"story.updated",...}` |
 
-Dữ liệu dev còn mỏng: `activity_by_article_day`, `moderation_events_by_case`,
-`story_events_by_story` và hàng đợi kiểm duyệt đang rỗng nên Q-C02, Q-C03, Q-C06, Q-R03 trả 0
-dòng. Khi chụp ảnh cho báo cáo, chạy sau khi đã thao tác bookmark/boost, báo cáo bình luận và
-chạy StoryLens để có dữ liệu.
-
-Q-C05/Q-C07/Q-C08 để lại bảng nháp `report_demo_events*`; xoá khi không cần:
-`DROP TABLE vietfeed.report_demo_events; DROP TABLE vietfeed.report_demo_events_by_type;`
+Q-C05/Q-C07/Q-C08/Q-C10 để lại bảng nháp `report_demo_events*` và index `report_demo_events_type_idx`; xoá khi không cần:
+`DROP INDEX IF EXISTS vietfeed.report_demo_events_type_idx; DROP TABLE vietfeed.report_demo_events; DROP TABLE vietfeed.report_demo_events_by_type;`

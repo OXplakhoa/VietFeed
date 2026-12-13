@@ -67,3 +67,8 @@ BEGIN BATCH
 APPLY BATCH;
 SELECT occurred_at, type FROM vietfeed.report_demo_events WHERE story_id = 11111111-1111-1111-1111-111111111111;
 SELECT occurred_at, story_id FROM vietfeed.report_demo_events_by_type WHERE type = 'batch-demo';
+
+-- Q-C10 (báo cáo) Tạo secondary index trên cột type của bảng nháp report_demo_events và truy vấn lọc theo type (không dùng ALLOW FILTERING)
+CREATE INDEX IF NOT EXISTS report_demo_events_type_idx ON vietfeed.report_demo_events (type);
+SELECT story_id, occurred_at, event_id, type FROM vietfeed.report_demo_events
+WHERE type = 'batch-demo';

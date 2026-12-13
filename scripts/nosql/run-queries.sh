@@ -24,6 +24,8 @@ cassandra() {
   read -r source fday < <(pair "SELECT source_id, day FROM vietfeed.source_fetches_by_source_day LIMIT 1") || true
   story=$(first "SELECT story_id FROM vietfeed.story_events_by_story LIMIT 1")
   case=$(first "SELECT case_id FROM vietfeed.moderation_events_by_case LIMIT 1")
+  # Ensure scratch table + secondary index exist before Q-C10 runs so first-run index build finishes.
+  cql -e "CREATE TABLE IF NOT EXISTS vietfeed.report_demo_events (story_id uuid, occurred_at timestamp, event_id uuid, type text, PRIMARY KEY ((story_id), occurred_at, event_id)) WITH CLUSTERING ORDER BY (occurred_at DESC, event_id ASC); CREATE INDEX IF NOT EXISTS report_demo_events_type_idx ON vietfeed.report_demo_events (type);" >/dev/null
   sed -e "s/{{USER_ID}}/${user:-none}/g" -e "s/{{YEAR_MONTH}}/${month:-2026-12}/g" \
       -e "s/{{ARTICLE_ID}}/${article:-none}/g" -e "s/{{ACTIVITY_DAY}}/${day:-2026-12-11}/g" \
       -e "s/{{STORY_ID}}/${story:-00000000-0000-0000-0000-000000000000}/g" \
@@ -39,6 +41,20 @@ neo4j() {
 redis() {
   : "${REDISCLI_AUTH:?set REDISCLI_AUTH in your shell first (not printed)}"
   grep -v -E '^\s*(#|$)' redis-queries.redis | docker exec -i -e REDISCLI_AUTH vietfeed-redis redis-cli
+
+  # Q-R09 (báo cáo) Pub/Sub demo trên kênh nháp report:demo:channel (SUBSCRIBE nền có timeout + PUBLISH)
+  echo "=== Q-R09 Pub/Sub (report:demo:channel) ==="
+  local sub_out
+  sub_out=$(mktemp)
+  ( docker exec -e REDISCLI_AUTH vietfeed-redis timeout 3 redis-cli --csv SUBSCRIBE report:demo:channel > "$sub_out" 2>&1 || true ) &
+  local sub_pid=$!
+  sleep 0.5
+  local receivers
+  receivers=$(docker exec -e REDISCLI_AUTH vietfeed-redis redis-cli PUBLISH report:demo:channel '{"event":"story.updated","channel":"report:demo:channel"}')
+  echo "PUBLISH receivers: $receivers"
+  wait "$sub_pid" || true
+  cat "$sub_out"
+  rm -f "$sub_out"
 }
 
 case "${1:-all}" in
