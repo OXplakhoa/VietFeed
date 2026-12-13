@@ -416,5 +416,18 @@
     "Toàn văn để học": "Full text to study",
     "Cài nút Gửi về VietFeed": "Install Send to VietFeed",
     "Bỏ học bài này": "Remove from study",
-    "Đang học": "Studying"
+    "Đang học": "Studying",
+    "Từ đã lưu (:n)": "Saved words (:n)",
+    "Tra nghĩa": "Look up",
+    "Đang tra nghĩa…": "Looking up…",
+    "Lưu từ": "Save word",
+    "Chọn đoạn ngắn hơn (tối đa 400 ký tự).": "Select a shorter passage (up to 400 characters).",
+    "Ước lượng: :level": "Est. :level",
+    "Ngữ pháp": "Grammar",
+    "Hôm nay bạn đã tra khá nhiều, mai tra tiếp nhé.": "You've looked up quite a lot today — come back tomorrow.",
+    "Chưa tra được lúc này, thử lại sau ít phút.": "Couldn't look this up right now — try again in a few minutes.",
+    "Bài học chưa sẵn sàng để tra nghĩa.": "This study item is not ready for lookup yet.",
+    "Hãy chọn một từ hoặc đoạn ngắn hơn để tra.": "Please select a shorter word or passage to look up.",
+    "Không tìm thấy từ hợp lệ để lưu.": "No valid word found to save.",
+    "Chưa lưu được từ lúc này, thử lại sau.": "Couldn't save this word right now — try again later."
 }

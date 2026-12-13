@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initInstallableApp();
     initStudyCapture();
     initStudyFetchPoll();
+    initStudyLookup();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
@@ -1486,4 +1487,326 @@ function initStudyFetchPoll() {
     });
 
     schedule();
+}
+
+// ── Study Mode: inline word/sentence lookup popover ────────────
+function initStudyLookup() {
+    const container = document.querySelector('.vf-study-text[data-lookup-url]');
+    if (!container) return;
+
+    const lookupUrl = container.dataset.lookupUrl;
+    const saveUrl = container.dataset.saveWordUrl || '';
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    let labels = {};
+    try { labels = JSON.parse(container.dataset.studyI18n || '{}'); } catch {}
+    const msg = (k, fallback) => labels[k] || t(fallback);
+
+    const pop = document.createElement('div');
+    pop.className = 'vf-card shadow-lg p-3';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', msg('title', 'Tra nghĩa'));
+    pop.hidden = true;
+    pop.style.cssText = 'position:fixed;z-index:1060;max-height:70vh;overflow-y:auto;';
+
+    const head = document.createElement('div');
+    head.className = 'd-flex align-items-center justify-content-between gap-2 mb-2';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'small fw-semibold text-truncate';
+    titleEl.style.color = 'var(--text-muted)';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn btn-sm p-0 border-0 bg-transparent ms-auto';
+    closeBtn.style.cssText = 'color:var(--text-muted);line-height:1;font-size:1.1rem;';
+    closeBtn.setAttribute('aria-label', msg('close', 'Đóng'));
+    closeBtn.textContent = '×';
+    head.append(titleEl, closeBtn);
+
+    const body = document.createElement('div');
+    body.setAttribute('aria-live', 'polite');
+    pop.append(head, body);
+    document.body.append(pop);
+
+    let activeRect = null;
+    let openScrollY = 0;
+    let lastKey = '';
+    let controller = null;
+    let debounceTimer = null;
+
+    const close = () => {
+        controller?.abort();
+        controller = null;
+        pop.hidden = true;
+        lastKey = '';
+        activeRect = null;
+    };
+
+    const position = (rect) => {
+        const pad = 12;
+        const popW = Math.min(340, window.innerWidth - pad * 2);
+        pop.style.width = `${popW}px`;
+        pop.hidden = false;
+        const popH = pop.offsetHeight || 120;
+        let left = rect.left + rect.width / 2 - popW / 2;
+        left = Math.max(pad, Math.min(left, window.innerWidth - popW - pad));
+        let top = rect.bottom + 8;
+        if (top + popH > window.innerHeight - pad && rect.top - popH - 8 >= pad) {
+            top = rect.top - popH - 8;
+        } else {
+            top = Math.max(pad, Math.min(top, window.innerHeight - popH - pad));
+        }
+        pop.style.left = `${Math.round(left)}px`;
+        pop.style.top = `${Math.round(top)}px`;
+    };
+
+    const showNote = (text, isError = false) => {
+        const p = document.createElement('p');
+        p.className = isError ? 'mb-0 small text-danger' : 'mb-0 small';
+        p.textContent = text;
+        body.replaceChildren(p);
+        if (activeRect) position(activeRect);
+    };
+
+    const showLoading = () => {
+        const wrap = document.createElement('div');
+        wrap.className = 'd-flex align-items-center gap-2 small';
+        wrap.style.color = 'var(--text-muted)';
+        const spin = document.createElement('span');
+        spin.className = 'spinner-border spinner-border-sm';
+        spin.setAttribute('aria-hidden', 'true');
+        const txt = document.createElement('span');
+        txt.textContent = msg('loading', 'Đang tra nghĩa…');
+        wrap.append(spin, txt);
+        body.replaceChildren(wrap);
+    };
+
+    const upsertChip = (word) => {
+        const wrap = document.querySelector('[data-study-words]');
+        const list = wrap?.querySelector('[data-study-words-list]');
+        const heading = wrap?.querySelector('[data-study-words-heading]');
+        if (!wrap || !list || !word?.headword) return;
+
+        wrap.hidden = false;
+        const existing = [...list.children].find((el) => el.dataset.studyWord === word.headword);
+        const chip = existing || document.createElement('span');
+        chip.className = 'vf-card d-inline-flex align-items-baseline gap-1 px-2 py-1 rounded-pill';
+        chip.dataset.studyWord = word.headword;
+        chip.style.cssText = 'font-size:.82rem;line-height:1.3;';
+        chip.title = [word.reading, word.meaning].filter(Boolean).join(' — ');
+
+        const hw = document.createElement('span');
+        hw.className = 'fw-medium';
+        hw.textContent = word.headword;
+        chip.replaceChildren(hw);
+        if (word.meaning) {
+            const m = document.createElement('span');
+            m.style.color = 'var(--text-muted)';
+            const short = word.meaning.length > 36 ? `${word.meaning.slice(0, 36)}…` : word.meaning;
+            m.textContent = `· ${short}`;
+            chip.append(m);
+        }
+        if (!existing) list.prepend(chip);
+        if (heading) {
+            const tpl = heading.dataset.labelTemplate || 'Từ đã lưu (:n)';
+            heading.textContent = tpl.replace(':n', String(list.children.length));
+        }
+    };
+
+    const renderResult = (data, sentence) => {
+        const frag = document.createDocumentFragment();
+        if (data.mode === 'word') {
+            const top = document.createElement('div');
+            top.className = 'd-flex flex-wrap align-items-baseline gap-2 mb-2';
+            const hw = document.createElement('strong');
+            hw.textContent = data.headword || '';
+            top.append(hw);
+            if (data.reading) {
+                const rd = document.createElement('span');
+                rd.className = 'small';
+                rd.style.color = 'var(--text-muted)';
+                rd.textContent = data.reading;
+                top.append(rd);
+            }
+            if (data.part_of_speech) {
+                const pos = document.createElement('span');
+                pos.className = 'small';
+                pos.style.color = 'var(--text-muted)';
+                pos.textContent = `(${data.part_of_speech})`;
+                top.append(pos);
+            }
+            frag.append(top);
+
+            const ul = document.createElement('ul');
+            ul.className = 'mb-2 ps-3 small';
+            (Array.isArray(data.meanings) ? data.meanings : []).slice(0, 3).forEach((item) => {
+                const li = document.createElement('li');
+                li.textContent = String(item);
+                ul.append(li);
+            });
+            frag.append(ul);
+
+            const foot = document.createElement('div');
+            foot.className = 'd-flex align-items-center justify-content-between gap-2 mt-2';
+            if (data.level) {
+                const lv = document.createElement('span');
+                lv.className = 'small';
+                lv.style.color = 'var(--text-muted)';
+                lv.textContent = msg('estimate', 'Ước lượng: :level').replace(':level', String(data.level));
+                foot.append(lv);
+            }
+            if (saveUrl) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'vf-btn btn-outline-accent btn-sm ms-auto';
+                btn.textContent = msg('save', 'Lưu từ');
+                btn.addEventListener('click', async () => {
+                    if (btn.disabled) return;
+                    btn.disabled = true;
+                    btn.textContent = msg('saving', 'Đang lưu…');
+                    try {
+                        const res = await fetch(saveUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+                            body: JSON.stringify({
+                                headword: String(data.headword || '').slice(0, 40),
+                                reading: data.reading ? String(data.reading).slice(0, 60) : null,
+                                meaning: data.meanings?.[0] ? String(data.meanings[0]).slice(0, 200) : null,
+                                sentence: sentence ? sentence.slice(0, 300) : null,
+                            }),
+                        });
+                        const payload = await res.json().catch(() => ({}));
+                        if (!res.ok || !payload.word) throw new Error(payload.message || msg('save_error', 'Chưa lưu được từ lúc này, thử lại sau.'));
+                        btn.textContent = msg('saved', 'Đã lưu');
+                        upsertChip(payload.word);
+                    } catch (err) {
+                        btn.disabled = false;
+                        btn.textContent = msg('save', 'Lưu từ');
+                        showNote(err instanceof Error && err.message ? err.message : msg('save_error', 'Chưa lưu được từ lúc này, thử lại sau.'), true);
+                    }
+                });
+                foot.append(btn);
+            }
+            frag.append(foot);
+        } else {
+            const tr = document.createElement('p');
+            tr.className = 'mb-2 small';
+            tr.textContent = data.translation || '';
+            frag.append(tr);
+            const notes = Array.isArray(data.grammar) ? data.grammar.slice(0, 3) : [];
+            if (notes.length) {
+                const lbl = document.createElement('div');
+                lbl.className = 'small fw-semibold mb-1';
+                lbl.textContent = msg('grammar', 'Ngữ pháp');
+                const ul = document.createElement('ul');
+                ul.className = 'list-unstyled mb-0 small d-flex flex-column gap-1';
+                notes.forEach((n) => {
+                    const li = document.createElement('li');
+                    const pat = document.createElement('span');
+                    pat.className = 'fw-semibold';
+                    pat.textContent = n.pattern || '';
+                    const exp = document.createElement('span');
+                    exp.style.color = 'var(--text-muted)';
+                    exp.textContent = n.explanation ? ` — ${n.explanation}` : '';
+                    li.append(pat, exp);
+                    ul.append(li);
+                });
+                frag.append(lbl, ul);
+            }
+        }
+        body.replaceChildren(frag);
+        if (activeRect) position(activeRect);
+    };
+
+    const extractSentence = (para, range, selected) => {
+        const full = (para.textContent || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+        if (!full) return '';
+        const pre = document.createRange();
+        pre.selectNodeContents(para);
+        pre.setEnd(range.startContainer, range.startOffset);
+        let idx = pre.toString().normalize('NFC').replace(/\s+/g, ' ').trimStart().length;
+        if (idx >= full.length) idx = Math.max(0, full.indexOf(selected));
+        const enders = /[.!?。！？]/;
+        let start = idx;
+        while (start > 0 && !enders.test(full[start - 1])) start -= 1;
+        let end = Math.min(full.length, idx + selected.length);
+        while (end < full.length && !enders.test(full[end])) end += 1;
+        if (end < full.length && enders.test(full[end])) end += 1;
+        let sentence = full.slice(start, end).trim();
+        if ([...sentence].length > 300) {
+            const rel = Math.max(0, sentence.indexOf(selected));
+            const sliceStart = Math.max(0, rel - 100);
+            sentence = [...sentence].slice(sliceStart, sliceStart + 300).join('').trim();
+        }
+        return sentence;
+    };
+
+    const handleSelection = async () => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+        const anchorEl = sel.anchorNode?.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+        if (!(anchorEl instanceof Element) || !container.contains(anchorEl)) return;
+        const para = anchorEl.closest('p');
+        if (!para || !container.contains(para)) return;
+
+        const range = sel.getRangeAt(0).cloneRange();
+        const pRange = document.createRange();
+        pRange.selectNodeContents(para);
+        if (range.compareBoundaryPoints(Range.START_TO_START, pRange) < 0) range.setStart(pRange.startContainer, pRange.startOffset);
+        if (range.compareBoundaryPoints(Range.END_TO_END, pRange) > 0) range.setEnd(pRange.endContainer, pRange.endOffset);
+
+        const text = range.toString().normalize('NFC').replace(/\s+/g, ' ').trim();
+        if (!text) return;
+        const rect = range.getBoundingClientRect();
+        if (!rect.width && !rect.height) return;
+
+        const key = `${text}|${Math.round(rect.left)}|${Math.round(rect.top)}`;
+        if (key === lastKey && !pop.hidden) return;
+        lastKey = key;
+        activeRect = rect;
+        openScrollY = window.scrollY;
+        titleEl.textContent = text;
+
+        if ([...text].length > 400) {
+            showNote(msg('too_long', 'Chọn đoạn ngắn hơn (tối đa 400 ký tự).'));
+            return;
+        }
+
+        const sentence = extractSentence(para, range, text);
+        showLoading();
+        position(rect);
+
+        controller?.abort();
+        controller = new AbortController();
+        try {
+            const res = await fetch(lookupUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+                body: JSON.stringify({ text, context: sentence }),
+                signal: controller.signal,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                showNote(data.message || msg('error', 'Chưa tra được lúc này, thử lại sau ít phút.'), true);
+                return;
+            }
+            renderResult(data, sentence);
+        } catch (err) {
+            if (err?.name === 'AbortError') return;
+            showNote(msg('error', 'Chưa tra được lúc này, thử lại sau ít phút.'), true);
+        }
+    };
+
+    const scheduleCheck = (delay) => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(handleSelection, delay);
+    };
+
+    container.addEventListener('mouseup', () => scheduleCheck(10));
+    container.addEventListener('touchend', () => scheduleCheck(120), { passive: true });
+    document.addEventListener('selectionchange', () => scheduleCheck(280));
+    closeBtn.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) close(); });
+    document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target)) close(); });
+    window.addEventListener('scroll', () => {
+        if (!pop.hidden && Math.abs(window.scrollY - openScrollY) > 200) close();
+    }, { passive: true });
 }
