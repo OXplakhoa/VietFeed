@@ -253,6 +253,216 @@ HTML;
         );
     }
 
+    public function test_job_marks_excluded_host_paths_unsupported_without_http_request(): void
+    {
+        $bbcVideo = $this->createArticle(
+            url: 'https://www.bbc.co.uk/sport/football/videos/c38x0n7d09glo?at_medium=RSS',
+            title: 'La Liga highlights',
+            description: 'Video highlights.',
+            sourceName: 'BBC Sport',
+            edition: Edition::QUOC_TE,
+        );
+        $guardianLive = $this->createArticle(
+            url: 'https://www.theguardian.com/sport/live/2026/dec/12/horse-racing-live',
+            title: 'Horse racing live',
+            description: 'Live blog.',
+            sourceName: 'The Guardian',
+            edition: Edition::QUOC_TE,
+        );
+        $dantriShort = $this->createArticle(
+            url: 'https://dantri.com.vn/dt360/giai-cuu-cay-di-san-112-nam-tuoi-20261212172148712.htm',
+            title: 'Giải cứu cây di sản',
+            description: 'Video ngắn DT360.',
+            sourceName: 'Dân trí',
+            edition: Edition::VIET_NAM,
+        );
+
+        Http::fake();
+
+        foreach ([$bbcVideo, $guardianLive, $dantriShort] as $article) {
+            (new MeasureReadingTime((string) $article->getKey()))->handle();
+
+            $articleText = ArticleText::find((string) $article->getKey());
+            $this->assertNotNull($articleText);
+            $this->assertSame(ArticleText::STATUS_UNSUPPORTED, $articleText->status);
+            $this->assertSame([], $articleText->paragraphs);
+            $this->assertSame(0, $articleText->attempts);
+        }
+
+        Http::assertNothingSent();
+    }
+
+    public function test_job_extracts_guardian_key_takeaways_list_and_skips_nested_captions_and_link_cards(): void
+    {
+        $article = $this->createArticle(
+            url: 'https://www.theguardian.com/global/2026/dec/13/four-key-items-example',
+            title: 'The four key items',
+            description: 'Standfirst summary.',
+            sourceName: 'The Guardian',
+            edition: Edition::QUOC_TE,
+        );
+
+        $intro = 'The run-up to Christmas is always stressful, with too much to do and too little time to do it in for ministers.';
+        $itemOne = 'After years of heated debate about the BBC licence fee, ministers must finally make a long-term funding decision.';
+        $itemTwo = 'Ministers also face a deadline on energy policy and the zero-emission vehicles mandate after the consultation closed.';
+
+        $html = <<<HTML
+<html>
+<body>
+    <article>
+        <div data-gu-name="body">
+            <p>{$intro}</p>
+            <figure data-spacefinder-type="model.dotcomrendering.pageElements.KeyTakeawaysBlockElement">
+                <ol>
+                    <li>
+                        <h3>1. Tomorrow's world</h3>
+                        <p>{$itemOne}</p>
+                        <figure data-spacefinder-type="model.dotcomrendering.pageElements.ImageBlockElement">
+                            <figcaption><p>An inline photo caption that must remain excluded from article text.</p></figcaption>
+                        </figure>
+                    </li>
+                    <li>
+                        <h3>2. Energy choices</h3>
+                        <p>{$itemTwo}</p>
+                    </li>
+                </ol>
+            </figure>
+            <ul>
+                <li><a href="/related"><p>Related headline wrapped inside an anchor must be excluded from article text</p></a></li>
+            </ul>
+        </div>
+    </article>
+</body>
+</html>
+HTML;
+
+        Http::fake([
+            'https://www.theguardian.com/global/2026/dec/13/four-key-items-example' => Http::response(
+                $html,
+                200,
+                ['Content-Type' => 'text/html; charset=utf-8'],
+            ),
+        ]);
+
+        (new MeasureReadingTime((string) $article->getKey()))->handle();
+
+        $articleText = ArticleText::find((string) $article->getKey());
+        $this->assertNotNull($articleText);
+        $this->assertSame(ArticleText::STATUS_READY, $articleText->status);
+        $this->assertSame([$intro, $itemOne, $itemTwo], $articleText->paragraphs);
+    }
+
+    public function test_job_accepts_short_two_paragraph_japanese_article_and_rejects_single_paragraph_flash(): void
+    {
+        $twoParagraphArticle = $this->createArticle(
+            url: 'https://www.jiji.com/jc/article?k=2026121300255&g=spo&m=rss',
+            title: 'ヘルナンデス投手を獲得',
+            description: 'プロ野球・ＤｅＮＡ。',
+            sourceName: '時事ドットコム',
+            edition: Edition::NHAT_BAN,
+        );
+        $oneParagraphFlash = $this->createArticle(
+            url: 'https://www.jiji.com/jc/article?k=2026121300237&g=int&m=rss',
+            title: 'ロシア大統領「ネット参加も」',
+            description: '速報。',
+            sourceName: '時事ドットコム',
+            edition: Edition::NHAT_BAN,
+        );
+
+        $p1 = 'ＤｅＮＡは１３日、ベネズエラ出身のカルロス・ヘルナンデス投手（２９）との契約が合意に至ったと発表した。背番号は４９。';
+        $p2 = '２０２０年に米大リーグのロイヤルズでメジャーデビュー。今季はガーディアンズで登板し、メジャー通算１９３試合で８勝１９敗４セーブを残している。';
+        $flash = '【ワシントン時事】トランプ米大統領は１２日、南部フロリダ州で開幕するＧ２０サミットにロシア大統領がオンライン参加する可能性に言及した。';
+
+        Http::fake([
+            'https://www.jiji.com/jc/article?k=2026121300255&g=spo&m=rss' => Http::response(
+                "<html><body><div class=\"ArticleText\"><p>{$p1}</p><p>{$p2}</p></div></body></html>",
+                200,
+                ['Content-Type' => 'text/html; charset=utf-8'],
+            ),
+            'https://www.jiji.com/jc/article?k=2026121300237&g=int&m=rss' => Http::response(
+                "<html><body><div class=\"ArticleText\"><p>{$flash}</p></div></body></html>",
+                200,
+                ['Content-Type' => 'text/html; charset=utf-8'],
+            ),
+        ]);
+
+        (new MeasureReadingTime((string) $twoParagraphArticle->getKey()))->handle();
+        (new MeasureReadingTime((string) $oneParagraphFlash->getKey()))->handle();
+
+        $readyText = ArticleText::find((string) $twoParagraphArticle->getKey());
+        $this->assertNotNull($readyText);
+        $this->assertSame(ArticleText::STATUS_READY, $readyText->status);
+        $this->assertSame([$p1, $p2], $readyText->paragraphs);
+
+        $failedText = ArticleText::find((string) $oneParagraphFlash->getKey());
+        $this->assertNotNull($failedText);
+        $this->assertSame(ArticleText::STATUS_FAILED, $failedText->status);
+        $this->assertSame([], $failedText->paragraphs);
+    }
+
+    public function test_fetch_text_command_queues_existing_ready_excluded_url_and_job_marks_it_unsupported(): void
+    {
+        Queue::fake();
+        Http::fake();
+
+        $bbcVideo = $this->createArticle(
+            url: 'https://www.bbc.co.uk/sport/football/videos/c38x0n7d09glo?at_medium=RSS',
+            title: 'La Liga highlights',
+            description: 'Video highlights.',
+            sourceName: 'BBC Sport',
+            edition: Edition::QUOC_TE,
+        );
+        $normalArticle = $this->createArticle(
+            url: 'https://tuoitre.vn/bai-viet-ready-binh-thuong.htm',
+            title: 'Bài viết đã có toàn văn',
+            description: 'Tóm tắt ngắn.',
+            sourceName: 'Tuổi Trẻ – Thời sự',
+            edition: Edition::VIET_NAM,
+        );
+
+        ArticleText::create([
+            '_id' => (string) $bbcVideo->getKey(),
+            'paragraphs' => ['Existing junk paragraph one from video page.', 'Existing junk paragraph two from video page.'],
+            'status' => ArticleText::STATUS_READY,
+            'host' => 'bbc.co.uk',
+            'chars' => 88,
+            'fetched_at' => now(),
+            'attempts' => 1,
+        ]);
+        ArticleText::create([
+            '_id' => (string) $normalArticle->getKey(),
+            'paragraphs' => ['Đoạn một bình thường từ bài báo Tuổi Trẻ.', 'Đoạn hai bình thường từ bài báo Tuổi Trẻ.'],
+            'status' => ArticleText::STATUS_READY,
+            'host' => 'tuoitre.vn',
+            'chars' => 82,
+            'fetched_at' => now(),
+            'attempts' => 1,
+        ]);
+
+        $this->artisan('articles:fetch-text')
+            ->assertSuccessful();
+
+        Queue::assertPushed(MeasureReadingTime::class, 1);
+        Queue::assertPushed(
+            MeasureReadingTime::class,
+            fn (MeasureReadingTime $job): bool => $job->articleId === (string) $bbcVideo->getKey(),
+        );
+        Queue::assertNotPushed(
+            MeasureReadingTime::class,
+            fn (MeasureReadingTime $job): bool => $job->articleId === (string) $normalArticle->getKey(),
+        );
+
+        (new MeasureReadingTime((string) $bbcVideo->getKey()))->handle();
+
+        $updatedText = ArticleText::find((string) $bbcVideo->getKey());
+        $this->assertNotNull($updatedText);
+        $this->assertSame(ArticleText::STATUS_UNSUPPORTED, $updatedText->status);
+        $this->assertSame([], $updatedText->paragraphs);
+        $this->assertSame(0, $updatedText->chars);
+        $this->assertSame(0, $updatedText->attempts);
+        Http::assertNothingSent();
+    }
+
     private function proUser(): User
     {
         $user = User::factory()->create(['email_verified_at' => now()]);

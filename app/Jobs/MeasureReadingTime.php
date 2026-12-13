@@ -20,6 +20,8 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
 
     private const MIN_TEXT_CHARS = 200;
 
+    private const MIN_JAPANESE_TEXT_CHARS = 120;
+
     private const JAPANESE_CHARS_PER_MINUTE = 500;
 
     private const MIN_JAPANESE_CHARS = 200;
@@ -45,27 +47,29 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
 
         $existingText = ArticleText::find($this->articleId);
 
-        if ($existingText !== null && in_array($existingText->status, [ArticleText::STATUS_READY, ArticleText::STATUS_UNSUPPORTED], true)) {
+        if ($existingText !== null && $existingText->status === ArticleText::STATUS_UNSUPPORTED) {
+            return;
+        }
+
+        $canonicalHost = self::fetchableHost($article->original_url);
+
+        if ($canonicalHost === null) {
+            $this->storeArticleText(
+                status: ArticleText::STATUS_UNSUPPORTED,
+                host: $this->extractHost($article->original_url),
+                paragraphs: [],
+                chars: 0,
+                attempts: 0,
+            );
+
+            return;
+        }
+
+        if ($existingText !== null && $existingText->status === ArticleText::STATUS_READY) {
             return;
         }
 
         $hosts = (array) config('reading_time.hosts', []);
-        $canonicalHost = $this->resolveAllowedHost($article->original_url, $hosts);
-
-        if ($canonicalHost === null) {
-            if ($existingText === null) {
-                $this->storeArticleText(
-                    status: ArticleText::STATUS_UNSUPPORTED,
-                    host: $this->extractHost($article->original_url),
-                    paragraphs: [],
-                    chars: 0,
-                    attempts: 0,
-                );
-            }
-
-            return;
-        }
-
         $requests = max(1, (int) config('reading_time.rate_limit.requests', 1));
         $perSeconds = max(1, (int) config('reading_time.rate_limit.per_seconds', 2));
 
@@ -94,7 +98,7 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
         $this->storeFailed($this->extractHost($article->original_url), max($this->attempts(), $this->tries));
     }
 
-    private function resolveAllowedHost(mixed $url, array $hosts): ?string
+    public static function fetchableHost(mixed $url): ?string
     {
         if (! is_string($url) || $url === '') {
             return null;
@@ -124,9 +128,18 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
 
         $host = strtolower(rtrim($parts['host'], '.'));
         $canonicalHost = (string) preg_replace('/^(?:www|m)\./', '', $host);
+        $hosts = (array) config('reading_time.hosts', []);
 
         if ($canonicalHost === '' || ! array_key_exists($canonicalHost, $hosts)) {
             return null;
+        }
+
+        $excludedPaths = (array) config('reading_time.excluded_paths', []);
+        $path = strtolower((string) ($parts['path'] ?? '/'));
+        foreach ((array) ($excludedPaths[$canonicalHost] ?? []) as $segment) {
+            if (is_string($segment) && $segment !== '' && str_contains($path.'/', strtolower($segment))) {
+                return null;
+            }
         }
 
         return $canonicalHost;
@@ -165,8 +178,8 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
                     'allow_redirects' => [
                         'max' => 3,
                         'protocols' => ['https'],
-                        'on_redirect' => function ($request, $response, $uri) use ($hosts, &$finalHost): void {
-                            $redirectHost = $this->resolveAllowedHost((string) $uri, $hosts);
+                        'on_redirect' => function ($request, $response, $uri) use (&$finalHost): void {
+                            $redirectHost = self::fetchableHost((string) $uri);
                             if ($redirectHost === null) {
                                 throw new \UnexpectedValueException('Disallowed redirect host');
                             }
@@ -256,8 +269,10 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
             Article::whereKey($article->getKey())->update(['reading_minutes' => $minutes]);
         }
 
-        $chars = mb_strlen(implode('', $paragraphs), 'UTF-8');
-        if (count($paragraphs) >= self::MIN_TEXT_PARAGRAPHS && $chars >= self::MIN_TEXT_CHARS) {
+        $joined = implode('', $paragraphs);
+        $chars = mb_strlen($joined, 'UTF-8');
+        $minChars = $this->isJapaneseText($joined) ? self::MIN_JAPANESE_TEXT_CHARS : self::MIN_TEXT_CHARS;
+        if (count($paragraphs) >= self::MIN_TEXT_PARAGRAPHS && $chars >= $minChars) {
             $this->storeArticleText(ArticleText::STATUS_READY, $finalHost, $paragraphs, $chars, $attempts);
 
             return;
@@ -278,10 +293,7 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
 
         // Japanese has no word spaces: when more than half of letters are kana/kanji,
         // estimate reading time by non-whitespace characters at 500 chars per minute.
-        $jpCount = (int) preg_match_all('/[\x{3040}-\x{309F}\x{30A0}-\x{30FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $text);
-        $letterCount = (int) preg_match_all('/\p{L}/u', $text);
-
-        if ($letterCount > 0 && ($jpCount / $letterCount) > 0.5) {
+        if ($this->isJapaneseText($text)) {
             $chars = mb_strlen((string) preg_replace('/\s+/u', '', $text), 'UTF-8');
             if ($chars < self::MIN_JAPANESE_CHARS) {
                 return null;
@@ -298,6 +310,14 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
         $wpm = max(1, (int) config('reading_time.words_per_minute', 220));
 
         return max(1, (int) round($words / $wpm));
+    }
+
+    private function isJapaneseText(string $text): bool
+    {
+        $jpCount = (int) preg_match_all('/[\x{3040}-\x{309F}\x{30A0}-\x{30FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $text);
+        $letterCount = (int) preg_match_all('/\p{L}/u', $text);
+
+        return $letterCount > 0 && ($jpCount / $letterCount) > 0.5;
     }
 
     private function storeFailed(?string $host, int $attempts): void

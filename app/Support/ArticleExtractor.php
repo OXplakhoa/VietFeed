@@ -7,7 +7,7 @@ use Dom\HTMLDocument;
 
 class ArticleExtractor
 {
-    private const EXCLUDED_ANCESTORS = 'nav, footer, aside, header, figure, figcaption, ul, ol, script, style, noscript';
+    private const EXCLUDED_ANCESTORS = 'nav, footer, aside, header, figure:not([data-spacefinder-type$="KeyTakeawaysBlockElement"]), figcaption, script, style, noscript';
 
     /**
      * Extract cleaned paragraphs from the first selector yielding at least two usable paragraphs.
@@ -79,11 +79,19 @@ class ArticleExtractor
 
     private static function isOnlyALink(Element $paragraph, string $text): bool
     {
+        if ($text === '') {
+            return false;
+        }
+
+        if ($paragraph->closest('a') !== null) {
+            return true;
+        }
+
         $linked = '';
         foreach ($paragraph->querySelectorAll('a') as $link) {
             $linked .= (string) $link->textContent;
         }
 
-        return $text !== '' && trim((string) preg_replace('/[\p{Z}\s]+/u', ' ', $linked)) === $text;
+        return trim((string) preg_replace('/[\p{Z}\s]+/u', ' ', $linked)) === $text;
     }
 }

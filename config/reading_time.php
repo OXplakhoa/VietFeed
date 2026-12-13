@@ -13,6 +13,13 @@ return [
         'jiji.com' => 'div.ArticleText',
     ],
 
+    'excluded_paths' => [
+        'bbc.co.uk' => ['/videos/', '/iplayer/', '/sounds/', '/live/', '/av/'],
+        'bbc.com' => ['/videos/', '/iplayer/', '/sounds/', '/live/', '/av/'],
+        'theguardian.com' => ['/live/', '/video/', '/audio/', '/gallery/'],
+        'dantri.com.vn' => ['/dt360/'],
+    ],
+
     'fallback_selectors' => [
         '[itemprop="articleBody"]',
         'article',
