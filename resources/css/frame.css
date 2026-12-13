@@ -141,6 +141,9 @@
 /* ── Masthead ────────────────────────────────────────────────────── */
 .vf-mast {
     position: relative;
+    /* Above the page body (cards and photos use z-index 1-5), so the account menu is never covered;
+       below the compact bar (1030) and the search panel. */
+    z-index: 20;
     background: var(--bg);
     padding-top: max(10px, env(safe-area-inset-top));
 }
