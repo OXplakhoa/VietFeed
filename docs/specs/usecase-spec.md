@@ -2,7 +2,7 @@
 
 **Phiên bản:** 1.0  
 **Ngày:** 2026-06-08  
-**Dự án:** VietFeed — Vietnamese News Aggregator (Laravel 13 + MySQL)  
+**Dự án:** VietFeed — Vietnamese News Aggregator (Laravel 13 + MongoDB / Redis / Cassandra / Neo4j)  
 **Mục đích:** Tổng hợp toàn bộ tính năng, quy trình và luồng dữ liệu để teammates vẽ sơ đồ Use Case (UML), Activity Diagram và Sequence Diagram.
 
 ---
@@ -191,7 +191,7 @@ VietFeed là nền tảng tổng hợp tin tức tiếng Việt tự động qua
 - **Actor:** User (đã đăng nhập, verified)
 - **Main Flow:**
   1. Truy cập `/bookmarks`.
-  2. Hiển thị grid các bài đã bookmark (lấy từ bảng `bookmarks`, eager load `article.source`, `article.category`).
+  2. Hiển thị grid các bài đã bookmark (lấy từ collection `bookmarks` trên MongoDB, kèm thông tin `article.source`, `article.category`).
 
 #### UC-I3: Boost / Bỏ boost Bài viết
 - **Actor:** User (đã đăng nhập)
@@ -236,7 +236,7 @@ VietFeed là nền tảng tổng hợp tin tức tiếng Việt tự động qua
   1. Sau khi đăng ký, redirect `/onboarding/interests`.
   2. Hiển thị danh sách Category đang active.
   3. User chọn 1 hoặc nhiều chủ đề.
-  4. POST `/onboarding/interests` → sync pivot bảng `category_user`.
+  4. POST `/onboarding/interests` → cập nhật mảng `favorite_category_ids` trong document `users` (MongoDB).
   5. Redirect về Home.
 - **Ghi chú:** Nếu User chưa chọn sở thích, Home vẫn hiển thị tất cả bài viết.
 
@@ -245,7 +245,7 @@ VietFeed là nền tảng tổng hợp tin tức tiếng Việt tự động qua
 - **Main Flow:**
   1. Truy cập Profile → tab Preferences.
   2. Chọn/bỏ chọn favorite categories.
-  3. PUT `/profile/preferences` → sync `category_user`.
+  3. PUT `/profile/preferences` → cập nhật `favorite_category_ids` trên document `users` (MongoDB).
   4. Feed trang chủ được cá nhân hóa lại ngay lần load sau.
 
 #### UC-P3: Xem Reading Pass (Giới hạn đọc miễn phí)
@@ -324,7 +324,7 @@ VietFeed là nền tảng tổng hợp tin tức tiếng Việt tự động qua
   3. **Test RSS:** Chọn nguồn → POST `/admin/sources/{source}/test`. Hệ thống chạy `FeedIngestionService::testSource()`, trả kết quả: HTTP status, số items, valid items, missing images, sample items, lỗi nếu có.
   4. **Retry Fetch:** Chọn nguồn lỗi → POST `/admin/sources/{source}/retry`. Dispatch `FetchSourceFeedJob` vào queue.
   5. **Toggle Active:** PATCH `/admin/sources/{source}/toggle-active` — bật/tắt nguồn.
-  6. **View Logs:** Xem lịch sử fetch (`source_fetch_logs`) của từng nguồn.
+  6. **View Logs:** Xem lịch sử fetch của từng nguồn (lưu append-only trên Cassandra `source_fetch_history_by_source` / `source_fetch_history_global`).
 
 #### UC-AD4: Quản lý Chủ đề (Categories) — CRUD
 - **Actor:** Admin
@@ -390,7 +390,7 @@ VietFeed là nền tảng tổng hợp tin tức tiếng Việt tự động qua
 - **Main Flow:**
   1. Stripe gửi webhook events (checkout.session.completed, invoice.paid, v.v.).
   2. Hệ thống xác thực signature Stripe.
-  3. Cập nhật bảng `subscriptions` (Laravel Cashier): `stripe_status`, `type = pro`.
+  3. Cập nhật collection `subscriptions` trên MongoDB (Stripe-to-MongoDB projection, không dùng Laravel Cashier SQL): `stripe_status`, `type = pro`.
   4. User `isPro()` được cập nhật real-time.
 
 ---
@@ -434,7 +434,7 @@ VietFeed là nền tảng tổng hợp tin tức tiếng Việt tự động qua
 [SimpleXML Parse] --> [Image Extraction] --> [Article::updateOrCreate]
                                     |
                                     v
-                              [MySQL Database]
+                   [MongoDB (+ Redis / Cassandra / Neo4j)]
                                     |
                     +---------------+---------------+
                     |               |               |
@@ -464,8 +464,8 @@ Nên vẽ activity diagram cho:
 - **System: Fetch Feeds (loop qua sources, try/catch, updateOrCreate)**
 
 ### 6.3 Sequence Diagram (tùy chọn, nếu cần)
-- **Bookmark Toggle:** User → Browser → `BookmarkController::toggle` → `bookmarks` table → JSON response → UI update.
-- **Stripe Checkout:** User → `BillingController::checkout` → Stripe API → Webhook → Cashier/DB → Redirect.
+- **Bookmark Toggle:** User → Browser → `BookmarkController::toggle` → MongoDB `bookmarks` (+ Redis Stream → Cassandra) → JSON response → UI update.
+- **Stripe Checkout:** User → `BillingController::checkout` → Stripe API → Webhook → MongoDB `subscriptions` projection → Redirect.
 
 ---
 

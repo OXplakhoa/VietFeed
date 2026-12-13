@@ -26,6 +26,7 @@ class TickerService
         }
 
         $bak = Cache::get("{$key}.bak");
+
         return $bak ? array_merge($bak, ['stale' => true]) : null;
     }
 
@@ -34,7 +35,7 @@ class TickerService
     {
         return [
             'usd' => $this->fetchMetric('ticker.usd.v1', 6 * 3600, fn () => $this->buildUsd()),
-            'sjc' => $this->fetchMetric('ticker.sjc.v1', 5 * 60,   fn () => $this->buildSjc()),
+            'sjc' => $this->fetchMetric('ticker.sjc.v1', 5 * 60, fn () => $this->buildSjc()),
         ];
     }
 
@@ -55,53 +56,59 @@ class TickerService
         if ($fresh !== null) {
             Cache::put($key, $fresh, $ttlSecs);
             Cache::put("{$key}.bak", $fresh, 86400);
+
             return $fresh;
         }
 
         // Upstream failed — serve stale .bak if available; don't cache the stale
         // result so the next poll retries fresh instead of serving stale for full TTL
         $bak = Cache::get("{$key}.bak");
+
         return $bak ? array_merge($bak, ['stale' => true]) : null;
     }
 
     private function buildUsd(): ?array
     {
         $apiKey = config('services.exchangerate.key');
-        if (!$apiKey) {
+        if (! $apiKey) {
             Log::warning('Ticker: EXCHANGERATE_API_KEY not configured');
+
             return null;
         }
 
         $response = Http::timeout(8)->get("https://v6.exchangerate-api.com/v6/{$apiKey}/latest/USD");
 
-        if (!$response->ok()) {
+        if (! $response->ok()) {
             Log::warning('Ticker: USD API error', ['status' => $response->status()]);
+
             return null;
         }
 
         $rate = (int) round($response->json('conversion_rates.VND', 0));
-        if (!$rate) return null;
+        if (! $rate) {
+            return null;
+        }
 
         // Build rolling 20-point history ourselves (API only gives current rate)
-        $history   = Cache::get('ticker.usd.history.v1', []);
+        $history = Cache::get('ticker.usd.history.v1', []);
         $history[] = $rate;
         if (count($history) > 20) {
             $history = array_slice($history, -20);
         }
         Cache::put('ticker.usd.history.v1', $history, now()->addDays(30));
 
-        $prev     = count($history) >= 2 ? $history[count($history) - 2] : $rate;
+        $prev = count($history) >= 2 ? $history[count($history) - 2] : $rate;
         $deltaPct = $prev > 0 ? round(($rate - $prev) / $prev * 100, 4) : 0;
-        $trend    = count($history) < 2 ? 'up' : ($history[0] <= $rate ? 'up' : 'down');
+        $trend = count($history) < 2 ? 'up' : ($history[0] <= $rate ? 'up' : 'down');
 
         return [
-            'value'      => $rate,
-            'delta_pct'  => $deltaPct,
-            'trend'      => $trend,
-            'history'    => array_values($history),
+            'value' => $rate,
+            'delta_pct' => $deltaPct,
+            'trend' => $trend,
+            'history' => array_values($history),
             'updated_at' => now()->toIso8601String(),
-            'source'     => 'exchangerate-api',
-            'stale'      => false,
+            'source' => 'exchangerate-api',
+            'stale' => false,
         ];
     }
 
@@ -112,13 +119,16 @@ class TickerService
             'days' => 7,
         ]);
 
-        if (!$response->ok()) {
+        if (! $response->ok()) {
             Log::warning('Ticker: SJC API error', ['status' => $response->status()]);
+
             return null;
         }
 
         $raw = $response->json('history', []);
-        if (empty($raw)) return null;
+        if (empty($raw)) {
+            return null;
+        }
 
         $sorted = collect($raw)
             ->sortBy('date')
@@ -131,36 +141,40 @@ class TickerService
             ->values()
             ->toArray();
 
-        if (empty($allSells)) return null;
+        if (empty($allSells)) {
+            return null;
+        }
 
-        $history      = $this->downsample($allSells, 20);
-        $latest       = end($history);
-        $prev         = count($history) >= 2 ? $history[count($history) - 2] : $latest;
-        $deltaPct     = $prev > 0 ? round(($latest - $prev) / $prev * 100, 4) : 0;
-        $trend        = $history[0] <= $latest ? 'up' : 'down';
-        $latestEntry  = end($sorted);
-        $buy          = (int) ($latestEntry['prices']['SJL1L10']['buy']  ?? 0);
-        $sell         = (int) ($latestEntry['prices']['SJL1L10']['sell'] ?? 0);
+        $history = $this->downsample($allSells, 20);
+        $latest = end($history);
+        $prev = count($history) >= 2 ? $history[count($history) - 2] : $latest;
+        $deltaPct = $prev > 0 ? round(($latest - $prev) / $prev * 100, 4) : 0;
+        $trend = $history[0] <= $latest ? 'up' : 'down';
+        $latestEntry = end($sorted);
+        $buy = (int) ($latestEntry['prices']['SJL1L10']['buy'] ?? 0);
+        $sell = (int) ($latestEntry['prices']['SJL1L10']['sell'] ?? 0);
 
         return [
-            'buy'        => $buy,
-            'sell'       => $sell,
-            'delta_pct'  => $deltaPct,
-            'trend'      => $trend,
-            'history'    => $history,
+            'buy' => $buy,
+            'sell' => $sell,
+            'delta_pct' => $deltaPct,
+            'trend' => $trend,
+            'history' => $history,
             'updated_at' => now()->toIso8601String(),
-            'source'     => 'vang.today',
-            'stale'      => false,
+            'source' => 'vang.today',
+            'stale' => false,
         ];
     }
 
     private function downsample(array $values, int $target): array
     {
         $n = count($values);
-        if ($n <= $target) return $values;
+        if ($n <= $target) {
+            return $values;
+        }
 
         $result = [];
-        $step   = ($n - 1) / ($target - 1);
+        $step = ($n - 1) / ($target - 1);
         for ($i = 0; $i < $target; $i++) {
             $result[] = $values[(int) round($i * $step)];
         }
