@@ -207,8 +207,12 @@ class FeedIngestionService
             return max(1, (int) $value);
         }
 
+        if (is_numeric($value)) {
+            return null;
+        }
+
         try {
-            $until = Carbon::parse($value);
+            $until = Carbon::parse($value, 'UTC');
 
             return max(1, (int) ceil(now()->diffInSeconds($until, false)));
         } catch (\Throwable) {

@@ -39,7 +39,7 @@ class FetchSourceFeedJob implements ShouldQueue
         } catch (FeedFetchException $e) {
             if ($e->retryable) {
                 if ($e->retryAfterSeconds !== null && $this->attempts() < $this->tries) {
-                    $this->release(min($e->retryAfterSeconds, 3600));
+                    $this->release(max(1, min($e->retryAfterSeconds, 3600)));
 
                     return;
                 }
