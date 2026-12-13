@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Content\ArticleCounts;
+use App\Content\Edition;
 use App\Content\PublisherPreferences;
+use App\Jobs\MeasureReadingTime;
 use App\Models\Article;
+use App\Models\ArticleText;
 use App\Models\Category;
 use App\Models\Source;
 use App\Models\Story;
@@ -166,6 +169,25 @@ class ArticleController extends Controller
         $viewerCanReport = $user?->canReport() ?? false;
         $viewerIsPro = $user?->isPro() ?? false;
 
+        $articleText = null;
+        if ($canAccessArticle) {
+            $articleText = ArticleText::find((string) $article->id);
+
+            if ($articleText === null) {
+                try {
+                    MeasureReadingTime::dispatch((string) $article->id);
+                } catch (Throwable) {
+                    // Best-effort lazy fill: never fail page rendering if the queue is unavailable.
+                }
+            }
+        }
+
+        $articleLang = match ($article->source?->edition) {
+            Edition::NHAT_BAN => 'ja',
+            Edition::QUOC_TE => 'en',
+            default => 'vi',
+        };
+
         $studyItem = null;
         $studyWords = collect();
         if ($viewerIsPro && $canAccessArticle) {
@@ -193,9 +215,10 @@ class ArticleController extends Controller
             }
         }
 
-        View::share('needsJaFonts', $studyItem?->lang === 'ja');
+        $hasReadyArticleText = $canAccessArticle && ($articleText?->isReady() ?? false);
+        View::share('needsJaFonts', $studyItem?->lang === 'ja' || ($hasReadyArticleText && $articleLang === 'ja'));
 
-        return view('articles.show', compact('article', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'viewerIsPro', 'studyItem', 'studyWords', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
+        return view('articles.show', compact('article', 'articleText', 'articleLang', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'viewerIsPro', 'studyItem', 'studyWords', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
     }
 
     /** One recent article per other publisher (story siblings first, then BM25-related), at most 4. */

@@ -60,8 +60,9 @@ class NoSqlRuntimeTest extends TestCase
     public function test_migrations_are_recorded_in_the_mongodb_migrations_collection(): void
     {
         $files = collect(glob(database_path('migrations/*.php')))->map(fn ($path) => basename($path, '.php'))->sort()->values()->all();
-        $this->assertCount(14, $files);
+        $this->assertCount(15, $files);
         $this->assertContains('2026_12_13_000001_create_mongodb_study_lookup_indexes', $files);
+        $this->assertContains('2026_12_13_000002_create_mongodb_article_text_indexes', $files);
         $this->assertContains('2026_12_11_000001_create_mongodb_article_read_indexes', $files);
         $this->assertContains('2026_11_22_000001_create_mongodb_story_brief_indexes', $files);
         $this->assertContains('2026_11_23_000001_create_mongodb_authorization_audit_indexes', $files);

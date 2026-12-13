@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\StudyItem;
+use App\Support\ArticleExtractor;
 use App\Support\StudyText;
 use Dom\HTMLDocument;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -188,34 +189,7 @@ class FetchStudyText implements ShouldBeUnique, ShouldQueue
             (array) config('study.fallback_selectors', ['main', 'article']),
         ))));
 
-        $minChars = max(1, (int) config('study.min_paragraph_chars', 20));
-        $paragraphs = [];
-
-        foreach ($selectors as $selector) {
-            $container = $doc->querySelector((string) $selector);
-            if ($container === null) {
-                continue;
-            }
-
-            $rawParagraphs = [];
-            foreach ($container->querySelectorAll('p') as $paragraph) {
-                if ($paragraph->closest('nav, footer, aside, header, figure, figcaption, ul, ol, script, style, noscript') !== null) {
-                    continue;
-                }
-
-                $text = trim((string) preg_replace('/[\p{Z}\s]+/u', ' ', (string) $paragraph->textContent));
-                if (mb_strlen($text, 'UTF-8') >= $minChars) {
-                    $rawParagraphs[] = $text;
-                }
-            }
-
-            $cleaned = StudyText::clean($rawParagraphs);
-            if ($cleaned !== []) {
-                $paragraphs = $cleaned;
-
-                break;
-            }
-        }
+        $paragraphs = ArticleExtractor::paragraphs($doc, $selectors);
 
         if ($paragraphs === []) {
             $this->markFailed($item);

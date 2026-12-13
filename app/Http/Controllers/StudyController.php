@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\FetchStudyText;
 use App\Models\Article;
+use App\Models\ArticleText;
 use App\Models\StudyItem;
 use App\Models\StudyWord;
 use App\Study\LookupCapExceededException;
@@ -48,6 +49,51 @@ class StudyController extends Controller
             $existing = StudyItem::where('user_id', $userId)
                 ->where('source_url', $sourceUrl)
                 ->first();
+        }
+
+        $articleText = ArticleText::find((string) $article->id);
+
+        if ($articleText !== null && $articleText->isReady()) {
+            if (
+                $existing !== null
+                && $existing->status === StudyItem::STATUS_READY
+                && $existing->origin === StudyItem::ORIGIN_CAPTURE
+            ) {
+                if ($existing->article_id === null) {
+                    $existing->update(['article_id' => (string) $article->id]);
+                }
+
+                return redirect()->to($articleUrl);
+            }
+
+            $paragraphs = StudyText::clean($articleText->paragraphs);
+            if ($paragraphs !== []) {
+                $lang = StudyText::detectLang(array_merge([$title], $paragraphs), $edition);
+
+                if ($existing !== null) {
+                    $existing->update([
+                        'article_id' => (string) $article->id,
+                        'title' => $title,
+                        'lang' => $lang,
+                        'paragraphs' => $paragraphs,
+                        'origin' => StudyItem::ORIGIN_FETCH,
+                        'status' => StudyItem::STATUS_READY,
+                    ]);
+                } else {
+                    StudyItem::create([
+                        'user_id' => $userId,
+                        'article_id' => (string) $article->id,
+                        'source_url' => $sourceUrl,
+                        'title' => $title,
+                        'lang' => $lang,
+                        'paragraphs' => $paragraphs,
+                        'origin' => StudyItem::ORIGIN_FETCH,
+                        'status' => StudyItem::STATUS_READY,
+                    ]);
+                }
+
+                return redirect()->to($articleUrl);
+            }
         }
 
         if (StudyText::allowedFetchHost($sourceUrl) !== null) {

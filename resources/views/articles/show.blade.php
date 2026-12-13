@@ -19,6 +19,11 @@
             && $studyItem->status === \App\Models\StudyItem::STATUS_READY
             && ! $studyItem->needsCaptureFromSource()
             && ! empty($studyItem->paragraphs);
+        $showingArticleFullText = $canAccessArticle
+            && ! $showingStudyFullText
+            && isset($articleText)
+            && $articleText !== null
+            && $articleText->isReady();
     @endphp
 
     <div class="container-xl py-4">
@@ -88,8 +93,19 @@
                     </figure>
                 @endif
 
-                {{-- Description --}}
-                @if($article->description && ! $showingStudyFullText)
+                {{-- Full Text or Description --}}
+                @if($showingArticleFullText)
+                    <div class="vf-article-body" lang="{{ $articleLang ?? 'vi' }}">
+                        @foreach($articleText->paragraphs as $paragraph)
+                            <p>{{ $paragraph }}</p>
+                        @endforeach
+                    </div>
+                    <p class="vf-article-source">
+                        <a href="{{ $article->original_url }}" target="_blank" rel="noopener">
+                            {{ __('Nguồn: :source', ['source' => $article->publisher_name ?: $article->source_name]) }}
+                        </a>
+                    </p>
+                @elseif($article->description && ! $showingStudyFullText)
                     <div class="vf-article-body"{!! $article->langAttr() !!}>
                         {!! nl2br(e($article->description)) !!}
                     </div>
