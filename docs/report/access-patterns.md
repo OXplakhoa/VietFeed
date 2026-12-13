@@ -4,6 +4,8 @@
 > **Chương 5 Truy vấn trên GUI Tool** của template SRS/SDS. Mọi tên collection, bảng CQL, nhãn
 > Neo4j và key Redis dưới đây lấy từ code đang chạy, không phải bản thiết kế dự kiến.
 >
+> NFR, 3V, backup/restore và test case: [`nfr-backup-tests.md`](nfr-backup-tests.md).
+>
 > Câu lệnh nằm trong [`scripts/nosql/`](../../scripts/nosql/). **Chỉ chạy trên môi trường dev
 > local** (Mongo `vietfeed`, keyspace `vietfeed`, Redis DB 2), không chạy trên production.
 
