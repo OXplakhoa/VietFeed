@@ -13,7 +13,7 @@ use Tests\TestCase;
 // Gate 2 spike (GitHub #2): pure-PHP CQL via mroosz/php-cassandra against the
 // T1 single-node container. Container-backed; NOT in phpunit suites, run with:
 //   vendor/bin/phpunit tests/Integration/CassandraSpikeTest.php
-// Requires cassandra healthy (`./scripts/nosql-health.sh`).
+// Requires cassandra healthy (`./scripts/nosql/health.sh`).
 class CassandraSpikeTest extends TestCase
 {
     private const KEYSPACE = 'vietfeed_test';

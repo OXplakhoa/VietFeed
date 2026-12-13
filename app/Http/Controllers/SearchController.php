@@ -25,13 +25,16 @@ class SearchController extends Controller
 
     private const COMPARE_K = 10;
 
+    private const LIVE_LIMIT = 6;
+
     public function index(Request $request, RankedSearchClient $ranked)
     {
         $q = trim($request->get('q', ''));
         $articles = collect();
         // Feature flag off: the page behaves exactly like the old LIKE search.
-        // Japanese queries also stay on LIKE: the ranked index has no Japanese tokenizer yet.
-        $rankable = $ranked->enabled() && ! preg_match('/[\p{Hiragana}\p{Katakana}\p{Han}]/u', $q);
+        // Japanese is indexed as kanji/katakana bigrams; hiragana is not indexed, so a
+        // query written only in hiragana (and nothing else) stays on LIKE.
+        $rankable = $ranked->enabled() && ! self::hiraganaOnly($q);
         $requested = $rankable ? $request->get('ranker', 'bm25') : 'like';
         $ranker = array_key_exists($requested, self::RANKERS) ? $requested : 'like';
         $compare = $rankable && $request->boolean('compare');
@@ -39,11 +42,14 @@ class SearchController extends Controller
         $tookMs = null;
         $fallback = false;
         $columns = [];
+        // Words to highlight in results: the query itself, plus what the index matched.
+        $highlight = preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         if (strlen($q) >= 2) {
             if ($compare) {
                 foreach (array_keys(self::RANKERS) as $method) {
                     $columns[$method] = $this->column($q, $method, $ranked);
+                    $highlight = [...$highlight, ...$columns[$method]['terms']];
                 }
                 ArticleCounts::attach(collect($columns)->flatMap(fn ($c) => $c['articles']));
             } else {
@@ -55,6 +61,7 @@ class SearchController extends Controller
                 }
                 if ($result !== null) {
                     $scores = $result['scores'];
+                    $highlight = [...$highlight, ...$result['terms']];
                     $page = LengthAwarePaginator::resolveCurrentPage();
                     $articles = new LengthAwarePaginator(
                         $result['articles']->forPage($page, self::PER_PAGE)->values(),
@@ -86,10 +93,10 @@ class SearchController extends Controller
         return view('search.index', compact(
             'articles', 'q', 'bookmarkedIds', 'boostedIds', 'ranker', 'rankers', 'compare',
             'columns', 'scores', 'tookMs', 'fallback', 'rankedAvailable',
-        ));
+        ) + ['highlight' => array_values(array_unique($highlight))]);
     }
 
-    public function liveSearch(Request $request)
+    public function liveSearch(Request $request, RankedSearchClient $ranked)
     {
         $q = trim($request->get('q', ''));
 
@@ -97,21 +104,41 @@ class SearchController extends Controller
             return response()->json([]);
         }
 
-        $results = Article::whereIn('category_id', Category::active()->pluck('id'))
-            ->whereIn('source_id', Source::active()->pluck('id'))
-            ->where('title', 'LIKE', "%{$q}%")
-            ->with('category')
-            ->latest('published_at')
-            ->take(6)
-            ->get(['id', 'title', 'slug', 'image_url', 'published_at', 'category_id']);
+        // Ranked first (unaccented "gia vang" finds "Giá vàng"), then LIKE on titles fills
+        // the rest, which also covers a word that is still being typed.
+        $items = collect();
+        $terms = preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($ranked->enabled() && ! self::hiraganaOnly($q)) {
+            $result = $ranked->search($q, 'bm25', self::LIVE_LIMIT * 2);
+            if ($result !== null) {
+                $items = OrderedArticles::load(array_column($result['results'], 'doc_id'))->take(self::LIVE_LIMIT);
+                $terms = [...$terms, ...$result['terms']];
+            }
+        }
+        if ($items->count() < self::LIVE_LIMIT) {
+            $items = $items->concat(Article::with('category')
+                ->whereIn('category_id', Category::active()->pluck('id'))
+                ->whereIn('source_id', Source::active()->pluck('id'))
+                ->whereNotIn('id', $items->pluck('id')->all())
+                ->where('title', 'LIKE', "%{$q}%")
+                ->latest('published_at')
+                ->take(self::LIVE_LIMIT - $items->count())
+                ->get(['id', 'title', 'slug', 'image_url', 'published_at', 'category_id']));
+        }
 
-        return response()->json($results->map(fn ($a) => [
+        return response()->json($items->map(fn ($a) => [
             'title' => $a->title,
             'url' => route('articles.show', $a->slug),
             'image' => $a->image_url,
             'category' => $a->category ? __($a->category->name) : null,
             'date' => $a->published_at?->diffForHumans(),
-        ]));
+        ])->values())->header('X-Search-Terms', rawurlencode(json_encode(array_values(array_unique($terms)), JSON_UNESCAPED_UNICODE)));
+    }
+
+    /** Hiragana is not indexed (Japanese is indexed as kanji/katakana bigrams). */
+    private static function hiraganaOnly(string $q): bool
+    {
+        return preg_match('/\p{Hiragana}/u', $q) && ! preg_match('/[^\p{Hiragana}\s\p{P}ー]/u', $q);
     }
 
     /** The original search: LIKE on title/description, newest first, active sources and categories only. */
@@ -130,7 +157,7 @@ class SearchController extends Controller
     /**
      * Ranked ids from the service, loaded from Mongo in service order, active sources/categories only.
      *
-     * @return array{articles: Collection, scores: array<string, float>}|null null when the service is unavailable
+     * @return array{articles: Collection, scores: array<string, float>, terms: list<string>}|null null when the service is unavailable
      */
     private function rankedArticles(string $q, string $ranker, int $k, RankedSearchClient $ranked): ?array
     {
@@ -140,7 +167,7 @@ class SearchController extends Controller
         }
         $scores = collect($response['results'])->pluck('score', 'doc_id')->all();
 
-        return ['articles' => OrderedArticles::load(array_keys($scores)), 'scores' => $scores];
+        return ['articles' => OrderedArticles::load(array_keys($scores)), 'scores' => $scores, 'terms' => $response['terms'] ?? []];
     }
 
     /** @return array{articles: Collection, scores: array<string, float>, took_ms: float, fallback: bool} */
@@ -155,6 +182,7 @@ class SearchController extends Controller
         return [
             'articles' => $articles,
             'scores' => $result['scores'] ?? [],
+            'terms' => $result['terms'] ?? [],
             'took_ms' => round((microtime(true) - $started) * 1000, 1),
             'fallback' => $method !== 'like' && $result === null,
         ];

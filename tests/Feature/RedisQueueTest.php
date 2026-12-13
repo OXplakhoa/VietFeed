@@ -23,7 +23,7 @@ use Tests\TestCase;
 // Gate 5.2 spike (GitHub #14): cache + queue on live Redis (CACHE_STORE=redis,
 // QUEUE_CONNECTION=redis). Live-redis exception inside the suite (everything else
 // uses array/sync fakes per phpunit.xml): requires compose redis healthy
-// (`./scripts/nosql-health.sh`). Isolation: redis `default` + `cache` connections
+// (`./scripts/nosql/health.sh`). Isolation: redis `default` + `cache` connections
 // on DB 15 (dev uses DB 0/1), flushed in tearDown — never touches dev data.
 // NO Queue::fake here by design (it would mask real dispatch failures). Run with:
 //   vendor/bin/phpunit tests/Feature/RedisQueueTest.php

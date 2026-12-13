@@ -6,6 +6,7 @@ use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\CheckUserSanction;
 use App\Http\Middleware\EnforceAccountDeletion;
 use App\Http\Middleware\EnsureEmailIsVerified;
+use App\Http\Middleware\EnsureUserIsPro;
 use App\Http\Middleware\SetLocaleFromEdition;
 use App\Http\Middleware\TrackUserSession;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => AdminMiddleware::class,
             'verified' => EnsureEmailIsVerified::class,
             'sanction' => CheckUserSanction::class,
+            'pro' => EnsureUserIsPro::class,
         ]);
 
         $middleware->validateCsrfTokens(except: ['stripe/webhook']);

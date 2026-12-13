@@ -103,6 +103,62 @@
     @endif
 </section>
 
+@php
+    $levelLabels = ['primary' => 'Ưu tiên', 'extra' => 'Thêm', '' => 'Bình thường', 'hidden' => 'Ẩn'];
+@endphp
+<section class="vf-p-panel" aria-labelledby="publishers-heading">
+    <div class="vf-p-panel__head">
+        <div>
+            <p class="vf-p-eyebrow">Nguồn báo</p>
+            <h2 class="vf-p-heading" id="publishers-heading">Tờ báo bạn tin đọc</h2>
+            <p class="vf-p-lead">
+                <strong>Ưu tiên</strong> tờ báo chính của bạn, chọn <strong>Thêm</strong> cho những tờ bạn muốn đọc kèm. Bài từ các tờ này được đưa lên trước trên trang chủ, nhưng tin lớn từ báo khác vẫn hiện. Chọn <strong>Ẩn</strong> để không thấy một tờ báo nữa.
+            </p>
+        </div>
+    </div>
+
+    @if(session('status') === 'publishers-updated')
+        <div class="vf-p-alert vf-p-alert--ok" role="status">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <span>Đã lưu lựa chọn nguồn báo của bạn.</span>
+        </div>
+    @endif
+
+    @if(empty($publishers))
+        <div class="vf-p-empty">Hiện chưa có tờ báo nào để lựa chọn.</div>
+    @else
+        <form method="POST" action="{{ route('profile.publishers') }}">
+            @csrf @method('PUT')
+            @foreach($publishers as $edition => $rows)
+                <h3 class="vf-p-subheading">{{ \App\Content\Edition::LABELS[$edition] ?? $edition }}</h3>
+                <ul class="vf-p-pubs">
+                    @foreach($rows as $row)
+                        @php $pubId = 'pub-'.\Illuminate\Support\Str::slug($edition.'-'.$row['name']); @endphp
+                        <li class="vf-p-pub">
+                            <span class="vf-p-pub__name" id="{{ $pubId }}">{{ $row['name'] }}</span>
+                            <span class="vf-p-seg" role="radiogroup" aria-labelledby="{{ $pubId }}">
+                                @foreach($levelLabels as $value => $label)
+                                    <label class="vf-p-seg__opt vf-p-seg__opt--{{ $value ?: 'none' }}">
+                                        <input type="radio" name="publishers[{{ $row['name'] }}]" value="{{ $value }}"
+                                               @checked(($row['level'] ?? '') === $value)>
+                                        <span>{{ $label }}</span>
+                                    </label>
+                                @endforeach
+                            </span>
+                        </li>
+                    @endforeach
+                </ul>
+            @endforeach
+
+            <div class="vf-p-actions">
+                <button type="submit" class="vf-p-btn vf-p-btn--primary">
+                    <i class="bi bi-check2" aria-hidden="true"></i>Lưu nguồn báo
+                </button>
+            </div>
+        </form>
+    @endif
+</section>
+
 @php $historyEnabled = $user->readingHistoryEnabled(); @endphp
 <section class="vf-p-panel" aria-labelledby="reading-history-heading">
     <div class="vf-p-panel__head">

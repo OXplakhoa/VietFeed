@@ -30,6 +30,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SanctionAppealController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\StoryController;
+use App\Http\Controllers\StudyController;
 use App\Http\Controllers\TickerController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,7 @@ Route::post('/stripe/webhook', [BillingController::class, 'webhook'])
 
 // ── Public routes ──────────────────────────────────────────────
 Route::get('/', [HomeController::class, 'index'])->middleware('throttle:public-pages')->name('home');
+Route::view('/offline', 'offline')->name('offline');
 Route::get('/moi-nhat', [HomeController::class, 'latest'])->middleware('throttle:public-feed')->name('latest');
 Route::get('/articles', [ArticleController::class, 'index'])->name('articles.index');
 Route::get('/articles/{slug}', [ArticleController::class, 'show'])->name('articles.show');
@@ -122,10 +124,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Profile preferences require verified email because they shape the personalised feed.
     Route::put('/profile/preferences', [ProfileController::class, 'updatePreferences'])->name('profile.preferences');
+    Route::put('/profile/publishers', [ProfileController::class, 'updatePublishers'])->name('profile.publishers');
 
     // Reading history toggle & erase
     Route::patch('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'update'])->name('profile.reading-history.update');
     Route::delete('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'destroy'])->name('profile.reading-history.destroy');
+
+    // Study mode (Pro)
+    Route::middleware('pro')->prefix('hoc')->name('study.')->group(function () {
+        Route::get('/', [StudyController::class, 'index'])->name('index');
+        Route::post('/bai/{article}', [StudyController::class, 'fromArticle'])->middleware('throttle:20,1')->name('fromArticle');
+        Route::get('/dan', [StudyController::class, 'paste'])->name('paste');
+        Route::post('/dan', [StudyController::class, 'storePaste'])->middleware('throttle:20,1')->name('paste.store');
+        Route::get('/nhan', [StudyController::class, 'capture'])->name('capture');
+        Route::post('/nhan', [StudyController::class, 'storeCapture'])->middleware('throttle:20,1')->name('capture.store');
+        Route::get('/{item}', [StudyController::class, 'show'])->whereUuid('item')->name('show');
+        Route::post('/{item}/tra', [StudyController::class, 'lookup'])->whereUuid('item')->middleware('throttle:60,1')->name('lookup');
+        Route::post('/{item}/tu', [StudyController::class, 'saveWord'])->whereUuid('item')->middleware('throttle:60,1')->name('words.store');
+        Route::delete('/{item}', [StudyController::class, 'destroy'])->whereUuid('item')->name('destroy');
+    });
 });
 
 // ── Admin routes ───────────────────────────────────────────────

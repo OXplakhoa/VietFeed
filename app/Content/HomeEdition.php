@@ -173,6 +173,7 @@ class HomeEdition
                 return [
                     'id' => (string) $article->getKey(),
                     'category_id' => (string) $article->category_id,
+                    'source_id' => (string) $article->source_id,
                     'score' => (($bmCounts[$article->getKey()] ?? 0) * 5)
                         + (($cmCounts[$article->getKey()] ?? 0) * 2)
                         + (($catalog['sources'][$article->source_id]['prestige'] ?? 3) * 4)
@@ -198,9 +199,10 @@ class HomeEdition
         $morning = $this->buildMorningPool($catalog['sources'], $latest, $leadId);
         $categoryRows = $this->buildCategoryRows($catalog['categories'], $byCategory, $latest, $leadId);
 
-        $recent = $active()->where('published_at', '>=', now()->subHours(72))->get(['_id', 'published_at'])
+        $recent = $active()->where('published_at', '>=', now()->subHours(72))->get(['_id', 'published_at', 'source_id'])
             ->map(fn ($a) => [
                 'id' => (string) $a->getKey(),
+                'source_id' => (string) $a->source_id,
                 'at' => $a->published_at?->timestamp ?? 0,
                 'boosts' => (int) ($boostCounts[$a->getKey()] ?? 0),
             ]);
@@ -216,8 +218,29 @@ class HomeEdition
             $trending = array_merge($trending, array_slice(array_values(array_diff($latestIds, $trending)), 0, 5 - count($trending)));
         }
 
+        // Publisher of every candidate id, so per-reader publisher preferences can
+        // re-rank this shared list without another query (PublisherPreferences).
+        $sourceOf = $rankedAll->pluck('source_id', 'id')->all()
+            + array_column($latest, 'source_id', 'id')
+            + $recent->pluck('source_id', 'id')->all();
+        $candidates = array_unique(array_merge(
+            array_column($ranked, 'id'),
+            $trending,
+            ...array_map(fn ($rows) => array_column($rows, 'id'), array_values($byCategory)),
+            ...array_values($categoryRows),
+            ...array_map(fn ($entry) => $entry['ids'], $morning),
+        ));
+        $publishers = [];
+        foreach ($candidates as $id) {
+            $name = $catalog['sources'][$sourceOf[$id] ?? '']['name'] ?? null;
+            if ($name !== null) {
+                $publishers[$id] = Source::publisherOf($name);
+            }
+        }
+
         return [
             'categories' => $catalog['categories'],
+            'publishers' => $publishers,
             'lead' => $leadId,
             'ranked' => $ranked,
             'byCategory' => $byCategory,

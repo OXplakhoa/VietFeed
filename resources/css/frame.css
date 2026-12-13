@@ -141,6 +141,9 @@
 /* ── Masthead ────────────────────────────────────────────────────── */
 .vf-mast {
     position: relative;
+    /* Above the page body (cards and photos use z-index 1-5), so the account menu is never covered;
+       below the compact bar (1030) and the search panel. */
+    z-index: 20;
     background: var(--bg);
     padding-top: max(10px, env(safe-area-inset-top));
 }
@@ -267,6 +270,42 @@
     text-underline-offset: 5px;
 }
 .vf-edition__opt:focus-visible { outline: 2px solid var(--text); outline-offset: -6px; }
+/* With JS, one underline slides between options instead of jumping. */
+.vf-edition { position: relative; }
+.vf-edition__ind {
+    position: absolute;
+    left: 0;
+    bottom: 9px;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 2px;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 320ms cubic-bezier(.2, .8, .2, 1), width 320ms cubic-bezier(.2, .8, .2, 1), opacity 150ms;
+}
+.vf-edition__ind.is-ready { opacity: 1; }
+.vf-edition__ind.is-still { transition: none; }
+html.js .vf-edition__opt.is-on { text-decoration: none; }
+html.js .vf-edition__opt { transition: color 200ms var(--ease); }
+/* While the new edition loads: content steps back, a thin bar runs on top. */
+#vf-main { transition: opacity 220ms var(--ease), filter 220ms var(--ease); }
+html.vf-switching #vf-main { opacity: .35; filter: saturate(.6); pointer-events: none; }
+html.vf-switching::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 2px;
+    z-index: 2000;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    background-size: 40% 100%;
+    background-repeat: no-repeat;
+    animation: vf-switch-bar 900ms linear infinite;
+}
+@keyframes vf-switch-bar { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .vf-edition__ind, #vf-main { transition: none; }
+    html.vf-switching::before { animation: none; background: var(--accent); }
+}
 @media (max-width: 767.98px) {
     .vf-edition {
         gap: 0;
@@ -470,6 +509,10 @@ html.vf-search-open { overflow: hidden; }
 
 /* ── Page changes: cross-document View Transitions (progressive) ─── */
 @view-transition { navigation: auto; }
+/* The nameplate stays put across pages (only its words cross-fade, e.g. on a
+   language change); the page body below does the fade/slide. */
+.vf-mast { view-transition-name: vf-mast; }
+::view-transition-group(vf-mast) { animation-duration: 240ms; }
 ::view-transition-old(root) { animation: vf-page-out 160ms var(--ease) both; }
 ::view-transition-new(root) { animation: vf-page-in 260ms var(--ease) 60ms both; }
 @keyframes vf-page-out { to { opacity: 0; } }
@@ -723,4 +766,126 @@ h4[lang="ja"],
     letter-spacing: 0;
     line-height: 1.45;
     font-style: normal;
+}
+
+/* ── Back to top ─────────────────────────────────────────────── */
+.vf-to-top {
+    position: fixed;
+    right: 16px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    z-index: 1040;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    display: grid;
+    place-items: center;
+    font-size: 1.05rem;
+    opacity: 0;
+    transform: translateY(14px) scale(.9);
+    pointer-events: none;
+    transition: opacity .22s var(--ease), transform .32s var(--ease);
+}
+.vf-to-top.is-on { opacity: 1; transform: none; pointer-events: auto; }
+.vf-to-top:active { transform: scale(.92); }
+@media (hover: hover) and (pointer: fine) {
+    .vf-to-top:hover { color: var(--accent); border-color: var(--accent); }
+}
+
+/* ── Touch: bigger hit areas for small inline links, press feedback ── */
+@media (pointer: coarse) {
+    .vf-meta__tag,
+    .breadcrumb-item a,
+    .vf-article-kicker { position: relative; }
+    .vf-meta__tag::after,
+    .breadcrumb-item a::after,
+    .vf-article-kicker::after {
+        content: '';
+        position: absolute;
+        inset: -12px -6px;
+    }
+    .vf-card,
+    .vf-btn,
+    .btn { transition: transform .18s var(--ease); }
+    .vf-card:active { transform: scale(.985); }
+    .vf-btn:active,
+    .btn:active { transform: scale(.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vf-to-top { transition: opacity .15s linear; transform: none; }
+    .vf-card:active, .vf-btn:active, .btn:active, .vf-to-top:active { transform: none; }
+}
+
+/* ── Connection notice ───────────────────────────────────────── */
+.vf-net {
+    position: fixed;
+    left: 50%;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    z-index: 1090;
+    max-width: calc(100vw - 32px);
+    padding: 9px 16px;
+    border-radius: 999px;
+    background: #1f7a4d;
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 500;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .25);
+    opacity: 0;
+    transform: translate(-50%, -16px);
+    pointer-events: none;
+    transition: opacity .25s var(--ease), transform .35s var(--ease);
+}
+.vf-net.is-offline { background: #2a2a32; }
+.vf-net.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── Install hint ────────────────────────────────────────────── */
+.vf-install {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 1045;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 12px 12px 14px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity .3s var(--ease), transform .45s var(--ease);
+}
+.vf-install.is-on { opacity: 1; transform: none; }
+.vf-install img { border-radius: 11px; flex: none; }
+.vf-install__txt { flex: 1; min-width: 0; line-height: 1.35; }
+.vf-install__txt strong { display: block; font-size: .95rem; }
+.vf-install__txt span { display: block; font-size: .8rem; color: var(--text-muted); }
+.vf-install__act { display: flex; gap: 6px; flex: none; }
+.vf-install button {
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: .85rem;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+}
+.vf-install .vf-install__go { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (min-width: 768px) {
+    .vf-install { left: auto; right: 24px; bottom: 24px; width: 420px; }
+}
+body:has(.vf-install.is-on) .vf-to-top { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+
+@media (prefers-reduced-motion: reduce) {
+    .vf-net, .vf-install { transition: opacity .15s linear; transform: none; }
+    .vf-net.is-on { transform: translate(-50%, 0); }
+    .vf-net { transform: translate(-50%, 0); }
 }

@@ -7,6 +7,17 @@ return [
         'thanhnien.vn' => 'div.detail-content',
         'vietnamnet.vn' => 'div.maincontent',
         'dantri.com.vn' => 'article',
+        'bbc.co.uk' => 'article',
+        'bbc.com' => 'article',
+        'theguardian.com' => 'div[data-gu-name=body]',
+        'jiji.com' => 'div.ArticleText',
+    ],
+
+    'excluded_paths' => [
+        'bbc.co.uk' => ['/videos/', '/iplayer/', '/sounds/', '/live/', '/av/'],
+        'bbc.com' => ['/videos/', '/iplayer/', '/sounds/', '/live/', '/av/'],
+        'theguardian.com' => ['/live/', '/video/', '/audio/', '/gallery/'],
+        'dantri.com.vn' => ['/dt360/'],
     ],
 
     'fallback_selectors' => [

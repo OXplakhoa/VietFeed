@@ -30,7 +30,7 @@ class RankedSearchClient
     }
 
     /**
-     * @return array{results: list<array{doc_id: string, score: float}>, took_ms: float, version: ?string}|null
+     * @return array{results: list<array{doc_id: string, score: float}>, took_ms: float, version: ?string, terms: list<string>}|null
      */
     public function search(string $query, string $ranker, int $k): ?array
     {
@@ -97,6 +97,18 @@ class RankedSearchClient
             }
         }
 
-        return ['results' => $results, 'took_ms' => (float) ($body['took_ms'] ?? 0), 'version' => $body['version'] ?? null];
+        // Terms the index actually matched, for highlighting: accent-restored variants
+        // that carry real weight ("gia vang" -> "giá", "vàng"), pairs as phrases.
+        $weights = is_array($body['expanded_terms'] ?? null) ? $body['expanded_terms'] : [];
+        $terms = $weights === []
+            ? (array) ($body['query_terms'] ?? [])
+            : array_keys(array_filter($weights, fn ($w) => is_numeric($w) && $w >= 0.3));
+        $terms = array_values(array_unique(array_map(
+            fn ($t) => str_replace('_', ' ', (string) $t),
+            array_filter($terms, 'is_string'),
+        )));
+
+        return ['results' => $results, 'took_ms' => (float) ($body['took_ms'] ?? 0), 'version' => $body['version'] ?? null,
+            'terms' => array_slice($terms, 0, 24)];
     }
 }

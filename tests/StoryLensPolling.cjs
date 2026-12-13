@@ -1,7 +1,9 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const source = fs.readFileSync('resources/js/app.js', 'utf8').slice(fs.readFileSync('resources/js/app.js', 'utf8').indexOf('function initStoryLens()'));
+const appJs = fs.readFileSync('resources/js/app.js', 'utf8');
+const i18nHelpers = appJs.slice(0, appJs.indexOf("document.addEventListener('DOMContentLoaded'"));
+const source = i18nHelpers + '\n' + appJs.slice(appJs.indexOf('function initStoryLens()'));
 function fixture(states = ['pending', 'pending'], present = true) {
     const timers = new Map();
     let serial = 0;
@@ -14,7 +16,7 @@ function fixture(states = ['pending', 'pending'], present = true) {
     const document = { hidden: false, getElementById: () => present ? root : null, createElement: () => ({textContent: '', append(...nodes) { this.nodes = nodes; this.textContent = nodes.map(node => typeof node === 'string' ? node : node.textContent).join(''); }}), addEventListener: (name, fn) => { listeners[name] = fn; } };
     let response;
     let calls = 0;
-    const context = vm.createContext({ document, AbortController, setTimeout: (fn, ms) => { timers.set(++serial, { fn, ms }); return serial; }, clearTimeout: id => timers.delete(id), fetch: async () => { calls++; if (response instanceof Error) throw response; return response; } });
+    const context = vm.createContext({ window: {}, document, AbortController, setTimeout: (fn, ms) => { timers.set(++serial, { fn, ms }); return serial; }, clearTimeout: id => timers.delete(id), fetch: async () => { calls++; if (response instanceof Error) throw response; return response; } });
     vm.runInContext(source + '\ninitStoryLens();', context);
     return {
         sections, timers, document, listeners, calls: () => calls,

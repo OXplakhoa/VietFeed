@@ -18,10 +18,10 @@ commands describe the history up to tag `pre-sql-removal`). All services bind
 
 ```bash
 docker compose config                                            # validate
-docker compose up -d && ./scripts/nosql-health.sh --wait 120    # start + health (READY <= 120s)
+docker compose up -d && ./scripts/nosql/health.sh --wait 120    # start + health (READY <= 120s)
 docker compose ps && docker stats --no-stream                    # inspect
 docker compose down                                              # stop (keeps volumes)
-docker compose down -v && docker compose up -d && ./scripts/nosql-health.sh --wait 120  # reset
+docker compose down -v && docker compose up -d && ./scripts/nosql/health.sh --wait 120  # reset
 ```
 
 `seed` for this slice = connectivity proof only (one native write per DB, below);
@@ -29,7 +29,7 @@ no app data is seeded. Cassandra writes belong to the T2 spike.
 
 ## Health
 
-`./scripts/nosql-health.sh [--wait SECS]` prints `READY`/`NOT READY` per DB via
+`./scripts/nosql/health.sh [--wait SECS]` prints `READY`/`NOT READY` per DB via
 native in-container CLIs, exit 0 iff 4/4 READY. It reads creds from shell env,
 then `.env`, then compose dev-defaults.
 
@@ -648,9 +648,9 @@ admin controls, AI and real clustering remain deferred.
 
 ### Gate 6 PR-B: progressive HTTP rendering
 
-Public Story and JSON section routes, admin inspection/retry, and the complete
-seven-step browser failure/recovery walkthrough are documented in
-[StoryLens progressive rendering](../demo/storylens-progressive-rendering.md).
+Public Story and JSON section routes (`/stories/{story}`,
+`/stories/{story}/sections`) and admin inspection/retry (`/admin/processing`)
+are documented in [`docs/API.md`](../API.md).
 Run `vendor/bin/phpunit tests/Feature/StoryPageTest.php` for Mongo/Redis HTTP behavior
 (included in `composer run test`) and
 `vendor/bin/phpunit tests/Integration/StoryPageProjectionsTest.php` for tiny,
@@ -756,8 +756,9 @@ TTL -2 means metadata gone, not a reliable expired-vs-revoked diagnosis. No raw
 credentials should appear in these values. Tests scan **all DB15 keys and dumped
 values**, and capture the flow's logger output, to assert raw-token absence.
 
-See [the curl walkthrough](../demo/api-token-demo.md). Its commands were not
-executed; each HTTP step is mapped there to an automated passing test.
+See [`docs/API.md`](../API.md) for `/api/v1` endpoint specs and `curl` examples,
+and [`tests/Feature/ApiTokensTest.php`](../../tests/Feature/ApiTokensTest.php)
+for automated coverage of each HTTP step.
 
 ### Gate 8 API errors and login limits (review-fix round 1)
 
@@ -797,9 +798,9 @@ Remaining non-billing SQL stores and Redis web sessions are unchanged.
 Migration: `2026_11_17_000001_create_mongodb_billing_indexes.php`. It is safe to
 rerun; it never replaces an existing new customer ID or deletes the legacy ID.
 Mongo's unique index rejects conflicting customer/subscription/event identities.
-Apply just this migration using the Mongo connection before real acceptance;
-see [the billing walkthrough](../demo/billing-demo.md) for the exact command and
-read-only native queries. No dev migration was executed by the worker.
+Apply this migration on the `mongodb` connection before real acceptance (see
+the setup commands in [Gate 9.5 slice 5](#gate-95-slice-5--sql-runtime-removed)).
+No dev migration was executed by the worker.
 
 `User::isPro()` delegates to the gateway: true iff any Mongo subscription is
 `type=pro`, status `active` or `trialing` and `price_id` equal to `STRIPE_PRO_PRICE_ID` (when that is empty, type and status only). Period-end cancellation keeps Pro while
@@ -855,7 +856,7 @@ documents, comment hide/unhide, audit publish and queue sync are idempotent foll
 re-derived from the case/sanction document. `php artisan moderation:repair` finishes
 anything a crash interrupted (stale claims after a 10-minute lease are confirmed if
 the sanction exists, released otherwise). Details and the crash table:
-`.agent/tasks/moderation-nosql/GATE-REPORT-9b.md`.
+`docs/gates/9b-moderation-nosql.md`.
 
 **Queue.** Score = `(pending reporters·4 + severity)·2^32 + (2^32−1 − round start
 seconds)`, read with `ZREVRANGE`: more distinct reporters first, then severity
@@ -985,7 +986,7 @@ This is an offline, rerunnable workflow, not a distributed transaction. Keep
 natural keys fixed until import completes and drain legacy integer-ID RSS jobs
 before cutover. Cache fill races may be stale for up to 300 seconds; bulk writes
 must explicitly invalidate. Repeated active-ID plucks remain a bounded optimization
-opportunity. See `.agent/tasks/sql-cutover-config/GATE-REPORT-9.5-1.md` for command
+opportunity. See `docs/gates/9.5-1-sql-cutover-config.md` for command
 order and evidence. UUIDv5 preservation needs no graph identity remap/rebuild.
 
 ## Gate 9.5 slice 2 — comments on MongoDB
@@ -1500,7 +1501,7 @@ Fresh clone:
 composer install
 cp .env.example .env                             # then fill local store credentials (never commit them)
 php artisan key:generate
-docker compose up -d && ./scripts/nosql-health.sh --wait 120
+docker compose up -d && ./scripts/nosql/health.sh --wait 120
 npm install --ignore-scripts && npm run build
 ```
 
@@ -1539,7 +1540,7 @@ then `php artisan serve` and a smoke of `/`, `/articles`, an article, `/search`,
 `/login`, `/register`, `/forgot-password` (POST: token stored in Redis), admin login, `/admin/{dashboard,
 processing,sources,sources/health,categories,articles,users,reports,comments}`, `/profile`,
 `/profile/reading-pass` and `/bookmarks` — all 200 (details in
-`.agent/tasks/sql-cutover-removal/GATE-REPORT-9.5-5.md`). Never run these commands with the test
+`docs/gates/9.5-5-sql-cutover-removal.md`). Never run these commands with the test
 overrides against dev stores, and never seed dev data from a test shell.
 
 ### Tests

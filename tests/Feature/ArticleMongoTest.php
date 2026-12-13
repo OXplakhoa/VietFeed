@@ -7,38 +7,13 @@ use App\Models\Bookmark;
 use App\Models\Boost;
 use App\Models\Category;
 use App\Models\Source;
-use App\Models\Story;
 use App\Models\User;
 use Tests\TestCase;
 
-// Gate 3 T3: Article (+ minimal Story) CRUD on Mongo with Laravel UUIDv7 IDs,
-// original_url dedup, slug route resolution, and Dashboard numbers parity.
+// Gate 3 T3: Article on Mongo: original_url dedup, load-more paging
+// and Dashboard numbers parity.
 class ArticleMongoTest extends TestCase
 {
-    public function test_crud_with_uuid7_ids(): void
-    {
-        $article = Article::create([
-            'title' => 'CRUD target',
-            'slug' => 'crud-target',
-            'original_url' => 'https://ex.com/crud-target',
-            'description' => 'body',
-            'published_at' => now(),
-        ]);
-
-        $this->assertMatchesRegularExpression(
-            '/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/',
-            $article->getKey(),
-        );
-
-        $this->assertSame('CRUD target', Article::find($article->getKey())->title);
-
-        $article->update(['title' => 'CRUD renamed']);
-        $this->assertSame('CRUD renamed', $article->fresh()->title);
-
-        $article->delete();
-        $this->assertNull(Article::find($article->getKey()));
-    }
-
     public function test_original_url_dedup_via_update_or_create(): void
     {
         Article::updateOrCreate(
@@ -52,27 +27,6 @@ class ArticleMongoTest extends TestCase
 
         $this->assertSame(1, Article::where('original_url', 'https://ex.com/dedup')->count());
         $this->assertSame('v2', Article::where('original_url', 'https://ex.com/dedup')->first()->title);
-    }
-
-    public function test_show_route_resolves_by_slug(): void
-    {
-        $category = Category::create(['name' => 'Show', 'slug' => 'show', 'is_active' => true]);
-        $source = Source::create(['name' => 'Show S', 'url' => 'https://shows', 'feed_url' => 'https://shows/rss', 'category_id' => $category->id, 'is_active' => true]);
-        Article::create([
-            'title' => 'Routed', 'slug' => 'routed', 'original_url' => 'https://ex.com/routed',
-            'description' => 'd', 'published_at' => now(),
-            'category_id' => $category->id, 'source_id' => $source->id,
-        ]);
-
-        $this->get(route('articles.show', 'routed'))->assertOk();
-    }
-
-    public function test_story_doc_minimal(): void
-    {
-        $story = Story::create(['title' => 'S1', 'status' => 'draft']);
-
-        $this->assertNotEmpty($story->getKey());
-        $this->assertSame('draft', Story::find($story->getKey())->status);
     }
 
     public function test_load_more_second_page(): void

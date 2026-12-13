@@ -49,7 +49,8 @@ class RankedSearchTest extends TestCase
     {
         $results = fn (array $ids) => array_map(fn ($id, $i) => ['doc_id' => $id, 'score' => 10 - $i], $ids, array_keys($ids));
         Http::fake([
-            self::URL.'/search*' => Http::response(['results' => $results($searchIds), 'took_ms' => 2.5, 'version' => 'v1']),
+            self::URL.'/search*' => Http::response(['results' => $results($searchIds), 'took_ms' => 2.5, 'version' => 'v1',
+                'expanded_terms' => ['giá' => 0.9, 'già' => 0.01, 'vàng' => 0.8, 'giá_vàng' => 1.0]]),
             self::URL.'/related/*' => Http::response(['results' => $results($relatedIds), 'took_ms' => 1.0, 'version' => 'v1']),
         ]);
     }
@@ -59,13 +60,14 @@ class RankedSearchTest extends TestCase
         // The service ranks the older article first; LIKE would show the newest first.
         $this->fakeService([$this->a['old']->id, $this->a['new']->id]);
 
-        $this->get('/search?q=giá+vàng')->assertOk()
+        $this->get('/search?q=gia+vang')->assertOk()
+            ->assertSee('data-search-highlight=\'["gia","vang","gi\u00e1","v\u00e0ng","gi\u00e1 v\u00e0ng"]\'', false)
             ->assertSeeInOrder(['Giá vàng tuần trước', 'Thị trường sáng nay'])
             ->assertSee('BM25 · điểm 10.000')
             ->assertDontSee('Dịch vụ xếp hạng tạm thời không phản hồi');
 
         Http::assertSent(fn (Request $r) => str_starts_with($r->url(), self::URL.'/search')
-            && $r['q'] === 'giá vàng' && $r['ranker'] === 'bm25' && $r['corpus'] === 'vietfeed');
+            && $r['q'] === 'gia vang' && $r['ranker'] === 'bm25' && $r['corpus'] === 'vietfeed');
     }
 
     public function test_tfidf_ranker_is_forwarded(): void
@@ -75,11 +77,14 @@ class RankedSearchTest extends TestCase
         Http::assertSent(fn (Request $r) => $r['ranker'] === 'tfidf');
     }
 
-    public function test_japanese_query_uses_like_without_calling_the_service(): void
+    public function test_japanese_kanji_query_is_ranked_but_hiragana_only_uses_like(): void
     {
         $this->fakeService([$this->a['old']->id]);
-        $this->get('/search?q='.urlencode('自動運転'))->assertOk();
-        Http::assertNothingSent();
+        $this->get('/search?q='.urlencode('自動運転'))->assertOk()->assertSee('Giá vàng tuần trước');
+        Http::assertSent(fn (Request $r) => $r['q'] === '自動運転');
+
+        $this->get('/search?q='.urlencode('ことし'))->assertOk();
+        Http::assertSentCount(1);
     }
 
     public function test_freshness_boost_is_sent_when_configured(): void
@@ -141,6 +146,18 @@ class RankedSearchTest extends TestCase
             ->assertSee('data-ranker="like"', false)->assertSee('data-ranker="tfidf"', false)->assertSee('data-ranker="bm25"', false)
             ->assertSeeInOrder(['Cũ (LIKE)', 'TF-IDF', 'BM25']);
         Http::assertSentCount(2);
+    }
+
+    public function test_live_search_ranks_first_then_fills_with_title_like(): void
+    {
+        // Ranked hits first, then LIKE title matches the service did not return (newest first).
+        $this->fakeService([$this->a['new']->id]);
+        $response = $this->getJson('/api/live-search?q='.urlencode('Giá'))->assertOk();
+        $this->assertSame(['Thị trường sáng nay', 'Giá xăng giảm', 'Giá vàng tuần trước'], array_column($response->json(), 'title'));
+        $this->assertContains('giá', json_decode(rawurldecode($response->headers->get('X-Search-Terms')), true));
+
+        Http::fake([self::URL.'/*' => Http::failedConnection()]);
+        $this->assertSame(['Giá xăng giảm', 'Giá vàng tuần trước'], array_column($this->getJson('/api/live-search?q='.urlencode('Giá'))->json(), 'title'));
     }
 
     public function test_related_articles_use_service_order(): void

@@ -1786,9 +1786,17 @@ main nav:has(.pagination) > div {
     .vf-auth-card {
         padding: 1.25rem;
     }
+    /* The decorative frame sits inside the panel; keep text clear of it. */
+    .vf-auth-editorial-panel {
+        padding: 2rem 1.75rem;
+    }
+    .vf-auth-editorial-panel::after {
+        inset: 10px;
+        border-radius: 18px;
+    }
     .vf-auth-headline {
         max-width: 100%;
-        font-size: 2.5rem;
+        font-size: clamp(2rem, 9vw, 2.5rem);
     }
     .vf-auth-form-panel {
         background: rgba(255,255,255,.88);
@@ -2175,3 +2183,47 @@ main nav:has(.pagination) > div {
     outline: none;
 }
 .vf-search-form .form-control::placeholder { color: var(--text-muted); }
+
+/* Search: words the index matched */
+mark.vf-hl {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: inherit;
+    padding: 0 1px;
+    border-radius: 2px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+/* Study mode: popover, word chips and capture boxes. Not .vf-card: that class is an unstyled
+   hook on every home/article card, and styling it boxes the whole front page. */
+.vf-study-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+/* ── Article Full Text ────────────────────────────────────────── */
+.vf-article-body p {
+    margin: 0 0 1.25em;
+}
+.vf-article-body p:last-child {
+    margin-bottom: 0;
+}
+.vf-article-body[lang="ja"] {
+    font-family: 'Noto Sans JP', 'Be Vietnam Pro', sans-serif;
+    line-height: 2;
+}
+.vf-article-source {
+    margin: 1rem 0 1.5rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+.vf-article-source a {
+    color: var(--text-muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transition: color 0.2s ease;
+}
+.vf-article-source a:hover {
+    color: var(--accent);
+}

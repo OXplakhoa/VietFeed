@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.add('vf-page-ready');
     initDarkMode();
     initMasthead();
+    initEditionSwitch();
     initSearchOverlay();
     initMediaFade();
     initBookmarkToggle();
@@ -32,11 +33,280 @@ document.addEventListener('DOMContentLoaded', () => {
     initTicker();
     initStoryLens();
     initProCtaSheen();
+    initSearchHighlight();
+    initReadProgress();
+    initBackToTop();
+    initInstallableApp();
+    initStudyCapture();
+    initStudyFetchPoll();
+    initStudyLookup();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
     }
 });
+
+// ── Search: mark the words the index matched inside result titles/summaries.
+//    Works on text nodes only (no HTML injection); whole words for Latin
+//    scripts, any position for Japanese/Chinese.
+function initSearchHighlight() {
+    const root = document.querySelector('[data-search-highlight]');
+    if (!root) return;
+    let terms;
+    try { terms = JSON.parse(root.dataset.searchHighlight || '[]'); } catch { return; }
+    markTerms(root.querySelectorAll('.article-card-title, .vf-compare a'), terms);
+}
+
+function markTerms(elements, rawTerms) {
+    const norm = (t) => t.normalize('NFC').toLocaleLowerCase();
+    const terms = [...new Set((rawTerms || []).map((t) => norm(String(t)).trim()).filter(Boolean))];
+    if (!terms.length) return;
+    const cjk = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/u;
+    const word = /[\p{L}\p{N}]/u;
+
+    const ranges = (text) => {
+        const low = norm(text);
+        // NFC lower-casing keeps length for the scripts we index; bail out if not.
+        if (low.length !== text.length) return [];
+        const out = [];
+        for (const t of terms) {
+            if (!cjk.test(t) && t.length < 2) continue;
+            for (let i = low.indexOf(t); i !== -1; i = low.indexOf(t, i + 1)) {
+                const end = i + t.length;
+                if (!cjk.test(t) && ((i > 0 && word.test(low[i - 1])) || (end < low.length && word.test(low[end])))) continue;
+                out.push([i, end]);
+            }
+        }
+        out.sort((x, y) => x[0] - y[0]);
+        const merged = [];
+        for (const r of out) {
+            const last = merged[merged.length - 1];
+            if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+            else merged.push([...r]);
+        }
+        return merged;
+    };
+
+    elements.forEach((el) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach((node) => {
+            const text = node.nodeValue;
+            const hits = ranges(text);
+            if (!hits.length) return;
+            const frag = document.createDocumentFragment();
+            let at = 0;
+            for (const [x, y] of hits) {
+                if (x > at) frag.append(text.slice(at, x));
+                const mark = document.createElement('mark');
+                mark.className = 'vf-hl';
+                mark.textContent = text.slice(x, y);
+                frag.append(mark);
+                at = y;
+            }
+            if (at < text.length) frag.append(text.slice(at));
+            node.replaceWith(frag);
+        });
+    });
+}
+
+// ── Article page: a thin bar showing how far down the page the reader is.
+// ── Installable app: service worker, offline notice, install hint ──
+function initInstallableApp() {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    document.documentElement.classList.toggle('vf-standalone', standalone);
+
+    if ('serviceWorker' in navigator && !import.meta.env.DEV) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}), { once: true });
+    }
+
+    // Logging out drops the pages kept for offline reading (they show the account).
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement) || !/\/logout$/.test(new URL(form.action, location.href).pathname)) return;
+        navigator.serviceWorker?.controller?.postMessage('vf:clear-pages');
+        if ('caches' in window) caches.delete('vf-pages').catch(() => {});
+    }, true);
+
+    // Connection notice
+    const note = document.createElement('div');
+    note.className = 'vf-net';
+    note.setAttribute('role', 'status');
+    note.setAttribute('aria-live', 'polite');
+    document.body.append(note);
+    let hideTimer;
+    const showNet = (online) => {
+        clearTimeout(hideTimer);
+        note.textContent = online ? t('Đã kết nối lại.') : t('Mất kết nối — bài đã mở gần đây vẫn đọc được.');
+        note.classList.toggle('is-offline', !online);
+        note.classList.add('is-on');
+        if (online) hideTimer = setTimeout(() => note.classList.remove('is-on'), 2200);
+    };
+    window.addEventListener('offline', () => showNet(false));
+    window.addEventListener('online', () => showNet(true));
+    if (!navigator.onLine || document.documentElement.dataset.vfCached) showNet(false);
+
+    // Install hint: from the 3rd visit, once per 30 days, never inside the app.
+    if (standalone) return;
+    const KEY = 'vf-install';
+    let state = {};
+    try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+    state.visits = (state.visits || 0) + 1;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    if (state.visits < 3 || (state.dismissedAt && Date.now() - state.dismissedAt < 30 * 864e5)) return;
+
+    const ua = navigator.userAgent;
+    const iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let deferred = null;
+
+    const show = () => {
+        if (document.querySelector('.vf-install')) return;
+        const card = document.createElement('div');
+        card.className = 'vf-install';
+        card.setAttribute('role', 'dialog');
+        card.setAttribute('aria-label', t('Cài VietFeed'));
+        card.innerHTML = `
+            <img src="/icons/icon-192.png" alt="" width="44" height="44">
+            <div class="vf-install__txt">
+                <strong>${t('Cài VietFeed')}</strong>
+                <span></span>
+            </div>
+            <div class="vf-install__act">
+                <button type="button" class="vf-install__later">${t('Để sau')}</button>
+            </div>`;
+        card.querySelector('span').textContent = iOS && !deferred
+            ? t('Bấm nút Chia sẻ rồi chọn “Thêm vào MH chính”.')
+            : t('Mở nhanh như một ứng dụng, đọc lại bài khi mất mạng.');
+        if (deferred) {
+            const go = document.createElement('button');
+            go.type = 'button';
+            go.className = 'vf-install__go';
+            go.textContent = t('Cài đặt');
+            go.addEventListener('click', async () => {
+                deferred.prompt();
+                await deferred.userChoice.catch(() => {});
+                deferred = null;
+                close();
+            });
+            card.querySelector('.vf-install__act').append(go);
+        }
+        const close = () => {
+            card.classList.remove('is-on');
+            setTimeout(() => card.remove(), 400);
+        };
+        card.querySelector('.vf-install__later').addEventListener('click', () => {
+            state.dismissedAt = Date.now();
+            try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+            close();
+        });
+        document.body.append(card);
+        requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('is-on')));
+    };
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferred = e;
+        setTimeout(show, 1500);
+    });
+    window.addEventListener('appinstalled', () => document.querySelector('.vf-install')?.remove());
+    const safari = iOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+    if (safari) setTimeout(show, 2500);
+}
+
+// ── Back to top: shows once the reader is far down and starts scrolling up.
+function initBackToTop() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vf-to-top';
+    btn.setAttribute('aria-label', t('Lên đầu trang'));
+    btn.innerHTML = '<i class="bi bi-arrow-up" aria-hidden="true"></i>';
+    document.body.append(btn);
+
+    let lastY = window.scrollY;
+    let ticking = false;
+    window.addEventListener('scroll', () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+            const y = window.scrollY;
+            if (y < window.innerHeight * 1.5) btn.classList.remove('is-on');
+            else if (y < lastY - 4) btn.classList.add('is-on');
+            else if (y > lastY + 4) btn.classList.remove('is-on');
+            lastY = y;
+            ticking = false;
+        });
+    }, { passive: true });
+
+    btn.addEventListener('click', () => {
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        btn.classList.remove('is-on');
+    });
+}
+
+function initReadProgress() {
+    const bar = document.querySelector('.vf-read-progress');
+    if (!bar) return;
+    let queued = false;
+    const update = () => {
+        queued = false;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        bar.style.setProperty('--vf-read', max > 0 ? Math.min(1, window.scrollY / max).toFixed(4) : '0');
+    };
+    const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    update();
+}
+
+// ── Edition switch: slide the underline and dim the page at once,
+//    then let the normal form POST + View Transition load the new edition.
+function initEditionSwitch() {
+    const form = document.querySelector('.vf-edition');
+    if (!form) return;
+    const opts = [...form.querySelectorAll('.vf-edition__opt')];
+    const ind = document.createElement('span');
+    ind.className = 'vf-edition__ind';
+    ind.setAttribute('aria-hidden', 'true');
+    form.appendChild(ind);
+
+    const place = (btn, animate) => {
+        if (!btn) return;
+        ind.classList.toggle('is-still', !animate);
+        ind.style.width = `${btn.offsetWidth - 14}px`;
+        ind.style.transform = `translateX(${btn.offsetLeft + 7}px)`;
+        ind.classList.add('is-ready');
+    };
+    const current = () => form.querySelector('.vf-edition__opt.is-on');
+    place(current(), false);
+    window.addEventListener('resize', () => place(current(), false), { passive: true });
+    document.fonts?.ready.then(() => place(current(), false));
+
+    let sent = false;
+    form.addEventListener('submit', (e) => {
+        const btn = e.submitter;
+        if (sent || !btn || btn.classList.contains('is-on')) {
+            e.preventDefault();
+            return;
+        }
+        sent = true;
+        opts.forEach((o) => {
+            o.classList.toggle('is-on', o === btn);
+            o.setAttribute('aria-pressed', o === btn ? 'true' : 'false');
+        });
+        place(btn, true);
+        form.setAttribute('aria-busy', 'true');
+        document.documentElement.classList.add('vf-switching');
+    });
+    // Back/forward cache restores the old page: undo the pending state.
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        sent = false;
+        form.removeAttribute('aria-busy');
+        document.documentElement.classList.remove('vf-switching');
+    });
+}
 
 // ── Dark Mode (CSS-driven sun/moon rotation swap) ──────────────
 function initDarkMode() {
@@ -51,6 +321,7 @@ function initDarkMode() {
     const updateTitles = (theme) => {
         const title = theme === 'dark' ? t('Chuyển sang chế độ sáng') : t('Chuyển sang chế độ tối');
         toggles.forEach(t => { t.title = title; });
+        document.getElementById('vf-theme-color')?.setAttribute('content', theme === 'dark' ? '#0B0B0F' : '#F5F5F0');
     };
     updateTitles(saved);
 
@@ -320,7 +591,11 @@ function initLiveSearch() {
         timer = setTimeout(async () => {
             try {
                 const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                if (input.value.trim() !== q) return; // a newer query is on its way
                 renderSearchResults(container, await res.json(), q);
+                let terms = [];
+                try { terms = JSON.parse(decodeURIComponent(res.headers.get('X-Search-Terms') || '%5B%5D')); } catch { /* no highlight */ }
+                markTerms(container.querySelectorAll('.ls-title'), terms);
             } catch { container.style.display = 'none'; }
         }, 300);
     });
@@ -361,6 +636,15 @@ function renderSearchResults(container, results, q) {
             </div>
         </a>`).join('')
         + `<a href="/search?q=${encodeURIComponent(q)}" class="ls-see-all">${escHtml(t('Xem tất cả kết quả →'))}</a>`;
+    // A thumbnail that fails to load becomes the same placeholder as "no image".
+    container.querySelectorAll('.live-search-item img').forEach((img) => {
+        img.addEventListener('error', () => {
+            const ph = document.createElement('div');
+            ph.className = 'ls-placeholder';
+            ph.innerHTML = '<i class="bi bi-newspaper"></i>';
+            img.replaceWith(ph);
+        }, { once: true });
+    });
     container.style.display = 'block';
 }
 
@@ -388,6 +672,36 @@ function initInfiniteScroll() {
     let hasMore = anchor.dataset.hasMore === 'true';
     let loading = false;
     let failed  = false;
+
+    // Back from an article should land the reader where they were, with the
+    // pages they already scrolled through — not on a fresh page 1.
+    const feedKey = 'vf-feed:' + location.pathname + location.search;
+    const chunks  = [];
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(feedKey) || 'null'); } catch {}
+    const cameBack = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+    if (!cameBack || !saved || Date.now() - saved.at > 30 * 60 * 1000) saved = null;
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    if (saved) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = (saved.chunks || []).join('');
+        grid.append(...tmp.children);
+        chunks.push(...(saved.chunks || []));
+        initMediaFade(grid);
+        page    = saved.page;
+        hasMore = saved.hasMore;
+        anchor.dataset.hasMore  = hasMore;
+        anchor.dataset.nextPage = page;
+        const y = saved.y || 0;
+        requestAnimationFrame(() => window.scrollTo(0, y));
+        window.addEventListener('load', () => { if (Math.abs(window.scrollY - y) > 40) window.scrollTo(0, y); }, { once: true });
+    }
+    try { sessionStorage.removeItem(feedKey); } catch {}
+    window.addEventListener('pagehide', () => {
+        try {
+            sessionStorage.setItem(feedKey, JSON.stringify({ chunks, page, hasMore, y: Math.round(window.scrollY), at: Date.now() }));
+        } catch {}
+    });
 
     const showRetry = () => {
         failed = true;
@@ -418,7 +732,7 @@ function initInfiniteScroll() {
         const skeletons = appendSkeletons(grid, count);
 
         try {
-            const res = await fetch(`/api/articles?page=${page}`, {
+            const res = await fetch(`/api/articles?page=${page}${anchor.dataset.query || ''}`, {
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
             if (!res.ok) {
@@ -431,6 +745,7 @@ function initInfiniteScroll() {
 
             const tmp = document.createElement('div');
             tmp.innerHTML = data.html;
+            chunks.push(data.html);
             [...tmp.children].forEach((card) => {
                 grid.appendChild(card);
             });
@@ -453,7 +768,7 @@ function initInfiniteScroll() {
         if (entry.isIntersecting) loadNextPage();
     }, { rootMargin: '300px' });
 
-    observer.observe(anchor);
+    if (hasMore) observer.observe(anchor);
 }
 
 function appendSkeletons(grid, count) {
@@ -1001,4 +1316,497 @@ function initProCtaSheen() {
     }, { threshold: 0.3 });
 
     btns.forEach((btn) => observer.observe(btn));
+}
+
+// ── Study Mode: bookmarklet receiver (/hoc/nhan) ───────────────
+function initStudyCapture() {
+    const root = document.getElementById('study-capture');
+    if (!root) return;
+
+    const waitingEl = root.querySelector('[data-capture-waiting]');
+    const noOpenerEl = root.querySelector('[data-capture-no-opener]');
+    const previewEl = root.querySelector('[data-capture-preview]');
+    const titleEl = root.querySelector('[data-capture-title]');
+    const hostEl = root.querySelector('[data-capture-host]');
+    const countEl = root.querySelector('[data-capture-count]');
+    const excerptEl = root.querySelector('[data-capture-excerpt]');
+    const saveBtn = root.querySelector('[data-capture-save]');
+    const errorEl = root.querySelector('[data-capture-error]');
+
+    if (!window.opener) {
+        if (waitingEl) waitingEl.hidden = true;
+        if (noOpenerEl) noOpenerEl.hidden = false;
+        return;
+    }
+
+    let captured = null;
+    let saving = false;
+
+    const showError = (message) => {
+        if (!errorEl) return;
+        errorEl.textContent = message;
+        errorEl.hidden = false;
+    };
+
+    window.addEventListener('message', (e) => {
+        if (e.source !== window.opener) return;
+        if (!e.data || typeof e.data !== 'object' || e.data.type !== 'vf-study') return;
+
+        const title = typeof e.data.title === 'string' ? e.data.title.trim() : '';
+        const url = typeof e.data.url === 'string' ? e.data.url.trim() : '';
+        const paragraphs = Array.isArray(e.data.paragraphs)
+            ? e.data.paragraphs.filter((p) => typeof p === 'string' && p.trim() !== '').map((p) => p.trim())
+            : [];
+
+        if (waitingEl) waitingEl.hidden = true;
+        if (previewEl) previewEl.hidden = false;
+
+        if (!paragraphs.length) {
+            if (saveBtn) saveBtn.disabled = true;
+            showError(root.dataset.labelEmpty || t('Không tìm thấy nội dung phù hợp từ trang vừa mở.'));
+            return;
+        }
+
+        captured = { title: title || url, url, paragraphs };
+
+        if (titleEl) titleEl.textContent = captured.title;
+        if (hostEl) {
+            try {
+                hostEl.textContent = url ? new URL(url).hostname.replace(/^www\./, '') : '';
+            } catch {
+                hostEl.textContent = '';
+            }
+        }
+        if (countEl) {
+            const tpl = root.dataset.labelParagraphs || ':n đoạn văn';
+            countEl.textContent = tpl.replace(':n', String(paragraphs.length));
+        }
+        if (excerptEl) {
+            excerptEl.replaceChildren(...paragraphs.slice(0, 3).map((text) => {
+                const p = document.createElement('p');
+                p.className = 'mb-2';
+                p.textContent = text;
+                return p;
+            }));
+        }
+        if (errorEl) errorEl.hidden = true;
+        if (saveBtn) saveBtn.disabled = false;
+    });
+
+    const signalReady = () => {
+        if (captured || !window.opener) return;
+        try { window.opener.postMessage({ type: 'vf-study-ready' }, '*'); } catch {}
+    };
+    signalReady();
+    setTimeout(signalReady, 300);
+
+    saveBtn?.addEventListener('click', async () => {
+        if (!captured || saving) return;
+        saving = true;
+        saveBtn.disabled = true;
+        saveBtn.textContent = root.dataset.labelSaving || t('Đang lưu…');
+        if (errorEl) errorEl.hidden = true;
+
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+        try {
+            const res = await fetch(root.dataset.storeUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify(captured),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.url) {
+                throw new Error(data.message || root.dataset.labelError || t('Không thể lưu bài học lúc này. Vui lòng thử lại.'));
+            }
+            window.location.href = data.url;
+        } catch (err) {
+            saving = false;
+            saveBtn.disabled = false;
+            saveBtn.textContent = root.dataset.labelSave || t('Lưu để học');
+            showError(err instanceof Error && err.message ? err.message : (root.dataset.labelError || t('Không thể lưu bài học lúc này. Vui lòng thử lại.')));
+        }
+    });
+}
+
+// ── Study Mode: poll/refresh while fetching article text ───────
+function initStudyFetchPoll() {
+    const el = document.querySelector('[data-study-fetching]');
+    if (!el) return;
+
+    const pollUrl = el.dataset.pollUrl || window.location.href;
+    let timer;
+    let request;
+    let attempts = 0;
+    let stopped = false;
+
+    const schedule = (ms = 2000) => {
+        clearTimeout(timer);
+        if (!stopped && !document.hidden && attempts < 30) {
+            timer = setTimeout(poll, ms);
+        }
+    };
+
+    const poll = async () => {
+        if (stopped || document.hidden || request) return;
+        attempts += 1;
+        const controller = new AbortController();
+        request = controller;
+        const timeout = setTimeout(() => controller.abort(), 8000);
+
+        try {
+            const res = await fetch(pollUrl, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store',
+                signal: controller.signal,
+            });
+            if (!res.ok) throw new Error('Unavailable');
+            const data = await res.json();
+            if (data.status && data.status !== 'fetching') {
+                stopped = true;
+                window.location.reload();
+                return;
+            }
+        } catch {
+            // Keep polling until max attempts or user refreshes.
+        } finally {
+            clearTimeout(timeout);
+            request = null;
+            schedule();
+        }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+        clearTimeout(timer);
+        if (document.hidden) request?.abort();
+        else schedule(1000);
+    });
+
+    schedule();
+}
+
+// ── Study Mode: inline word/sentence lookup popover ────────────
+function initStudyLookup() {
+    const container = document.querySelector('.vf-study-text[data-lookup-url]');
+    if (!container) return;
+
+    const lookupUrl = container.dataset.lookupUrl;
+    const saveUrl = container.dataset.saveWordUrl || '';
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    let labels = {};
+    try { labels = JSON.parse(container.dataset.studyI18n || '{}'); } catch {}
+    const msg = (k, fallback) => labels[k] || t(fallback);
+
+    const pop = document.createElement('div');
+    pop.className = 'vf-study-card shadow-lg p-3';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', msg('title', 'Tra nghĩa'));
+    pop.hidden = true;
+    pop.style.cssText = 'position:fixed;z-index:1060;max-height:70vh;overflow-y:auto;color:inherit;';
+
+    const head = document.createElement('div');
+    head.className = 'd-flex align-items-center justify-content-between gap-2 mb-2';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'small fw-semibold text-truncate';
+    titleEl.style.color = 'var(--text-muted)';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn btn-sm p-0 border-0 bg-transparent ms-auto';
+    closeBtn.style.cssText = 'color:var(--text-muted);line-height:1;font-size:1.1rem;';
+    closeBtn.setAttribute('aria-label', msg('close', 'Đóng'));
+    closeBtn.textContent = '×';
+    head.append(titleEl, closeBtn);
+
+    const body = document.createElement('div');
+    body.setAttribute('aria-live', 'polite');
+    pop.append(head, body);
+    document.body.append(pop);
+
+    let activeRect = null;
+    let openScrollY = 0;
+    let lastKey = '';
+    let controller = null;
+    let debounceTimer = null;
+
+    const close = () => {
+        controller?.abort();
+        controller = null;
+        pop.hidden = true;
+        lastKey = '';
+        activeRect = null;
+    };
+
+    const position = (rect) => {
+        const pad = 12;
+        const popW = Math.min(340, window.innerWidth - pad * 2);
+        pop.style.width = `${popW}px`;
+        pop.hidden = false;
+        const popH = pop.offsetHeight || 120;
+        let left = rect.left + rect.width / 2 - popW / 2;
+        left = Math.max(pad, Math.min(left, window.innerWidth - popW - pad));
+        let top = rect.bottom + 8;
+        if (top + popH > window.innerHeight - pad && rect.top - popH - 8 >= pad) {
+            top = rect.top - popH - 8;
+        } else {
+            top = Math.max(pad, Math.min(top, window.innerHeight - popH - pad));
+        }
+        pop.style.left = `${Math.round(left)}px`;
+        pop.style.top = `${Math.round(top)}px`;
+    };
+
+    const showNote = (text, isError = false) => {
+        const p = document.createElement('p');
+        p.className = isError ? 'mb-0 small text-danger' : 'mb-0 small';
+        p.textContent = text;
+        body.replaceChildren(p);
+        if (activeRect) position(activeRect);
+    };
+
+    const showLoading = () => {
+        const wrap = document.createElement('div');
+        wrap.className = 'd-flex align-items-center gap-2 small';
+        wrap.style.color = 'var(--text-muted)';
+        const spin = document.createElement('span');
+        spin.className = 'spinner-border spinner-border-sm';
+        spin.setAttribute('aria-hidden', 'true');
+        const txt = document.createElement('span');
+        txt.textContent = msg('loading', 'Đang tra nghĩa…');
+        wrap.append(spin, txt);
+        body.replaceChildren(wrap);
+    };
+
+    const upsertChip = (word) => {
+        const wrap = document.querySelector('[data-study-words]');
+        const list = wrap?.querySelector('[data-study-words-list]');
+        const heading = wrap?.querySelector('[data-study-words-heading]');
+        if (!wrap || !list || !word?.headword) return;
+
+        wrap.hidden = false;
+        const existing = [...list.children].find((el) => el.dataset.studyWord === word.headword);
+        const chip = existing || document.createElement('span');
+        chip.className = 'vf-study-card d-inline-flex align-items-baseline gap-1 px-2 py-1 rounded-pill';
+        chip.dataset.studyWord = word.headword;
+        chip.style.cssText = 'font-size:.82rem;line-height:1.3;';
+        chip.title = [word.reading, word.meaning].filter(Boolean).join(' — ');
+
+        const hw = document.createElement('span');
+        hw.className = 'fw-medium';
+        hw.textContent = word.headword;
+        chip.replaceChildren(hw);
+        if (word.meaning) {
+            const m = document.createElement('span');
+            m.style.color = 'var(--text-muted)';
+            const short = word.meaning.length > 36 ? `${word.meaning.slice(0, 36)}…` : word.meaning;
+            m.textContent = `· ${short}`;
+            chip.append(m);
+        }
+        if (!existing) list.prepend(chip);
+        if (heading) {
+            const tpl = heading.dataset.labelTemplate || 'Từ đã lưu (:n)';
+            heading.textContent = tpl.replace(':n', String(list.children.length));
+        }
+    };
+
+    const renderResult = (data, sentence) => {
+        const frag = document.createDocumentFragment();
+        if (data.mode === 'word') {
+            const top = document.createElement('div');
+            top.className = 'd-flex flex-wrap align-items-baseline gap-2 mb-2';
+            const hw = document.createElement('strong');
+            hw.textContent = data.headword || '';
+            top.append(hw);
+            if (data.reading) {
+                const rd = document.createElement('span');
+                rd.className = 'small';
+                rd.style.color = 'var(--text-muted)';
+                rd.textContent = data.reading;
+                top.append(rd);
+            }
+            if (data.part_of_speech) {
+                const pos = document.createElement('span');
+                pos.className = 'small';
+                pos.style.color = 'var(--text-muted)';
+                pos.textContent = `(${data.part_of_speech})`;
+                top.append(pos);
+            }
+            frag.append(top);
+
+            const ul = document.createElement('ul');
+            ul.className = 'mb-2 ps-3 small';
+            (Array.isArray(data.meanings) ? data.meanings : []).slice(0, 3).forEach((item) => {
+                const li = document.createElement('li');
+                li.textContent = String(item);
+                ul.append(li);
+            });
+            frag.append(ul);
+
+            const foot = document.createElement('div');
+            foot.className = 'd-flex align-items-center justify-content-between gap-2 mt-2';
+            if (data.level) {
+                const lv = document.createElement('span');
+                lv.className = 'small';
+                lv.style.color = 'var(--text-muted)';
+                lv.textContent = msg('estimate', 'Ước lượng: :level').replace(':level', String(data.level));
+                foot.append(lv);
+            }
+            if (saveUrl) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'vf-btn btn-outline-accent btn-sm ms-auto';
+                btn.textContent = msg('save', 'Lưu từ');
+                btn.addEventListener('click', async () => {
+                    if (btn.disabled) return;
+                    btn.disabled = true;
+                    btn.textContent = msg('saving', 'Đang lưu…');
+                    try {
+                        const res = await fetch(saveUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+                            body: JSON.stringify({
+                                headword: String(data.headword || '').slice(0, 40),
+                                reading: data.reading ? String(data.reading).slice(0, 60) : null,
+                                meaning: data.meanings?.[0] ? String(data.meanings[0]).slice(0, 200) : null,
+                                sentence: sentence ? sentence.slice(0, 300) : null,
+                            }),
+                        });
+                        const payload = await res.json().catch(() => ({}));
+                        if (!res.ok || !payload.word) throw new Error(payload.message || msg('save_error', 'Chưa lưu được từ lúc này, thử lại sau.'));
+                        btn.textContent = msg('saved', 'Đã lưu');
+                        upsertChip(payload.word);
+                    } catch (err) {
+                        btn.disabled = false;
+                        btn.textContent = msg('save', 'Lưu từ');
+                        showNote(err instanceof Error && err.message ? err.message : msg('save_error', 'Chưa lưu được từ lúc này, thử lại sau.'), true);
+                    }
+                });
+                foot.append(btn);
+            }
+            frag.append(foot);
+        } else {
+            const tr = document.createElement('p');
+            tr.className = 'mb-2 small';
+            tr.textContent = data.translation || '';
+            frag.append(tr);
+            const notes = Array.isArray(data.grammar) ? data.grammar.slice(0, 3) : [];
+            if (notes.length) {
+                const lbl = document.createElement('div');
+                lbl.className = 'small fw-semibold mb-1';
+                lbl.textContent = msg('grammar', 'Ngữ pháp');
+                const ul = document.createElement('ul');
+                ul.className = 'list-unstyled mb-0 small d-flex flex-column gap-1';
+                notes.forEach((n) => {
+                    const li = document.createElement('li');
+                    const pat = document.createElement('span');
+                    pat.className = 'fw-semibold';
+                    pat.textContent = n.pattern || '';
+                    const exp = document.createElement('span');
+                    exp.style.color = 'var(--text-muted)';
+                    exp.textContent = n.explanation ? ` — ${n.explanation}` : '';
+                    li.append(pat, exp);
+                    ul.append(li);
+                });
+                frag.append(lbl, ul);
+            }
+        }
+        body.replaceChildren(frag);
+        if (activeRect) position(activeRect);
+    };
+
+    const extractSentence = (para, range, selected) => {
+        const full = (para.textContent || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+        if (!full) return '';
+        const pre = document.createRange();
+        pre.selectNodeContents(para);
+        pre.setEnd(range.startContainer, range.startOffset);
+        let idx = pre.toString().normalize('NFC').replace(/\s+/g, ' ').trimStart().length;
+        if (idx >= full.length) idx = Math.max(0, full.indexOf(selected));
+        const enders = /[.!?。！？]/;
+        let start = idx;
+        while (start > 0 && !enders.test(full[start - 1])) start -= 1;
+        let end = Math.min(full.length, idx + selected.length);
+        while (end < full.length && !enders.test(full[end])) end += 1;
+        if (end < full.length && enders.test(full[end])) end += 1;
+        let sentence = full.slice(start, end).trim();
+        if ([...sentence].length > 300) {
+            const rel = Math.max(0, sentence.indexOf(selected));
+            const sliceStart = Math.max(0, rel - 100);
+            sentence = [...sentence].slice(sliceStart, sliceStart + 300).join('').trim();
+        }
+        return sentence;
+    };
+
+    const handleSelection = async () => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+        const anchorEl = sel.anchorNode?.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+        if (!(anchorEl instanceof Element) || !container.contains(anchorEl)) return;
+        const para = anchorEl.closest('p');
+        if (!para || !container.contains(para)) return;
+
+        const range = sel.getRangeAt(0).cloneRange();
+        const pRange = document.createRange();
+        pRange.selectNodeContents(para);
+        if (range.compareBoundaryPoints(Range.START_TO_START, pRange) < 0) range.setStart(pRange.startContainer, pRange.startOffset);
+        if (range.compareBoundaryPoints(Range.END_TO_END, pRange) > 0) range.setEnd(pRange.endContainer, pRange.endOffset);
+
+        const text = range.toString().normalize('NFC').replace(/\s+/g, ' ').trim();
+        if (!text) return;
+        const rect = range.getBoundingClientRect();
+        if (!rect.width && !rect.height) return;
+
+        const key = `${text}|${Math.round(rect.left)}|${Math.round(rect.top)}`;
+        if (key === lastKey && !pop.hidden) return;
+        lastKey = key;
+        activeRect = rect;
+        openScrollY = window.scrollY;
+        titleEl.textContent = text;
+
+        if ([...text].length > 400) {
+            showNote(msg('too_long', 'Chọn đoạn ngắn hơn (tối đa 400 ký tự).'));
+            return;
+        }
+
+        const sentence = extractSentence(para, range, text);
+        showLoading();
+        position(rect);
+
+        controller?.abort();
+        controller = new AbortController();
+        try {
+            const res = await fetch(lookupUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+                body: JSON.stringify({ text, context: sentence }),
+                signal: controller.signal,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                showNote(data.message || msg('error', 'Chưa tra được lúc này, thử lại sau ít phút.'), true);
+                return;
+            }
+            renderResult(data, sentence);
+        } catch (err) {
+            if (err?.name === 'AbortError') return;
+            showNote(msg('error', 'Chưa tra được lúc này, thử lại sau ít phút.'), true);
+        }
+    };
+
+    const scheduleCheck = (delay) => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(handleSelection, delay);
+    };
+
+    container.addEventListener('mouseup', () => scheduleCheck(10));
+    container.addEventListener('touchend', () => scheduleCheck(120), { passive: true });
+    document.addEventListener('selectionchange', () => scheduleCheck(280));
+    closeBtn.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) close(); });
+    document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target)) close(); });
+    window.addEventListener('scroll', () => {
+        if (!pop.hidden && Math.abs(window.scrollY - openScrollY) > 200) close();
+    }, { passive: true });
 }

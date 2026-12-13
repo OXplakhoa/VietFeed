@@ -16,7 +16,7 @@ use Tests\TestCase;
 // is ARCHIVED, laudis is its maintained, testkit-validated successor.
 // Container-backed; NOT in phpunit suites, run with:
 //   vendor/bin/phpunit tests/Integration/Neo4jSpikeTest.php
-// Requires neo4j healthy (`./scripts/nosql-health.sh`).
+// Requires neo4j healthy (`./scripts/nosql/health.sh`).
 class Neo4jSpikeTest extends TestCase
 {
     private function client(): ClientInterface

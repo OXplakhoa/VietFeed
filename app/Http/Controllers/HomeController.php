@@ -6,6 +6,7 @@ use App\Content\ArticleCounts;
 use App\Content\CategoryList;
 use App\Content\HomeEdition;
 use App\Content\LeadCompanions;
+use App\Content\PublisherPreferences;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\User;
@@ -23,7 +24,11 @@ class HomeController extends Controller
 
     public function index(ReadingHistory $readingHistory)
     {
-        $shared = $this->edition->shared();
+        /** @var User|null $user */
+        $user = Auth::user();
+        // The reader's own papers: boosted, hidden ones dropped (shared cache stays shared).
+        $publisherPrefs = PublisherPreferences::for($user);
+        $shared = $publisherPrefs->apply($this->edition->shared());
         // Trending keeps its own ranking; the lead and side column take the best stories not already in it,
         // so no story is printed twice on the page.
         $trendingIds = $shared['trending'];
@@ -31,8 +36,6 @@ class HomeController extends Controller
             ->first(fn ($id) => ! in_array($id, $trendingIds, true)) ?? $shared['lead'];
         $taken = fn ($id) => $id === $leadId || in_array($id, $trendingIds, true);
 
-        /** @var User|null $user */
-        $user = Auth::user();
         $favoriteCatIds = $user
             ? array_values(array_intersect($user->favorite_category_ids ?? [], $shared['categories']))
             : [];
@@ -225,7 +228,9 @@ class HomeController extends Controller
             'categoryRows' => $categoryRows,
             'bookmarkedIds' => $bookmarkedIds,
             'isPro' => $isPro,
-            'leadCompanions' => $leadCompanionsData['items'],
+            'leadCompanions' => $leadCompanionsData['items']->reject(
+                fn ($article) => $publisherPrefs->level($article->source?->publisher) === PublisherPreferences::HIDDEN,
+            )->values(),
             'leadCompanionsLabel' => $leadCompanionsData['label'],
         ]);
     }
@@ -283,16 +288,19 @@ class HomeController extends Controller
             ? array_values(array_intersect($user->favorite_category_ids ?? [], $catalog['categories']))
             : [];
         $isPersonalized = ! empty($userCatIds);
+        $publisherPrefs = PublisherPreferences::for($user);
+        $hasFavoritePublishers = $publisherPrefs->hasFavorites();
+        $onlyMine = $hasFavoritePublishers && request()->boolean('mine');
 
         $query = Article::with(['source', 'category'])
-            ->whereIn('source_id', array_keys($catalog['sources']))
+            ->whereIn('source_id', $this->latestSourceIds($catalog['sources'], $publisherPrefs, $onlyMine))
             ->whereIn('category_id', $catalog['categories']);
 
         if ($isPersonalized) {
             $query->whereIn('category_id', $userCatIds);
         }
 
-        $articles = $query->latest('published_at')->paginate(12);
+        $articles = $query->latest('published_at')->paginate(12)->withQueryString();
 
         ArticleCounts::attach($articles->getCollection());
 
@@ -308,6 +316,8 @@ class HomeController extends Controller
             'bookmarkedIds',
             'boostedIds',
             'isPersonalized',
+            'hasFavoritePublishers',
+            'onlyMine',
         ));
     }
 
@@ -317,12 +327,13 @@ class HomeController extends Controller
 
         // Resolve Mongo configuration and attach MongoDB interaction counts per page.
         $catalog = $this->edition->catalog();
-        $query = Article::with(['source', 'category'])
-            ->whereIn('category_id', $catalog['categories'])
-            ->whereIn('source_id', array_keys($catalog['sources']));
-
         /** @var User|null $user */
         $user = Auth::user();
+        $publisherPrefs = PublisherPreferences::for($user);
+        $query = Article::with(['source', 'category'])
+            ->whereIn('category_id', $catalog['categories'])
+            ->whereIn('source_id', $this->latestSourceIds($catalog['sources'], $publisherPrefs, $publisherPrefs->hasFavorites() && $request->boolean('mine')));
+
         $userCatIds = $user
             ? array_values(array_intersect($user->favorite_category_ids ?? [], $catalog['categories']))
             : [];
@@ -363,5 +374,20 @@ class HomeController extends Controller
             'hasMore' => $articles->hasMorePages(),
             'nextPage' => $page + 1,
         ]);
+    }
+
+    /**
+     * Sources for Tin mới nhất: the edition's papers minus the ones the reader hid,
+     * or only their primary/extra papers when they ask for "Nguồn của tôi".
+     *
+     * @return list<string>
+     */
+    private function latestSourceIds(array $sources, PublisherPreferences $prefs, bool $onlyMine): array
+    {
+        if ($onlyMine) {
+            return $prefs->sourceIds($sources, [PublisherPreferences::PRIMARY, PublisherPreferences::EXTRA]);
+        }
+
+        return array_values(array_diff(array_map('strval', array_keys($sources)), $prefs->sourceIds($sources, [PublisherPreferences::HIDDEN])));
     }
 }

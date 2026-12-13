@@ -151,7 +151,7 @@ class InteractionsMongoTest extends TestCase
         } finally {
             Redis::swap($manager);
         }
-        Log::shouldHaveReceived('warning')->once()->with('Interaction publish failed', ['exception_type' => \RedisException::class]);
+        Log::shouldHaveReceived('warning')->with('Interaction publish failed', ['exception_type' => \RedisException::class])->once();
         $membership = Boost::sole();
         $this->assertSame([], $this->published());
 

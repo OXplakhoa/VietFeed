@@ -22,6 +22,20 @@
             @endauth
         </header>
 
+        @auth
+            <nav class="vf-latest-filter" aria-label="{{ __('Nguồn báo') }}">
+                @if($hasFavoritePublishers)
+                    <a href="{{ route('latest') }}" class="vf-latest-filter__opt {{ $onlyMine ? '' : 'is-on' }}"
+                       @unless($onlyMine) aria-current="page" @endunless>{{ __('Tất cả nguồn') }}</a>
+                    <a href="{{ route('latest', ['mine' => 1]) }}" class="vf-latest-filter__opt {{ $onlyMine ? 'is-on' : '' }}"
+                       @if($onlyMine) aria-current="page" @endif>{{ __('Nguồn của tôi') }}</a>
+                @endif
+                <a href="{{ route('profile.edit', ['tab' => 'so-thich']) }}#publishers-heading" class="vf-latest-filter__edit">
+                    {{ $hasFavoritePublishers ? __('Sửa nguồn báo') : __('Chọn tờ báo bạn tin đọc') }}
+                </a>
+            </nav>
+        @endauth
+
         @if($articles->isEmpty())
             <div class="vf-latest-empty">
                 <p class="mb-2">{{ __('Chưa có bài viết nào trong chuyên mục đã chọn.') }}</p>
@@ -44,6 +58,7 @@
             <div id="infinite-scroll-anchor"
                  data-has-more="{{ $articles->hasMorePages() ? 'true' : 'false' }}"
                  data-next-page="{{ $articles->currentPage() + 1 }}"
+                 data-query="{{ $onlyMine ? '&mine=1' : '' }}"
                  style="height:20px">
             </div>
             <div id="infinite-scroll-status" class="vf-scroll-status" aria-live="polite" hidden></div>

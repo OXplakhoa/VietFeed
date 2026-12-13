@@ -58,7 +58,7 @@ final class BriefEvidence
         foreach (self::ordered($evidence) as $article) {
             $excerpt = self::plain($article['excerpt'] ?? '', 800);
             $headline = self::plain($article['title'] ?? '', 400);
-            $sentences = preg_split('/(?<=[.!?…])\s+/u', $excerpt, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $sentences = preg_split('/(?<=[.!?…])\s+|(?<=[。！？])\s*/u', $excerpt, -1, PREG_SPLIT_NO_EMPTY) ?: [];
             $first = array_shift($sentences) ?? $headline;
             self::addPoint($points, $first, $article['id']);
             $headlines[] = [$headline, $article['id']];
