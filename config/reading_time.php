@@ -7,6 +7,10 @@ return [
         'thanhnien.vn' => 'div.detail-content',
         'vietnamnet.vn' => 'div.maincontent',
         'dantri.com.vn' => 'article',
+        'bbc.co.uk' => 'article',
+        'bbc.com' => 'article',
+        'theguardian.com' => 'div[data-gu-name=body]',
+        'jiji.com' => 'div.ArticleText',
     ],
 
     'fallback_selectors' => [

@@ -2200,3 +2200,36 @@ mark.vf-hl {
     border: 1px solid var(--border);
     border-radius: 12px;
 }
+
+/* ── Article Full Text ────────────────────────────────────────── */
+.vf-article-body {
+    max-width: 68ch;
+    font-size: 1.05rem;
+    line-height: 1.8;
+    color: var(--text);
+    text-wrap: pretty;
+}
+.vf-article-body p {
+    margin: 0 0 1.25em;
+}
+.vf-article-body p:last-child {
+    margin-bottom: 0;
+}
+.vf-article-body[lang="ja"] {
+    font-family: 'Noto Sans JP', 'Be Vietnam Pro', sans-serif;
+    line-height: 2;
+}
+.vf-article-source {
+    margin: 1rem 0 1.5rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+.vf-article-source a {
+    color: var(--text-muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transition: color 0.2s ease;
+}
+.vf-article-source a:hover {
+    color: var(--accent);
+}
