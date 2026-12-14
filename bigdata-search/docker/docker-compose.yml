@@ -1,0 +1,78 @@
+# Hadoop cluster for vietfeed-search. Own Compose project name (vfsearch) and
+# own network, so `down` never touches VietFeed or other projects.
+# Run from repo root:  scripts/cluster.sh up
+name: vfsearch
+
+x-hadoop-env: &hadoop-env
+  DFS_REPLICATION: ${DFS_REPLICATION:-2}
+  NAMENODE_HEAP_MB: ${NAMENODE_HEAP_MB:-1024}
+  RESOURCEMANAGER_HEAP_MB: ${RESOURCEMANAGER_HEAP_MB:-1024}
+  DATANODE_HEAP_MB: ${DATANODE_HEAP_MB:-768}
+  NODEMANAGER_HEAP_MB: ${NODEMANAGER_HEAP_MB:-768}
+  YARN_NM_MEMORY_MB: ${YARN_NM_MEMORY_MB:-3072}
+  YARN_NM_VCORES: ${YARN_NM_VCORES:-4}
+  YARN_SCHED_MAX_ALLOC_MB: ${YARN_SCHED_MAX_ALLOC_MB:-3072}
+  MAP_MEMORY_MB: ${MAP_MEMORY_MB:-1024}
+  REDUCE_MEMORY_MB: ${REDUCE_MEMORY_MB:-1024}
+  AM_MEMORY_MB: ${AM_MEMORY_MB:-1024}
+
+x-hadoop: &hadoop
+  image: vfsearch/hadoop:${HADOOP_VERSION:-3.3.6}
+  build:
+    context: .
+    args:
+      HADOOP_VERSION: ${HADOOP_VERSION:-3.3.6}
+  networks: [vfsearch-net]
+  restart: "no"
+
+services:
+  namenode:
+    <<: *hadoop
+    container_name: vfsearch-namenode
+    hostname: namenode
+    command: ["master"]
+    environment: *hadoop-env
+    ports:
+      - "127.0.0.1:${NN_UI_PORT:-9870}:9870"
+      - "127.0.0.1:${RM_UI_PORT:-8088}:8088"
+      - "127.0.0.1:${JHS_UI_PORT:-19888}:19888"
+    volumes:
+      - namenode:/hadoop/dfs/name
+      - ../:/workspace
+  datanode1:
+    <<: *hadoop
+    container_name: vfsearch-datanode1
+    hostname: datanode1
+    command: ["worker"]
+    environment: *hadoop-env
+    depends_on: [namenode]
+    volumes: [datanode1:/hadoop/dfs/data]
+  datanode2:
+    <<: *hadoop
+    container_name: vfsearch-datanode2
+    hostname: datanode2
+    command: ["worker"]
+    environment: *hadoop-env
+    depends_on: [namenode]
+    volumes: [datanode2:/hadoop/dfs/data]
+
+  # Throwaway MongoDB for tests only (profile "dev"); the real index lives in
+  # VietFeed's MongoDB. Started with: scripts/cluster.sh devmongo
+  devmongo:
+    image: mongo:8.0
+    container_name: vfsearch-devmongo
+    profiles: ["dev"]
+    networks: [vfsearch-net]
+    ports: ["127.0.0.1:${DEVMONGO_PORT:-27019}:27017"]
+    volumes: [devmongo:/data/db]
+    restart: "no"
+
+networks:
+  vfsearch-net:
+    name: vfsearch-net
+
+volumes:
+  namenode:
+  datanode1:
+  datanode2:
+  devmongo:

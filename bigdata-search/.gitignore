@@ -1,0 +1,31 @@
+# Course originals: read-only, never commit
+docs/mon-hoc/
+
+# Data (raw, normalised, downloads) — never commit
+data/raw/
+data/work/
+data/out/
+data/downloads/
+sample/*.jsonl
+*.jsonl
+*.jsonl.gz
+*.csv
+*.zip
+*.tar.gz
+*.parquet
+
+# Local env / secrets
+.env
+.venv/
+__pycache__/
+*.pyc
+
+# tiny hand-made fixtures are committed
+!tests/fixtures/*.jsonl
+metrics/logs/
+run/
+data/work/bench/
+# human labels and pools are evaluation records (small) - committed
+!eval/*.csv
+.venv-doc/
+report/build/
