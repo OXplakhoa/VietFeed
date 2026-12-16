@@ -2,6 +2,7 @@
 # Why: the dev Redis runs allkeys-lru with 512 MB, which could evict sessions, queue jobs, rate-limit counters and
 # reset tokens under load. This instance never evicts (noeviction), runs Redis 8.4 Query Engine on DB 0, and has its own volume and password.
 #
+# Started through docker-entrypoint.sh so Redis 8 loads its modules (search, JSON); a bare redis-server skips them.
 # Start (password is read from the demo .env, never printed):
 #   docker compose -p vietfeed-demo -f ~/vietfeed-demo/deploy/docker-compose.demo.yml --env-file ~/vietfeed-demo/.env up -d
 # Stop:
@@ -18,7 +19,7 @@ services:
     command:
       - sh
       - -c
-      - exec redis-server --requirepass "$$REDISCLI_AUTH" --maxmemory 512mb --maxmemory-policy noeviction --appendonly yes
+      - exec docker-entrypoint.sh redis-server --requirepass "$$REDISCLI_AUTH" --maxmemory 512mb --maxmemory-policy noeviction --appendonly yes
     volumes:
       - vietfeed-demo-redis-data:/data
     deploy:
