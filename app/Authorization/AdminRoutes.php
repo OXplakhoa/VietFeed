@@ -21,6 +21,8 @@ final class AdminRoutes
         Permissions::OPERATIONS => ['processing.index', 'processing.retry', 'sources.health', 'sources.test', 'sources.retry'],
         Permissions::STORIES => ['stories.index', 'stories.show', 'stories.accept', 'stories.reject', 'stories.retry'],
         Permissions::USERS => ['users.index', 'users.edit', 'users.update', 'users.destroy', 'users.recover'],
+        Permissions::DATA_EXPORT => ['data.index', 'data.export'],
+        Permissions::DATA_BACKUP => ['data.backups.index', 'data.backups.store', 'data.backups.download', 'data.backups.destroy'],
         Permissions::SUPER => ['authorization.audit'],
     ];
 

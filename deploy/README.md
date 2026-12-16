@@ -203,7 +203,7 @@ npm ci && npm run build
 php artisan migrate --force
 # nếu bản mới thêm schema Cassandra, các lệnh schema đều idempotent:
 #   php artisan storylens schema; php artisan interactions schema; php artisan reading-pass schema
-#   php artisan sources:history-manage bootstrap; php artisan moderation:audit schema; php artisan rbac:audit schema
+#   php artisan sources:history-manage bootstrap; php artisan moderation:audit schema; php artisan rbac:audit schema; php artisan data:audit schema
 php artisan optimize                      # cache config, route, view, event
 sudo systemctl reload php8.4-fpm          # bắt buộc: OPcache không kiểm tra timestamp
 sudo systemctl restart vietfeed-demo-queue vietfeed-demo-scheduler

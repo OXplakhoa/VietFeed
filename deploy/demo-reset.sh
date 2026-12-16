@@ -114,6 +114,7 @@ art sources:history-manage bootstrap
 art reading-history bootstrap
 art moderation:audit schema
 art rbac:audit schema
+art data:audit schema
 
 # --- 4. Seed configuration -------------------------------------------------------------------------------------
 step "Seed categories and default sources (committed seeders on main)"

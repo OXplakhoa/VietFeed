@@ -1516,6 +1516,7 @@ php artisan reading-pass schema                  # Cassandra Reading Pass histor
 php artisan moderation:audit schema              # Cassandra moderation audit
 php artisan sources:history-manage bootstrap     # Cassandra source fetch history
 php artisan rbac:audit schema                    # Cassandra authorization audit
+php artisan data:audit schema                    # Cassandra data export/backup audit
 php artisan db:seed --force                      # categories, sources, users, demo engagement
 php artisan storylens ingest                     # optional: frozen StoryLens fixture
 ```
@@ -1767,6 +1768,7 @@ have their expected grants before resuming workers and write traffic.
 |---|---|---|---|
 | `authorization_audit_by_user` | `target_id` | `occurred_at DESC, event_id DESC` | Last 50 events for a user ID |
 | `authorization_audit_by_day` | UTC `day` | `occurred_at DESC, event_id DESC` | Last 50 events across the latest 30 UTC day buckets |
+| `data_operations_by_day` | UTC `day` | `occurred_at DESC, event_id DESC` | Admin content export/backup audit (`php artisan data:audit schema` / `show`); provisioned explicitly like every other Cassandra table |
 
 Events use UUIDv7 IDs and capture actor ID, target ID, prior and resulting
 authorization state, timestamp, and reason. Bootstrap events use
