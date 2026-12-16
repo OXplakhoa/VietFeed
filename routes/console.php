@@ -24,3 +24,9 @@ Schedule::command('rbac:audit retry')->everyMinute()->withoutOverlapping(5)->run
 
 // Gate 9.7b: retries Stripe cancellations and purges accounts after the recovery window; touches four stores.
 Schedule::command('accounts:purge')->hourly()->withoutOverlapping(120)->runInBackground();
+
+Schedule::command('search:ensure')
+    ->everyFiveMinutes()
+    ->when(static fn (): bool => config('search.driver') === 'redis')
+    ->withoutOverlapping(5)
+    ->runInBackground();

@@ -17,7 +17,7 @@ composer run dev            # artisan serve + queue:listen + pail + schedule:wor
 # Individual processes
 php artisan serve
 npm run dev                 # Vite with HMR
-php artisan queue:listen --tries=1 --timeout=0
+php artisan queue:listen --queue=default,search,images --tries=1 --timeout=0
 php artisan schedule:work   # drives projection consumers and RSS fetch schedule
 php artisan pail            # live log viewer
 
@@ -32,6 +32,9 @@ php artisan db:seed --class=CategorySeeder       # one seeder
 # RSS feeds (also runs on scheduler every 30 min)
 php artisan feeds:fetch
 
+# Search index (Redis 8.4 Query Engine on DB 0; requires SEARCH_DRIVER=redis)
+php artisan search:rebuild --days=30                   # zero-downtime alias swap (add --with-embeddings for Gemini)
+
 # Tests (isolated NoSQL stores via phpunit.xml; fails if any SQL connection is touched)
 composer run test                  # clears config cache, then runs Unit + Feature
 php artisan test tests/Integration # opt-in driver & projection integration suite
@@ -44,8 +47,8 @@ vendor/bin/pint             # Laravel Pint formatter
 
 **Stack**: Laravel 13, PHP 8.3+ (`ext-mongodb`, `ext-redis`), MongoDB (`mongodb/laravel-mongodb`), Redis, Cassandra (`mroosz/php-cassandra`), Neo4j (`laudis/neo4j-php-client`), Blade + Bootstrap 5 + Alpine.js, Vite + Tailwind CSS. No SQL database is used at runtime.
 
-- **MongoDB** (`config/database.php`, sole Laravel connection): canonical current state (users, roles/permissions, categories, sources, articles, stories, comments, reports, sanctions, bookmarks, boosts, subscriptions, unlocks, failed jobs).
-- **Redis**: sessions, cache, queues (`default`/`cache`), plus Streams, locks, trending, Reading Pass counters, and API token state (`nosql`).
+- **MongoDB** (`config/database.php`, sole Laravel connection): canonical current state (users, roles/permissions, categories, sources, articles, `article_embeddings` vector cache, stories, comments, reports, sanctions, bookmarks, boosts, subscriptions, unlocks, failed jobs).
+- **Redis**: sessions, cache, queues (`default`/`cache`), plus Streams, locks, trending, Reading Pass counters, API token state (`nosql`), and Redis 8.4 Query Engine search/vector index on DB 0 via the prefix-free `search` connection (`SEARCH_DRIVER=like|redis|legacy`).
 - **Cassandra**: append-only history & audit (Story timeline, interactions, Reading Pass unlocks, source fetches, moderation and RBAC audit).
 - **Neo4j**: rebuildable Story–Article–Source–Category graph projection.
 
@@ -84,7 +87,7 @@ Blade templates in `resources/views/` grouped by feature: `home/`, `articles/`, 
 - `APP_URL=http://vietfeed.test` locally; `APP_LOCALE=vi`; timezone UTC
 - `database.default` is `mongodb` (sole connection in `config/database.php`; no SQL driver configured)
 - Session (`config/session.php`), cache (`config/cache.php`), and queue (`config/queue.php`) default to the **redis** driver (failed jobs and batches use MongoDB)
-- Local Docker stack (`docker-compose.yml`, loopback `127.0.0.1` only): MongoDB `:27017`, Cassandra `:9042`, Neo4j `:7687`/`:7474`, Redis `:6379` (DB 0 default, DB 1 cache, DB 2 nosql)
+- Local Docker stack (`docker-compose.yml`, loopback `127.0.0.1` only): MongoDB `:27017`, Cassandra `:9042`, Neo4j `:7687`/`:7474`, Redis 8.4 `:6379` (DB 0 default + Query Engine `search`, DB 1 cache, DB 2 nosql)
 - Tests (`phpunit.xml` + `Tests\TestCase`) run against isolated stores (`MONGO_DB=vietfeed_test`, `CASSANDRA_KEYSPACE=vietfeed_test`, Redis DB 15, array cache/session, sync queue, `AI_PROVIDER=none`) and fail if any SQL connection is used
 
 ## Docs map

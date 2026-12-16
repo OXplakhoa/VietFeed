@@ -9,7 +9,7 @@
 #   MONGO_* / CASSANDRA_* / NEO4J_* / REDIS_*  (see .env.example, never commit real creds)
 #
 # Resource caps are CEILINGS, not reservations (see STATUS.md Decisions).
-# Total ceilings: 1.5g + 1g + 768m + 256m ~= 3.5 GB (Docker Desktop limit ~4-6 GB).
+# Total ceilings: 1.5g + 1g + 768m + 640m ~= 3.9 GB (Docker Desktop limit ~4-6 GB).
 #
 # Cassandra auth deviation (documented, T1): the stock cassandra image has no
 # env-switch for PasswordAuthenticator, so CQL runs WITHOUT auth, bound to
@@ -100,18 +100,18 @@ services:
     restart: "no"
 
   redis:
-    image: redis:7-alpine
+    image: redis:8.4-alpine
     container_name: vietfeed-redis
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-vietfeed-redis-dev}", "--maxmemory", "200mb", "--maxmemory-policy", "allkeys-lru"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-vietfeed-redis-dev}", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
     volumes:
       - redis-data:/data
     deploy:
       resources:
         limits:
           cpus: "0.50"
-          memory: 256m
+          memory: 640m
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a \"${REDIS_PASSWORD:-vietfeed-redis-dev}\" ping | grep -q PONG"]
       interval: 10s

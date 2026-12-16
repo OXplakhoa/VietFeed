@@ -21,7 +21,7 @@ Tài liệu liệt kê toàn bộ route HTTP của VietFeed, phân nhóm theo **
 | Quản trị viên (`auth, admin, can:*`) | `/admin/*` | Phiên web + vai trò `admin`/`super_admin` + Gate `can:<ability>` | Middleware `AdminMiddleware` + `AdminRoutes` |
 | API token cho app (`/api/v1/*`) | `/api/v1/*` | `Authorization: Bearer <access_token>` (middleware `ApiBearer`, stateless, không dùng cookie/CSRF) | Access token mặc định 15 phút (`900s`), refresh token 30 ngày (`2592000s`), lưu Redis (`nosql`) |
 | Webhook Stripe | `POST /stripe/webhook` | Header `Stripe-Signature` kiểm chứng bằng `STRIPE_WEBHOOK_SECRET` | Bỏ qua middleware `web` (không session, không CSRF) |
-| Dịch vụ tìm kiếm nội bộ | `http://127.0.0.1:8091` | Chỉ lắng nghe loopback, Laravel gọi qua `RankedSearchClient` | Không nằm trong danh sách route Laravel |
+| Tìm kiếm xếp hạng (`SEARCH_DRIVER`) | `redis` (Redis 8.4 Query Engine trên DB 0) / `legacy` (`127.0.0.1:8091`) / `like` | Kết nối Redis `search` hoặc loopback (`RankedSearchClient`) | Không nằm trong danh sách route Laravel |
 
 ### Hành vi chặn toàn cục trên nhóm `web`
 
@@ -84,7 +84,7 @@ Mọi phản hồi lỗi đều là JSON kèm header `Cache-Control: no-store`, 
 | `GET` | `/articles/{slug}` | `articles.show` | — | Trang HTML: chi tiết bài viết, bình luận, bài liên quan, StoryLens, Reading Pass và khung học Pro (nếu đủ điều kiện). Không có query param |
 | `GET` | `/categories/{slug}` | `categories.show` | — | Trang HTML: danh sách bài viết theo chủ đề đang bật (phân trang 12 bài). Query: `page` |
 | `GET` | `/stories/{story}` | `stories.show` | — | Trang HTML: trang StoryLens cho một Story (`{story}` là UUID). Không có query param |
-| `GET` | `/search` | `search` | `public-pages` (120/phút) | Trang HTML: tìm kiếm bài viết (tối thiểu 2 ký tự). Query: `q`, `ranker=bm25\|tfidf\|like` (mặc định `bm25` nếu dịch vụ search bật), `compare=1` (so sánh 3 ranker), `page` |
+| `GET` | `/search` | `search` | `search-page` (30/phút theo IP) | Trang HTML: tìm kiếm bài viết theo ấn bản hiện tại (tối thiểu 2 ký tự), tự nạp thêm bằng `LIKE` nếu dưới 10 kết quả xếp hạng. Query: `q`, `ranker=hybrid\|bm25\|like` (hoặc `tfidf` khi `legacy`), `compare=1` (cột `Cũ (LIKE)` \| `BM25` \| `Hybrid`; ẩn `Hybrid` khi tắt AI), `page` |
 | `GET` | `/pricing` | `pricing` | — | Trang HTML: bảng giá và trạng thái gói VietFeed Pro. Không có query param |
 | `GET` | `/dieu-khoan` | `terms` | `public-pages` (120/phút) | Trang HTML: điều khoản sử dụng (`legal.terms`). Không có query param |
 | `GET` | `/quyen-rieng-tu` | `privacy` | `public-pages` (120/phút) | Trang HTML: chính sách quyền riêng tư (`legal.privacy`). Không có query param |
@@ -93,7 +93,7 @@ Mọi phản hồi lỗi đều là JSON kèm header `Cache-Control: no-store`, 
 ### 3.2. Endpoint JSON công khai cho web & Đổi ấn bản
 
 #### `GET /api/live-search` (`search.live`) — `throttle:public-search` (60/phút)
-Trả gợi ý tìm kiếm nhanh khi gõ ô tìm kiếm (query `q`, tối thiểu 2 ký tự; nếu `< 2` ký tự trả `[]`; tối đa 6 kết quả; kèm header `X-Search-Terms` dạng JSON URL-encoded).
+Trả gợi ý tìm kiếm nhanh theo ấn bản hiện tại khi gõ ô tìm kiếm (query `q`, tối thiểu 2 ký tự; nếu `< 2` ký tự trả `[]`; tối đa 6 kết quả; ưu tiên `bm25` rồi nạp đủ bằng tiêu đề `LIKE`, kèm header `X-Search-Terms` dạng JSON URL-encoded).
 
 Response (`200`):
 ```json
@@ -943,10 +943,13 @@ Response (plain text):
 - `400`: `Invalid webhook` (chữ ký hoặc cấu trúc sự kiện không hợp lệ)
 - `503`: `Webhook temporarily unavailable` (thiếu `STRIPE_WEBHOOK_SECRET` hoặc tạm lỗi xử lý/khóa đồng thời — Stripe sẽ gửi lại)
 
-### Dịch vụ tìm kiếm nội bộ (`vietfeed-search`, cổng `8091`)
-*(Dịch vụ ngoài chạy riêng trên loopback `http://127.0.0.1:8091`, không tính trong 130 route Laravel.)*
+### Hệ thống tìm kiếm (`SEARCH_DRIVER`: Redis 8.4 Query Engine & legacy `vietfeed-search`)
 
-`SearchController` và `ArticleController` gọi dịch vụ này qua `RankedSearchClient` khi `VIETFEED_SEARCH_ENABLED=true`. Nếu dịch vụ tắt, lỗi hoặc quá timeout, Laravel tự quay về tìm kiếm `LIKE` / bài cùng chuyên mục.
+`SearchController` và `ArticleController` gọi qua interface `App\Search\SearchEngine` (`config/search.php`, biến `SEARCH_DRIVER=like|redis|legacy`):
+
+- **`redis` (mặc định production/demo):** chạy trực tiếp trên Redis 8.4 Query Engine (DB 0, prefix `vf:s:{env}:doc:`, cửa sổ 30 ngày, lọc theo `@edition`). Hỗ trợ `BM25STD` (tiếng Việt có/không dấu, bigram `_`, bigram kanji/katakana) và `FT.HYBRID` (`COMBINE RRF` với vector `gemini-embedding-2` 768 chiều `FLOAT16` khi `AI_PROVIDER=gemini`, cache truy vấn 10 phút, timeout 400 ms, giới hạn `AI_EMBED_DAILY_CAP`). Khi Redis lỗi hoặc chỉ có hiragana, tự quay về `LIKE` / bài cùng chuyên mục; khi kết quả xếp hạng < 10 bài sẽ tự nạp thêm bài khớp `LIKE`.
+- **`legacy` (tùy chọn tới Phase 5):** giữ `RankedSearchClient` gọi dịch vụ HTTP `vietfeed-search` trên loopback (`VIETFEED_SEARCH_ENABLED=true`).
+- **`like`:** chỉ dùng truy vấn `LIKE` trên MongoDB.
 
 - `GET http://127.0.0.1:8091/search?q=gia+vang&corpus=vietfeed&ranker=bm25&k=20&fresh=true&half_life=3`
   ```json

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Content\ArticleCounts;
 use App\Http\Controllers\Controller;
+use App\Jobs\SyncArticleSearch;
 use App\Models\Article;
 use App\Models\ArticleUnlock;
 use App\Models\Bookmark;
@@ -14,8 +15,10 @@ use App\ReadingPass\UnlockLedger;
 use App\Support\MongoCounts;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Throwable;
 
 class ArticleController extends Controller
 {
@@ -143,6 +146,19 @@ class ArticleController extends Controller
         }
 
         $count = Article::whereIn('id', $ids)->delete();
+
+        if (config('search.driver') === 'redis') {
+            foreach ($ids as $id) {
+                try {
+                    SyncArticleSearch::dispatch((string) $id, SyncArticleSearch::ACTION_DELETE);
+                } catch (Throwable $e) {
+                    Log::warning('Failed to dispatch bulk search delete job', [
+                        'article_id' => (string) $id,
+                        'error' => class_basename($e),
+                    ]);
+                }
+            }
+        }
 
         return back()->with('success', "Đã xóa {$count} bài viết.");
     }

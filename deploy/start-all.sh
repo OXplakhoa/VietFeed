@@ -54,6 +54,10 @@ if [ "$MODE" = "--update" ]; then
   sudo systemctl stop $UNITS
   git pull --ff-only
   php artisan optimize:clear
+  search_driver=$(php artisan config:show search.driver --no-ansi | awk '/search\.driver/ {print $NF}')
+  if [ "$search_driver" = "redis" ]; then
+    php artisan search:ensure
+  fi
   composer install --no-dev --optimize-autoloader --no-interaction
   php artisan migrate --force
   npm ci --no-audit --no-fund && npm run build

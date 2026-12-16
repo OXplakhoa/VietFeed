@@ -116,6 +116,18 @@ return [
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
         ],
 
+        // Redis 8 Query Engine operates exclusively on DB 0 and rawCommand() ignores OPT_PREFIX.
+        'search' => [
+            'host' => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => 0,
+            'prefix' => '',
+            'timeout' => (float) env('SEARCH_REDIS_TIMEOUT', 1.5),
+            'read_timeout' => (float) env('SEARCH_REDIS_TIMEOUT', 1.5),
+        ],
+
     ],
 
 ];

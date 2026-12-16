@@ -16,7 +16,7 @@ use App\Models\StudyWord;
 use App\Models\User;
 use App\ReadingHistory\ReadingHistory;
 use App\Search\OrderedArticles;
-use App\Search\RankedSearchClient;
+use App\Search\SearchEngine;
 use App\Services\ReadingPassService;
 use App\StoryLens\Brief\BriefEvidence;
 use App\StoryLens\Brief\Briefs;
@@ -71,7 +71,7 @@ class ArticleController extends Controller
         return view('articles.index', compact('articles', 'bookmarkedIds', 'boostedIds', 'categories', 'sources'));
     }
 
-    public function show(string $slug, ReadingPassService $readingPass, RankedSearchClient $ranked, ReadingHistory $readingHistory)
+    public function show(string $slug, ReadingPassService $readingPass, SearchEngine $search, ReadingHistory $readingHistory)
     {
         // Gate 3: articles live on Mongo — withCount SQL subqueries can't join;
         // attach the same counts with native per-store queries.
@@ -116,9 +116,9 @@ class ArticleController extends Controller
             ? $user->boosts()->where('article_id', $article->id)->exists()
             : false;
 
-        // Ranked related articles from vietfeed-search (BM25 on the article's top terms); falls back to
-        // the newest articles of the same category when the service is off, down or has nothing.
-        $related = $this->rankedRelated($article, $ranked) ?? $this->categoryRelated($article);
+        // Ranked related articles from the active search engine; falls back to the newest articles
+        // of the same category when the engine is disabled, down, or returns nothing.
+        $related = $this->rankedRelated($article, $search) ?? $this->categoryRelated($article);
         $publisherPrefs = PublisherPreferences::for($user);
         $related = $related->reject(fn (Article $r) => $publisherPrefs->level($r->source?->publisher) === PublisherPreferences::HIDDEN)->values();
 
@@ -263,13 +263,18 @@ class ArticleController extends Controller
         return ['publisher' => $publisher, 'week_count' => $weekCount, 'level' => PublisherPreferences::for($user)->level($publisher)];
     }
 
-    private function rankedRelated(Article $article, RankedSearchClient $ranked): ?Collection
+    private function rankedRelated(Article $article, SearchEngine $search): ?Collection
     {
-        $response = $ranked->related((string) $article->id, 15);
+        if (! $search->enabled()) {
+            return null;
+        }
+        $response = $search->related($article, 15);
         if ($response === null) {
             return null;
         }
-        $related = OrderedArticles::load(array_column($response['results'], 'doc_id'))
+        $edition = $article->source?->edition;
+        $editionTag = Edition::isValid($edition) ? $edition : Edition::VIET_NAM;
+        $related = OrderedArticles::load(array_column($response['results'], 'doc_id'), $editionTag)
             ->reject(fn ($r) => $r->id === $article->id)
             ->take(10)
             ->values();

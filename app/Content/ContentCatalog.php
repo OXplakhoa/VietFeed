@@ -2,6 +2,7 @@
 
 namespace App\Content;
 
+use App\Jobs\SyncArticleSearch;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\Source;
@@ -11,9 +12,11 @@ use App\StoryProcessing\StoryPipeline;
 use App\Support\ArticleSlug;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Ramsey\Uuid\Uuid;
+use Throwable;
 
 /** Canonical content operations; no SQL Source/Category joins on this tracer path. */
 final class ContentCatalog
@@ -65,8 +68,19 @@ final class ContentCatalog
         $story = Story::where('story_key', $item['story_key'])->first();
         $article = Article::where('original_url', $item['link'])->first();
         if ($article && $story && in_array($article->id, $story->article_ids ?? [], true)) {
-            foreach ($this->missingCanonicalIds($article, $item) as $field => $id) {
+            $missing = $this->missingCanonicalIds($article, $item);
+            foreach ($missing as $field => $id) {
                 Article::whereKey($article->id)->whereNull($field)->update([$field => $id]);
+            }
+            if ($missing !== [] && config('search.driver') === 'redis') {
+                try {
+                    SyncArticleSearch::dispatch((string) $article->id, SyncArticleSearch::ACTION_UPSERT);
+                } catch (Throwable $e) {
+                    Log::warning('Failed to dispatch search upsert job on canonical backfill', [
+                        'article_id' => (string) $article->id,
+                        'error' => class_basename($e),
+                    ]);
+                }
             }
 
             return null;
