@@ -35,7 +35,7 @@ cho báo cáo/demo trên cấu trúc dữ liệu có sẵn, ứng dụng chưa g
 | AP-17 | Sức khoẻ một nguồn RSS trong một ngày (các lần fetch, lỗi) | Đọc | `source_id`, `day` | Thấp (admin) | < 100 ms | Eventual | Cassandra | app |
 | AP-18 | Chuỗi quyết định của một ca kiểm duyệt (audit) | Đọc | `case_id` | Thấp (admin) | < 100 ms | Eventual | Cassandra | app |
 | AP-19 | Các nguồn báo cùng đưa tin một Story, mỗi nguồn bao nhiêu bài | Đọc | `story_id` | Trung bình | < 100 ms | Eventual | Neo4j | app |
-| AP-20 | Story liên quan: Story khác có chung nguồn/chuyên mục (2 bước quan hệ) | Đọc | `story_id` | Trung bình | < 200 ms | Eventual | Neo4j | báo cáo |
+| AP-20 | Story liên quan: Story khác có chung bài viết/nguồn/chuyên mục (2 bước quan hệ, xếp hạng + cache 10 phút) | Đọc | `story_id` | Trung bình | < 200 ms | Eventual (cache) | Neo4j + MongoDB + Redis | app |
 | AP-21 | Thống kê admin: số bài theo chuyên mục, theo nguồn | Đọc | — | Thấp | < 500 ms | Eventual | MongoDB aggregation | app |
 | AP-22 | Thông báo sự kiện xử lý Story (pipeline nền, thử lại, dead-letter) | Ghi/Đọc | stream, consumer group | Cao | < 50 ms | At-least-once | Redis Stream | app |
 
@@ -71,13 +71,13 @@ cho báo cáo/demo trên cấu trúc dữ liệu có sẵn, ứng dụng chưa g
 | AP-17 | `source_fetches_by_source_day` PK `((source_id, day), started_at, attempt_id)` | Q-C04 |
 | AP-18 | `moderation_events_by_case` PK `((case_id), occurred_at, event_id)` | Q-C06 |
 | AP-19 | `(:Article)-[:PART_OF]->(:Story)`, `(:Article)-[:FROM]->(:Source)` | Q-N02 |
-| AP-20 | thêm `(:Article)-[:IN]->(:Category)` | Q-N04, Q-N05 |
+| AP-20 | thêm `(:Article)-[:IN]->(:Category)` + lọc Story công khai (`status = active` hoặc `null`) + cache Redis 10 phút | Q-N04, Q-N05, Q-N09 |
 | AP-21 | `articles` `$group` + `$lookup categories` | Q-M09 |
 | AP-22 | Stream `stories:events:v1`, group `story-graph-v1`, dead-letter `stories:dead:graph:v1` | Q-R07 |
 
 ## 4. Bộ truy vấn (Chương 5.4–5.5)
 
-Tổng cộng 41 truy vấn: 18 cơ bản, 23 nâng cao; hệ nào cũng có cả hai loại (template yêu cầu tối thiểu 10 + 10).
+Tổng cộng 42 truy vấn: 18 cơ bản, 24 nâng cao; hệ nào cũng có cả hai loại (template yêu cầu tối thiểu 10 + 10).
 
 | Mã | Yêu cầu (lời người dùng) | CSDL | Loại | AP |
 |---|---|---|---|---|
@@ -113,6 +113,7 @@ Tổng cộng 41 truy vấn: 18 cơ bản, 23 nâng cao; hệ nào cũng có c�
 | Q-N06 | PROFILE truy vấn AP-19 để xem có dùng index | Neo4j | Nâng cao (PROFILE) | AP-19 |
 | Q-N07 | Xếp hạng độ trung tâm bậc (degree centrality) của các node `Source` | Neo4j | Nâng cao (Degree centrality) | AP-19 (báo cáo) |
 | Q-N08 | Phân cụm Story theo nguồn tin chung (góc nhìn cộng đồng đồ thị chỉ đọc) | Neo4j | Nâng cao (Cộng đồng đồ thị, Cypher thuần) | AP-20 (báo cáo) |
+| Q-N09 | Gợi ý tối đa 5 Story liên quan theo bài viết, nguồn tin và chuyên mục chung có trọng số (`GET /stories/{story}/related`) | Neo4j | Nâng cao (`CALL { UNION }`, tổng hợp có trọng số, chỉ đọc có tham số & `LIMIT`) | AP-20 |
 | Q-R01 | Phiên/cache: đặt key có hạn, xem TTL | Redis | Cơ bản | AP-09 |
 | Q-R02 | Đếm giới hạn tần suất (INCR + EXPIRE) | Redis | Cơ bản | AP-09 |
 | Q-R03 | Xem hàng đợi kiểm duyệt theo ưu tiên | Redis | Cơ bản | AP-13 |

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Story;
 use App\StoryLens\StoryLens;
+use App\StoryProcessing\RelatedStories;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
@@ -17,6 +19,13 @@ class StoryController extends Controller
     public function sections(string $story, StoryLens $lens): JsonResponse
     {
         return response()->json($this->localizeLens($lens->readForPage($story)))->header('Cache-Control', 'no-store');
+    }
+
+    public function related(string $story, RelatedStories $related): JsonResponse
+    {
+        $current = Story::findOrFail($story, ['_id', 'title', 'status']);
+
+        return response()->json($related->forStory($current));
     }
 
     private function localizeLens(array $lens): array

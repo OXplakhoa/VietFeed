@@ -50,6 +50,7 @@ Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:
 Route::get('/pricing', [BillingController::class, 'pricing'])->name('pricing');
 Route::get('/stories/{story}', [StoryController::class, 'show'])->whereUuid('story')->name('stories.show');
 Route::get('/stories/{story}/sections', [StoryController::class, 'sections'])->whereUuid('story')->name('stories.sections');
+Route::get('/stories/{story}/related', [StoryController::class, 'related'])->whereUuid('story')->name('stories.related');
 Route::view('/dieu-khoan', 'legal.terms')->middleware('throttle:public-pages')->name('terms');
 Route::view('/quyen-rieng-tu', 'legal.privacy')->middleware('throttle:public-pages')->name('privacy');
 Route::post('/an-ban', [EditionController::class, 'update'])->middleware('throttle:public-pages')->name('edition.switch');

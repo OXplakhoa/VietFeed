@@ -52,6 +52,21 @@
                 </ul>
             </section>
         @endforeach
+        <section id="story-related"
+            class="p-3 mb-4 rounded vf-related"
+            data-related-url="{{ route('stories.related', $lens['story']['id']) }}"
+            aria-labelledby="related-stories-title"
+            hidden>
+            <h2 id="related-stories-title" class="h4 mb-3">{{ __('Câu chuyện liên quan') }}</h2>
+            <div class="row g-3 align-items-center">
+                <div class="col-12 col-lg-6">
+                    <ul class="list-unstyled mb-0 vf-related__list" data-related-list></ul>
+                </div>
+                <div class="col-12 col-lg-6 d-none d-md-block">
+                    <div class="vf-related__diagram" data-related-diagram data-diagram-label="{{ __('Sơ đồ câu chuyện liên quan') }}"></div>
+                </div>
+            </div>
+        </section>
         <noscript><p>{{ __('Bật JavaScript hoặc tải lại trang để xem trạng thái mới nhất.') }}</p></noscript>
     </main>
 </x-app-layout>

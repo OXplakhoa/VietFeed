@@ -1,3 +1,5 @@
+import { initRelatedStories } from './related-stories';
+
 const t = (key, params = {}) => {
     let str = (window.VF_I18N || {})[key] ?? key;
     for (const [k, v] of Object.entries(params)) {
@@ -32,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initConfirmModal();
     initTicker();
     initStoryLens();
+    initRelatedStories();
     initProCtaSheen();
     initSearchHighlight();
     initReadProgress();

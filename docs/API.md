@@ -205,6 +205,51 @@ Response (`200`):
 }
 ```
 
+#### `GET /stories/{story}/related` (`stories.related`)
+Trả tối đa 5 **Câu chuyện liên quan** của một Story (`{story}` là UUID) truy vấn giao dịch chỉ đọc có timeout từ đồ thị Neo4j (`Story`–`Article`–`Source`–`Category`), lọc lại chỉ giữ các Story công khai trong MongoDB (`status = active` hoặc Story cũ chưa gán `status`), xếp hạng theo điểm trọng số (bài chung, nguồn chung, chuyên mục chung) cộng điểm ưu tiên Story mới và cache theo `story` trong 10 phút.
+
+Khi Neo4j gặp lỗi/timeout hoặc không tìm thấy Story liên quan, endpoint vẫn trả `200` với `items: []` và `graph: { nodes: [], edges: [] }` (trả `404` nếu `{story}` sai định dạng UUID hoặc không tồn tại).
+
+Response (`200`):
+```json
+{
+  "items": [
+    {
+      "id": "01a215fb-468f-7000-8000-000000000009",
+      "title": "Diễn biến mới quanh hội nghị kinh tế khu vực",
+      "url": "/stories/01a215fb-468f-7000-8000-000000000009",
+      "reason": "Cùng 3 nguồn tin · Cùng chuyên mục Thế giới",
+      "score": 13
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "01a215fb-468f-7000-8000-000000000001",
+        "title": "Tổng Bí thư… hội kiến…",
+        "url": "/stories/01a215fb-468f-7000-8000-000000000001",
+        "current": true
+      },
+      {
+        "id": "01a215fb-468f-7000-8000-000000000009",
+        "title": "Diễn biến mới quanh hội nghị kinh tế khu vực",
+        "url": "/stories/01a215fb-468f-7000-8000-000000000009",
+        "current": false
+      }
+    ],
+    "edges": [
+      {
+        "source": "01a215fb-468f-7000-8000-000000000001",
+        "target": "01a215fb-468f-7000-8000-000000000009",
+        "weight": 4,
+        "score": 13,
+        "label": "4 điểm chung"
+      }
+    ]
+  }
+}
+```
+
 #### `POST /an-ban` (`edition.switch`) — `throttle:public-pages` (120/phút)
 Chuyển ấn bản hiển thị (lưu cookie `vf_edition` 1 năm và cập nhật `user.edition` nếu đã đăng nhập).
 
