@@ -11,6 +11,7 @@ class FeedFetchException extends RuntimeException
         public readonly string $errorType,
         public readonly bool $retryable = false,
         public readonly ?int $httpStatus = null,
+        public readonly ?int $retryAfterSeconds = null,
     ) {
         parent::__construct($message);
     }

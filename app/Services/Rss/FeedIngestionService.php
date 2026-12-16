@@ -145,6 +145,7 @@ class FeedIngestionService
 
         $request = Http::accept('application/rss+xml, application/xml, text/xml')
             ->withUserAgent('Mozilla/5.0 (compatible; VietFeedBot/1.0; +https://vietfeed.test)')
+            ->connectTimeout(5)
             ->timeout(15);
 
         try {
@@ -152,9 +153,9 @@ class FeedIngestionService
 
             // Some Vietnamese news sites, e.g. Lao Động, return a small HTML page that sets
             // a Cloudrity cookie on the first request, then serves the XML feed on reload.
-            // Laravel's HTTP client does not execute that JavaScript, so we extract the
-            // cookie and retry once.
-            if ($cookie = $this->extractJavascriptCookie($response->body())) {
+            // Never retry immediately on 429 or 5xx responses.
+            if ($response->status() !== 429 && ! $response->serverError()
+                && ($cookie = $this->extractJavascriptCookie($response->body()))) {
                 $response = $request->withHeader('Cookie', $cookie)->get($source->feed_url);
             }
         } catch (ConnectionException $e) {
@@ -164,7 +165,12 @@ class FeedIngestionService
         if (! $response->successful()) {
             $status = $response->status();
             $retryable = in_array($status, [429, 500, 502, 503, 504], true);
-            throw new FeedFetchException("HTTP {$status}", 'http_error', $retryable, $status);
+            $retryAfter = in_array($status, [429, 503], true)
+                ? $this->parseRetryAfterSeconds($response->header('Retry-After'))
+                : null;
+            $message = $retryAfter !== null ? "HTTP {$status} (Retry-After: {$retryAfter}s)" : "HTTP {$status}";
+
+            throw new FeedFetchException($message, 'http_error', $retryable, $status, $retryAfter);
         }
 
         $xml = @simplexml_load_string($response->body(), 'SimpleXMLElement', LIBXML_NOCDATA | LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -188,6 +194,30 @@ class FeedIngestionService
         }
 
         return [$response, $itemsArray, $isRdf];
+    }
+
+    private function parseRetryAfterSeconds(?string $header): ?int
+    {
+        $value = trim((string) $header);
+        if ($value === '') {
+            return null;
+        }
+
+        if (ctype_digit($value)) {
+            return max(1, (int) $value);
+        }
+
+        if (is_numeric($value)) {
+            return null;
+        }
+
+        try {
+            $until = Carbon::parse($value, 'UTC');
+
+            return max(1, (int) ceil(now()->diffInSeconds($until, false)));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function extractJavascriptCookie(string $body): ?string
