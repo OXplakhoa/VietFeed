@@ -22,6 +22,7 @@ class RankedSearchTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['search.driver' => 'legacy']);
         config(['services.vietfeed_search' => [
             'enabled' => true, 'url' => self::URL, 'corpus' => 'vietfeed', 'timeout' => 0.5, 'connect_timeout' => 0.2,
         ]]);
@@ -63,8 +64,8 @@ class RankedSearchTest extends TestCase
         $this->get('/search?q=gia+vang')->assertOk()
             ->assertSee('data-search-highlight=\'["gia","vang","gi\u00e1","v\u00e0ng","gi\u00e1 v\u00e0ng"]\'', false)
             ->assertSeeInOrder(['Giá vàng tuần trước', 'Thị trường sáng nay'])
-            ->assertSee('BM25 · điểm 10.000')
-            ->assertDontSee('Dịch vụ xếp hạng tạm thời không phản hồi');
+            ->assertDontSee('BM25')
+            ->assertDontSee('Dịch vụ xếp hạng');
 
         Http::assertSent(fn (Request $r) => str_starts_with($r->url(), self::URL.'/search')
             && $r['q'] === 'gia vang' && $r['ranker'] === 'bm25' && $r['corpus'] === 'vietfeed');
@@ -73,7 +74,7 @@ class RankedSearchTest extends TestCase
     public function test_tfidf_ranker_is_forwarded(): void
     {
         $this->fakeService([$this->a['new']->id]);
-        $this->get('/search?q=giá+vàng&ranker=tfidf')->assertOk()->assertSee('TF-IDF · điểm');
+        $this->get('/search?q=giá+vàng&ranker=tfidf')->assertOk()->assertSee('Thị trường sáng nay');
         Http::assertSent(fn (Request $r) => $r['ranker'] === 'tfidf');
     }
 
@@ -115,7 +116,7 @@ class RankedSearchTest extends TestCase
     {
         Http::fake(fn () => throw new ConnectionException('Connection refused'));
         $this->get('/search?q=giá+vàng&ranker=bm25')->assertOk()
-            ->assertSee('Dịch vụ xếp hạng tạm thời không phản hồi')
+            ->assertDontSee('Dịch vụ xếp hạng')
             ->assertSeeInOrder(['Thị trường sáng nay', 'Giá vàng tuần trước'])
             ->assertDontSee('Giá vàng trong mục ẩn');
     }
@@ -124,7 +125,8 @@ class RankedSearchTest extends TestCase
     {
         Http::fake([self::URL.'/*' => Http::response(['detail' => 'boom'], 503)]);
         $this->get('/search?q=giá+vàng')->assertOk()
-            ->assertSee('Dịch vụ xếp hạng tạm thời không phản hồi')->assertSee('Giá vàng tuần trước');
+            ->assertDontSee('Dịch vụ xếp hạng')
+            ->assertSee('Giá vàng tuần trước');
     }
 
     public function test_disabled_flag_behaves_like_the_old_search(): void
@@ -133,8 +135,8 @@ class RankedSearchTest extends TestCase
         Http::fake();
         $this->get('/search?q=giá+vàng&ranker=bm25&compare=1')->assertOk()
             ->assertSeeInOrder(['Thị trường sáng nay', 'Giá vàng tuần trước'])
-            ->assertDontSee('So sánh 3 cột')
-            ->assertDontSee('Dịch vụ xếp hạng tạm thời không phản hồi');
+            ->assertDontSee('So sánh kết quả cho')
+            ->assertDontSee('Dịch vụ xếp hạng');
         Http::assertNothingSent();
     }
 

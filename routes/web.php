@@ -46,7 +46,7 @@ Route::get('/moi-nhat', [HomeController::class, 'latest'])->middleware('throttle
 Route::get('/articles', [ArticleController::class, 'index'])->name('articles.index');
 Route::get('/articles/{slug}', [ArticleController::class, 'show'])->name('articles.show');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
-Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:public-pages')->name('search');
+Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:search-page')->name('search');
 Route::get('/pricing', [BillingController::class, 'pricing'])->name('pricing');
 Route::get('/stories/{story}', [StoryController::class, 'show'])->whereUuid('story')->name('stories.show');
 Route::get('/stories/{story}/sections', [StoryController::class, 'sections'])->whereUuid('story')->name('stories.sections');

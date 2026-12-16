@@ -1,6 +1,6 @@
 # Dedicated Redis for the public demo (separate from the dev stack's Redis on 6379).
-# Why: the dev Redis runs allkeys-lru with 200 MB, which could evict sessions, queue jobs, rate-limit counters and
-# reset tokens under load. This instance never evicts (noeviction) and has its own volume and password.
+# Why: the dev Redis runs allkeys-lru with 512 MB, which could evict sessions, queue jobs, rate-limit counters and
+# reset tokens under load. This instance never evicts (noeviction), runs Redis 8.4 Query Engine on DB 0, and has its own volume and password.
 #
 # Start (password is read from the demo .env, never printed):
 #   docker compose -p vietfeed-demo -f ~/vietfeed-demo/deploy/docker-compose.demo.yml --env-file ~/vietfeed-demo/.env up -d
@@ -9,7 +9,7 @@
 # Bound to 127.0.0.1:6380 only. Mongo, Cassandra and Neo4j still come from the dev stack's containers.
 services:
   redis-demo:
-    image: redis:7-alpine
+    image: redis:8.4-alpine
     container_name: vietfeed-demo-redis
     ports:
       - "127.0.0.1:6380:6379"
@@ -18,14 +18,14 @@ services:
     command:
       - sh
       - -c
-      - exec redis-server --requirepass "$$REDISCLI_AUTH" --maxmemory 256mb --maxmemory-policy noeviction --appendonly yes
+      - exec redis-server --requirepass "$$REDISCLI_AUTH" --maxmemory 512mb --maxmemory-policy noeviction --appendonly yes
     volumes:
       - vietfeed-demo-redis-data:/data
     deploy:
       resources:
         limits:
           cpus: "0.50"
-          memory: 320m
+          memory: 640m
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s

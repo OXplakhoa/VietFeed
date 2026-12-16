@@ -24,7 +24,7 @@ Môi trường local chạy cả MongoDB, Cassandra, Neo4j và Redis qua Docker.
 | MongoDB | Canonical current state, document CRUD, authentication data | Không còn nơi phù hợp để quản lý user/source/article/story/comment/report hiện hành |
 | Cassandra | Story evolution, reading history, source-health history và activity theo thời gian | Không còn timeline/history query được thiết kế theo partition và thời gian; khó replay analytics |
 | Neo4j | Story–Article–Source–Entity–Aspect graph và recommendation | Mất multi-hop related-story/source-coverage queries và phần giải thích quan hệ |
-| Redis | Session, cache, queue/stream, locks và realtime ranking | Mất phản hồi realtime, background pipeline và hot-news top-K độ trễ thấp |
+| Redis | Session, cache, queue/stream, locks, realtime ranking và Query Engine (`FT.SEARCH`/`FT.HYBRID`) | Mất phản hồi realtime, background pipeline, hot-news top-K và tìm kiếm xếp hạng (tự quay về Mongo LIKE) |
 
 ## 3. Feature map tổng quát
 
@@ -44,7 +44,7 @@ Ký hiệu:
 | Source CRUD/prestige tier | MongoDB | Cassandra history, Redis jobs | Source và tier là current config; fetch attempt là time-series; retry chạy nền |
 | RSS ingestion | MongoDB Article | Redis Stream/locks, Cassandra arrivals, Neo4j projection | Lưu article canonical trước; downstream xử lý timeline, graph và realtime bất đồng bộ |
 | Article CRUD/detail/category page | MongoDB | Redis cache, Neo4j related content | Article là document; cache tăng tốc; graph chỉ phục vụ quan hệ |
-| Search/live search | MongoDB | Redis cache/rate limit | Search title/excerpt/full text trên canonical documents; không cần graph traversal |
+| Search/live search | Redis 8.4 Query Engine (`SEARCH_DRIVER=redis`) + MongoDB (`LIKE` fallback / top-up) | MongoDB `article_embeddings` (cache vector), Redis cache/rate limit | Tìm kiếm toàn văn (`BM25STD`) + vector hybrid RRF (`FT.HYBRID` với `gemini-embedding-2`) theo Ấn bản; tự nạp thêm/fallback sang `LIKE` khi thiếu hoặc lỗi |
 | Home feed/load more | MongoDB | Redis ranking/cache, Neo4j candidates | Mongo trả article/story; Redis sắp hot; Neo4j bổ sung candidate theo quan hệ |
 | Ticker/trending | Redis Sorted Set | Cassandra interaction history, Mongo details | Redis phù hợp top-K realtime; Cassandra giúp rebuild/baseline; Mongo trả nội dung hiển thị |
 | Bookmark hiện hành | MongoDB | Cassandra activity, Redis cache | Toggle/list là current CRUD có unique `(user_id, article_id)`; history là append-only |
@@ -55,7 +55,7 @@ Ký hiệu:
 | Billing/Stripe | MongoDB local projection | Không đưa DB khác vào critical path | Stripe là external authority; Mongo giữ customer/subscription state và idempotent webhook receipt |
 | Reading Pass | MongoDB subscription | Redis quota, Cassandra unlock history | Plan hiện hành thuộc Mongo; Redis atomic counter; Cassandra truy vấn lịch sử theo user/tháng |
 | Onboarding/interests | MongoDB | Neo4j preference projection | Mongo giữ lựa chọn hiện hành; graph dùng quan hệ User–Category để recommendation |
-| Recommendation/related news | Neo4j graph read model | Mongo details, Redis cache | Multi-hop traversal là workload tự nhiên của graph; Mongo trả document hoàn chỉnh |
+| Recommendation/related news | Neo4j graph read model / Redis KNN & BM25 ("Đọc tiếp") | Mongo details, Redis cache | Multi-hop traversal cho StoryLens graph; KNN/BM25 trên Redis cho bài viết liên quan ("Đọc tiếp"), fallback sang bài cùng chuyên mục trên Mongo |
 | Admin dashboard | Tổng hợp read models | Cả bốn theo metric | Dashboard đọc current counts, timelines, graph metrics và realtime counters; không sở hữu dữ liệu mới |
 | Account deletion | MongoDB workflow state | Redis queue/session, Neo4j cleanup, Cassandra anonymization | Đây là workflow cleanup bất đồng bộ; không có distributed transaction xuyên bốn DB |
 | StoryLens | MongoDB canonical Story | Cassandra timeline, Neo4j graph, Redis pipeline/realtime | Đây là vertical slice tự nhiên cần cả bốn access pattern |
@@ -83,6 +83,7 @@ MongoDB collections dự kiến:
 categories
 sources
 articles
+article_embeddings (cache vector FLOAT16 theo model & content_hash)
 stories
 comments
 reports
@@ -160,7 +161,8 @@ Redis responsibilities:
 ```text
 sessions:*                 session
 cache:article:*            document/page cache
-trending:articles          Sorted Set
+trending:articles
+article_embeddings (cache vector FLOAT16 theo model & content_hash)          Sorted Set
 trending:stories           Sorted Set
 stream:ingestion           Redis Stream
 stream:moderation          Redis Stream
@@ -168,6 +170,9 @@ stream:dead-letter         failed processing
 lock:source-fetch:*        distributed lock
 quota:reading-pass:*       atomic quota with TTL
 rate-limit:*               throttling
+vf:s:{env}:doc:{id}        Redis 8 Query Engine Hash + HNSW FLOAT16 vector (DB 0, TTL 30 ngày)
+search:qvec:*              cache vector truy vấn (10 phút)
+search:embed:calls:{date}  bộ đếm giới hạn gọi embedding trong ngày (DB nosql)
 ```
 
 Redis không phải nơi duy nhất lưu bookmark, subscription, report hay article. Nếu Redis bị flush, hệ thống phải khởi động lại được từ MongoDB/Cassandra/Neo4j; cache có thể warm lại, trending có thể replay, session có thể yêu cầu login lại.

@@ -12,7 +12,16 @@ use App\Content\HomeEdition;
 use App\Interaction\InteractionReplaySource;
 use App\Interaction\SyntheticInteractionReplaySource;
 use App\Mail\MarkdownText;
+use App\Models\Article;
 use App\Moderation\SanctionSnapshot;
+use App\Observers\ArticleObserver;
+use App\Search\EmbeddingService;
+use App\Search\LegacySearchEngine;
+use App\Search\LikeSearchEngine;
+use App\Search\RankedSearchClient;
+use App\Search\RedisSearchEngine;
+use App\Search\RedisSearchIndex;
+use App\Search\SearchEngine;
 use App\Services\TickerService;
 use App\StoryLens\Brief\BriefModel;
 use App\StoryLens\Brief\Models\DisabledBriefModel;
@@ -48,6 +57,16 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(StripeClient::class, StripeSdkClient::class);
         $this->app->bind(InteractionReplaySource::class, SyntheticInteractionReplaySource::class);
         $this->app->singleton(SanctionSnapshot::class);
+        $this->app->bind(SearchEngine::class, function ($app): SearchEngine {
+            return match (config('search.driver')) {
+                'redis' => new RedisSearchEngine(
+                    $app->make(RedisSearchIndex::class),
+                    $app->make(EmbeddingService::class),
+                ),
+                'legacy' => new LegacySearchEngine($app->make(RankedSearchClient::class)),
+                default => new LikeSearchEngine,
+            };
+        });
         $this->app->bind(BriefModel::class, function (): BriefModel {
             $timeout = (int) config('ai.timeout_seconds');
             $connectTimeout = (int) config('ai.connect_timeout_seconds');
@@ -85,6 +104,13 @@ class AppServiceProvider extends ServiceProvider
                             : response()->view('errors.429', [], 429, $headers);
                     }));
             }
+
+            // Per-IP cap on /search so automated callers cannot exhaust embedding or search budget.
+            $limiter->for('search-page', fn (Request $request) => Limit::perMinute(30)
+                ->by('search-page:'.ClientIp::of($request))
+                ->response(fn (Request $request, array $headers) => $request->expectsJson()
+                    ? response()->json(['message' => __('Bạn thao tác hơi nhanh, thử lại sau ít giây nhé.')], 429, $headers)
+                    : response()->view('errors.429', [], 429, $headers)));
         });
     }
 
@@ -93,6 +119,7 @@ class AppServiceProvider extends ServiceProvider
         // Gate 9.5 slice 5 (REVIEW-1 MAJOR-1): refuse database-dropping commands outside `testing`.
         DestructiveCommandGuard::apply($this->app);
         Permissions::register();
+        Article::observe(ArticleObserver::class);
 
         // Branded Vietnamese verification mail; the signed URL still comes from VerifyEmail::verificationUrl().
         VerifyEmail::toMailUsing(function (object $notifiable, string $url): MailMessage {

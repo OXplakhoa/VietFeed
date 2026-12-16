@@ -12,7 +12,7 @@ commands describe the history up to tag `pre-sql-removal`). All services bind
 | mongo     | 27017         | 0.75 / 768m       | `MONGO_ROOT_USER/PASSWORD`            |
 | cassandra | 9042 (CQL)    | 1.0 / 1.5g, heap 768M | no CQL auth locally (loopback only) |
 | neo4j     | 7687 bolt, 7474 http | 1.0 / 1g, heap 512m, pagecache 256m | `NEO4J_USER/PASSWORD` |
-| redis     | 6379          | 0.5 / 256m, maxmemory 200mb | `REDIS_PASSWORD`            |
+| redis     | 6379          | 0.5 / 640m, maxmemory 512mb | `REDIS_PASSWORD`            |
 
 ## Commands
 
@@ -52,6 +52,7 @@ omit the `php artisan` prefix.
 | `storylens consume --section=graph --consumer=scheduler --limit=100` | Every 10 seconds | 5 minutes | Yes | Project Story relationships to Neo4j (240 s budget, 270 s alarm) |
 | `moderation:audit consume --consumer=scheduler --limit=100` | Every 10 seconds | 5 minutes | Yes | Project moderation audit events to Cassandra (240 s budget, 270 s alarm) |
 | `moderation:repair` | Every 5 minutes | 30 minutes | Yes | Complete interrupted moderation steps with the default 600-second claim lease |
+| `search:ensure` | Every 5 minutes (only when `SEARCH_DRIVER=redis`) | 5 minutes | Yes | Recreate missing Redis 8.4 Query Engine index/alias over existing hashes without Mongo reads |
 | `rbac:audit retry` | Every minute | 5 minutes | Yes | Retry pending authorization audit writes |
 | `accounts:purge` | Hourly | 120 minutes | Yes | Retry billing cancellations and purge due accounts |
 
@@ -2062,3 +2063,63 @@ default). Until purge runs, the readers appear in the filtered list and their
 ranking contributions remain. Retained per-article rows carry
 `user_id = 'deleted-synthetic'` after purge, and the checkpoint records the
 original event IDs.
+
+## Redis 8.4 Query Engine Search (DB 0)
+
+`docker-compose.yml` pins `redis:8.4-alpine` with `maxmemory 512mb` (container
+ceiling `640m`) so the bundled Query Engine (`search` module) can hold 30 days
+of article hashes and 768-dim `FLOAT16` HNSW vectors alongside sessions/queues.
+
+- **Dedicated `search` connection (`config/database.php`):** `database => 0`
+  (Redis Query Engine requires DB 0) and `prefix => ''` (because `phpredis`
+  `rawCommand()` ignores `OPT_PREFIX`). Keys use explicit prefix
+  `vf:s:{env}:doc:{article_id}` and index alias `vf_articles_{env}`.
+- **Schema & retention:** `FT.CREATE` indexes `title`, `title_ascii`,
+  `summary`, `summary_ascii` (`TEXT NOSTEM` with `STOPWORDS 0`), `category_id`,
+  `source_id`, `edition`, `has_vec` (`TAG`), `published_at` (`NUMERIC SORTABLE`),
+  and `embedding` (`VECTOR HNSW 10 TYPE FLOAT16 DIM 768 DISTANCE_METRIC COSINE M 16 EF_CONSTRUCTION 200`).
+  Each document hash expires after 30 days (`SEARCH_RETENTION_DAYS=30`).
+- **Incremental sync & rebuild:** `ArticleObserver` + `Admin\ArticleController::bulkDestroy()`
+  dispatch `SyncArticleSearch` onto the `search` queue (`php artisan queue:listen --queue=default,search,images`).
+  `php artisan search:rebuild [--days=30] [--with-embeddings]` builds a versioned
+  index, pipelines chunks of 500, swaps the alias atomically via `FT.ALIASUPDATE`,
+  and drops the old index without `DD`. Cached document vectors live in MongoDB
+  `article_embeddings` (`model`, `dim`, `content_hash`, `vector_bin`).
+- **Redis 8.4 `FLUSHDB` behavior & index self-heal:** In Redis 8.4, `FLUSHDB` on
+  **any** logical database (including `php artisan cache:clear` or `optimize:clear`
+  against the cache DB) drops **all** Query Engine indexes and aliases on DB 0,
+  even though the `vf:s:{env}:doc:*` hashes on DB 0 survive. Never run `FLUSHDB`
+  or `FLUSHALL` against shared stores; instead, three recovery layers recreate
+  the schema over existing hashes without reading MongoDB or calling Gemini:
+  1. `RedisSearchEngine` catches `"no such index"` / `"unknown index name"`,
+     triggers lock-guarded `RedisSearchIndex::ensureIndexIfMissing()` (`vf:s:lock:ensure:{alias}`),
+     and lets that single failing request fall back cleanly to `LIKE` / `categoryRelated()`.
+  2. `php artisan search:ensure` runs every 5 minutes in the scheduler when `SEARCH_DRIVER=redis`.
+  3. `deploy/start-all.sh --update` runs `php artisan search:ensure` immediately
+     after `php artisan optimize:clear` when `search.driver` is `redis`.
+
+### Native CLI demo queries (`redis-cli` on DB 0)
+
+```text
+FT._LIST
+FT.INFO vf_articles_dev
+FT.SEARCH vf_articles_dev "@edition:{viet_nam} (@title_ascii|summary_ascii:(gia xang ~gia_xang))" SCORER BM25STD WITHSCORES RETURN 1 published_at LIMIT 0 5 DIALECT 2
+FT.HYBRID vf_articles_dev SEARCH "@edition:{viet_nam} (@title|summary:(giá vàng ~giá_vàng) | @title_ascii|summary_ascii:(gia vang ~gia_vang))" SCORER BM25STD VSIM @embedding $qvec KNN 2 K 50 FILTER "@edition:{viet_nam}" COMBINE RRF 4 CONSTANT 60 WINDOW 100 LOAD 3 @__key @__score @published_at LIMIT 0 10 PARAMS 2 qvec <1536-byte-float16>
+```
+
+### Failure-resilience demo
+
+1. Enable `SEARCH_DRIVER=redis`, run `php artisan search:rebuild`, and verify `/search?q=gia+vang` returns ranked results.
+2. Simulate an index loss (`FT.DROPINDEX vf_articles_dev_v...` or set `SEARCH_DRIVER=like`): `/search` and `/articles/{slug}` "Đọc tiếp" seamlessly fall back to MongoDB `LIKE` and `categoryRelated()` with HTTP 200 and no user-facing error banner.
+3. Run `php artisan search:rebuild` (and restore `SEARCH_DRIVER=redis`) to restore ranked search with zero data loss.
+
+### Integration test (opt-in, DB 0 with unique prefix)
+
+```bash
+php artisan test tests/Integration/RedisSearchTest.php
+```
+
+`RedisSearchTest` isolates itself on DB 0 with a per-run UUID prefix
+`vf:s:test:<uuid>:doc:` and cleans up exclusively via `FT.DROPINDEX ... DD`
+(never `FLUSHDB` or `FLUSHALL` in normal cleanup; the dedicated `FLUSHDB` self-heal
+test only runs when guarded on DB 15 against throwaway port `6390`).

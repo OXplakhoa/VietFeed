@@ -78,8 +78,8 @@ Stripe: chỉ khoá **test**; webhook thử nghiệm trỏ tới `https://vietfe
 
 ### 2.4 Kho dữ liệu và dữ liệu mẫu
 
-Redis của demo là **container riêng** (`vietfeed-demo-redis`, `127.0.0.1:6380`, `noeviction`, volume và mật khẩu riêng) để tải/spam không
-làm LRU đẩy mất session, job, bộ đếm rate-limit hay token reset (Redis dev dùng `allkeys-lru` 200 MB). Mongo, Cassandra, Neo4j vẫn là container dev.
+Redis của demo là **container riêng** (`vietfeed-demo-redis`, `redis:8.4-alpine`, `127.0.0.1:6380`, `512mb`, `noeviction`, volume và mật khẩu riêng) để tải/spam không
+làm LRU đẩy mất session, job, bộ đếm rate-limit hay token reset, đồng thời chạy Redis Query Engine trên DB 0 cho tìm kiếm. Mongo, Cassandra, Neo4j vẫn là container dev.
 
 ```bash
 cd /home/dolakhoa/code/VietFeed && docker compose up -d && ./scripts/nosql/health.sh --wait 120   # kho dev nếu chưa chạy
@@ -194,6 +194,10 @@ với DevTools → Console, ghi lại vi phạm. Khi sạch, đổi tên header 
 ```bash
 cd ~/vietfeed-demo
 git pull --ff-only
+php artisan optimize:clear
+# Lưu ý Redis 8.4: cache:clear / optimize:clear chạy FLUSHDB trên DB cache và làm mất chỉ mục Query Engine trên DB 0 (hash bài viết vẫn còn).
+# deploy/start-all.sh --update tự chạy bước dưới ngay sau optimize:clear; nếu chạy tay, nhớ khôi phục chỉ mục:
+php artisan search:ensure                 # chỉ cần khi SEARCH_DRIVER=redis
 composer install --no-dev --optimize-autoloader
 npm ci && npm run build
 php artisan migrate --force
@@ -359,4 +363,50 @@ sudo systemctl stop vietfeed-search-reindex.timer   # tạm dừng dựng lại 
 
 # Gỡ hẳn (DB chính không bị ảnh hưởng)
 sudo systemctl disable --now vietfeed-search vietfeed-search-reindex.timer
+```
+
+## 11. Nâng cấp Redis 8.4 & Tìm kiếm Query Engine + Embeddings
+
+Redis 8 đọc được dữ liệu RDB/AOF của Redis 7, nhưng **Redis 7 không đọc lại được RDB/AOF do Redis 8 ghi**. Luôn backup volume trước khi nâng cấp.
+
+### Nâng cấp và dựng chỉ mục
+
+```bash
+# 1. Dừng queue/scheduler và backup Redis demo trước khi nâng cấp lên 8.4
+sudo systemctl stop vietfeed-demo-scheduler vietfeed-demo-queue
+docker exec vietfeed-demo-redis redis-cli -a "$REDIS_PASSWORD" BGSAVE
+mkdir -p ~/backups/redis-demo-pre-8
+docker cp vietfeed-demo-redis:/data/. ~/backups/redis-demo-pre-8/
+
+# 2. Cập nhật docker-compose.demo.yml (redis:8.4-alpine, 512mb / 640m) và khởi động lại
+docker compose -p vietfeed-demo -f ~/vietfeed-demo/deploy/docker-compose.demo.yml --env-file ~/vietfeed-demo/.env up -d
+docker exec vietfeed-demo-redis redis-cli -a "$REDIS_PASSWORD" FT._LIST
+
+# 3. Cập nhật code, migrate index MongoDB (article_embeddings), bật biến môi trường trong ~/vietfeed-demo/.env:
+#    SEARCH_DRIVER=redis   SEARCH_ENV=demo   SEARCH_RETENTION_DAYS=30
+#    AI_PROVIDER=gemini    GEMINI_API_KEY=<key>   GEMINI_EMBEDDING_MODEL=gemini-embedding-2   GEMINI_EMBEDDING_DIM=768
+#    AI_EMBED_DAILY_CAP=5000   AI_EMBED_QUERY_TIMEOUT_MS=400
+cd ~/vietfeed-demo
+php artisan migrate --force
+php artisan search:rebuild --days=30 --with-embeddings
+
+# 4. Nạp lại cấu hình, cập nhật unit queue (--queue=default,search,images) và khởi động lại dịch vụ
+php artisan config:cache
+sudo cp deploy/systemd/vietfeed-demo-queue.service /etc/systemd/system/vietfeed-demo-queue.service
+sudo systemctl daemon-reload
+sudo systemctl reload php8.4-fpm
+sudo systemctl restart vietfeed-demo-queue vietfeed-demo-scheduler
+```
+
+> **Lưu ý vận hành Redis 8.4 (`FLUSHDB`):** Trong Redis 8.4, `FLUSHDB` trên **bất kỳ** DB logic nào (kể cả `php artisan cache:clear` hoặc `optimize:clear` trên DB cache) đều xoá toàn bộ chỉ mục và alias Query Engine trên DB 0, dù các hash `vf:s:{env}:doc:*` vẫn còn.
+> - `deploy/start-all.sh --update` đã tự chạy `php artisan search:ensure` ngay sau `php artisan optimize:clear` khi `SEARCH_DRIVER=redis`.
+> - Nếu chạy tay `cache:clear` hoặc `optimize:clear`, hãy chạy `php artisan search:ensure` để tạo lại schema trên các hash hiện có (không đọc lại MongoDB, không gọi Gemini).
+> - Khi chỉ mục bị mất ở runtime, `RedisSearchEngine` tự phục hồi có khoá ngắn (request lỗi đầu tiên rơi về LIKE an toàn), và scheduler chạy `php artisan search:ensure` mỗi 5 phút.
+
+### Rollback nhanh
+
+```bash
+# Quay về tìm kiếm Mongo LIKE ngay lập tức (không cần đụng Redis container)
+sed -i 's/^SEARCH_DRIVER=.*/SEARCH_DRIVER=like/' ~/vietfeed-demo/.env
+cd ~/vietfeed-demo && php artisan config:cache && sudo systemctl reload php8.4-fpm
 ```

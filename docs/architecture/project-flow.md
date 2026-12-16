@@ -8,22 +8,22 @@ VietFeed là trang đọc tin. Nó gom bài từ RSS của các báo, chia theo 
 flowchart LR
   RSS[(RSS các báo)] -->|feeds:fetch mỗi 30'| L[Laravel app]
   U((Người đọc)) -->|HTTPS| CF[Cloudflare Tunnel] --> C[Caddy] --> L
-  L <--> M[(MongoDB<br/>dữ liệu chính)]
-  L <--> R[(Redis<br/>phiên, cache, queue, streams)]
+  L <--> M[(MongoDB<br/>dữ liệu chính + cache vector)]
+  L <--> R[(Redis 8.4<br/>phiên, cache, queue, streams, Query Engine)]
   L --> CA[(Cassandra<br/>lịch sử, timeline, audit)]
   L --> N[(Neo4j<br/>đồ thị Story)]
-  L -->|tìm kiếm| S[vietfeed-search<br/>127.0.0.1:8091]
-  S <--> MS[(Mongo vietfeed_demo_search<br/>chỉ mục BM25)]
+  L -->|tùy chọn legacy| S[vietfeed-search<br/>127.0.0.1:8091]
+  L -->|embedding| GM[Gemini API<br/>gemini-embedding-2]
   L -->|thanh toán| ST[Stripe test]
 ```
 
 | Kho | Giữ gì | Nếu kho này hỏng |
 |---|---|---|
-| **MongoDB** | bài viết, nguồn, chuyên mục, user, bookmark, boost, comment, Story, sổ mở khoá | site ngừng hoạt động (kho chính) |
-| **Redis** | phiên đăng nhập, cache trang chủ, hàng đợi job, Redis Streams, token API, cửa sổ Reading Pass | thao tác vẫn thành công, sự kiện được phát lại sau |
+| **MongoDB** | bài viết, nguồn, chuyên mục, user, bookmark, boost, comment, Story, sổ mở khoá, cache `article_embeddings` | site ngừng hoạt động (kho chính) |
+| **Redis 8.4** | phiên đăng nhập, cache trang chủ, hàng đợi job, Redis Streams, token API, Reading Pass, chỉ mục Query Engine (`BM25STD` + HNSW trên DB 0) | thao tác vẫn thành công, sự kiện phát lại sau; tìm kiếm tự quay về Mongo LIKE |
 | **Cassandra** | lịch sử đọc, timeline Story, lịch sử lấy feed, nhật ký kiểm duyệt và phân quyền | phần đó hiện "tạm thời không khả dụng" |
 | **Neo4j** | đồ thị Story → bài → nguồn | phần đồ thị hiện trạng thái lỗi, trang vẫn mở được |
-| **vietfeed-search** | chỉ mục BM25/TF-IDF, dựng lại mỗi giờ | tự quay về tìm LIKE cũ |
+| **vietfeed-search (legacy)** | dịch vụ ngoài cũ khi `SEARCH_DRIVER=legacy` (giữ tới Phase 5) | tự quay về tìm LIKE cũ |
 
 ## 2. Lấy tin: RSS → bài viết
 
@@ -98,17 +98,18 @@ Brief chỉ dùng câu trích nguyên văn, có dẫn bài nguồn, và admin du
 ```mermaid
 flowchart LR
   Q[/search?q=giá vàng/] --> SC[SearchController]
-  SC -->|cờ bật, không phải chỉ hiragana| RS[vietfeed-search BM25]
-  RS -->|lỗi hoặc chậm| LIKE[tìm LIKE cũ]
-  SC -->|ranker=like hoặc cờ tắt| LIKE
-  T[timer mỗi giờ] --> RB[rebuild_local.sh:<br/>export → normalize → index → load → chuyển phiên bản]
-  RB --> RS
+  SC -->|SEARCH_DRIVER=redis, không chỉ hiragana| RQ[Redis 8 Query Engine<br/>BM25STD / FT.HYBRID RRF]
+  RQ -->|ít hơn 10 bài| TOP[Nạp thêm từ Mongo LIKE]
+  RQ -->|lỗi hoặc timeout| LIKE[Tìm Mongo LIKE]
+  SC -->|SEARCH_DRIVER=like / hiragana| LIKE
+  Obs[ArticleObserver / bulkDestroy] -->|SyncArticleSearch queue search| RQ
+  Cmd[php artisan search:rebuild] -->|FT.ALIASUPDATE zero-downtime| RQ
 ```
 
-- Tách từ tiếng Việt theo âm tiết và cặp âm tiết (`giá`, `vàng`, `giá_vàng`). Gõ không dấu vẫn tìm được.
-- Tiếng Nhật tách thành cặp chữ kanji/katakana.
-- Kết quả mới được cộng điểm (half-life 3 ngày).
-- `compare=1` hiện 3 cột LIKE / TF-IDF / BM25 cạnh nhau.
+- **Chuẩn hoá & tách từ:** tiếng Việt lưu đồng thời trường có dấu và không dấu (`title`/`title_ascii`, `summary`/`summary_ascii`, `đ→d`, unigram + bigram nối `_`). Tiếng Nhật tách bigram kanji/katakana; truy vấn chỉ có hiragana đi thẳng về `LIKE`.
+- **Phạm vi & cửa sổ 30 ngày:** chỉ mục Redis giữ bài viết trong 30 ngày (`EXPIRE`), lọc theo **Ấn bản** (`@edition:{...}`). Khi kết quả xếp hạng trả dưới 10 bài, hệ thống tự nạp thêm bài cũ/khớp từ khoá bằng `LIKE` (không trùng).
+- **Hybrid + bảo vệ chi phí AI:** khi `AI_PROVIDER=gemini`, truy vấn dùng `gemini-embedding-2` (768 chiều, `FLOAT16` HNSW) kết hợp `BM25STD` qua `FT.HYBRID` (`COMBINE RRF`). Vector truy vấn được cache Redis 10 phút, giới hạn `AI_EMBED_DAILY_CAP` và timeout 400 ms (quá hạn tự rơi về `BM25STD`).
+- **Đọc tiếp & so sánh:** trang bài viết lấy bài liên quan bằng KNN vector hoặc BM25 trên Redis (fallback cùng chuyên mục). Chế độ `?compare=1` hiện cột `Cũ (LIKE)` | `BM25` | `Hybrid` (ẩn `Hybrid` khi AI tắt).
 
 ## 7. Reading Pass (giới hạn đọc)
 
@@ -148,7 +149,7 @@ Mở lại bài đã mở thì không tính lượt. Cửa sổ đếm lưu ở 
 | `app/Content` | Ấn bản, catalog bài, trang chủ |
 | `app/Interaction`, `app/ReadingPass`, `app/ReadingHistory` | tương tác, giới hạn đọc, lịch sử đọc |
 | `app/StoryProcessing`, `app/StoryLens` | projection Story và phần hiển thị |
-| `app/Search` | client gọi vietfeed-search |
+| `app/Search` | Redis 8 Query Engine (`RedisSearchIndex`, `RedisSearchEngine`, `EmbeddingService`, `TextNormalizer`), `LikeSearchEngine` và `LegacySearchEngine` |
 | `app/Moderation`, `app/Authorization` | kiểm duyệt, phân quyền |
 | `deploy/` | systemd, Caddy, `start-all.sh`, `health.sh` |
 | `lang/en.json`, `lang/ja.json` | bản dịch giao diện |
