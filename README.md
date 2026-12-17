@@ -2,12 +2,12 @@
 
 ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4?logo=php&logoColor=white)
 ![Laravel 13](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
-![Tests 593](https://img.shields.io/badge/tests-593%20passing-brightgreen)
+![Tests 735](https://img.shields.io/badge/tests-735%20passing-brightgreen)
 ![Databases](https://img.shields.io/badge/databases-MongoDB%20%7C%20Cassandra%20%7C%20Neo4j%20%7C%20Redis-blue)
 
 **A Vietnamese news aggregator that presents multi-source coverage of the same event as a single "Story" page, with source-attributed evidence, a timeline, and an AI brief that is only published after human review.**
 
-Live demo: coming soon.
+Live demo: https://vietfeed.app
 
 VietFeed runs on four NoSQL stores (MongoDB, Cassandra, Neo4j, Redis) with no SQL database at runtime. Each store owns the data whose access pattern it fits, and cross-store data is projected asynchronously with retry, dead-letter and replay.
 
@@ -35,7 +35,7 @@ VietFeed runs on four NoSQL stores (MongoDB, Cassandra, Neo4j, Redis) with no SQ
 - **Fixed-permission RBAC with a Super Admin invariant.** Guarded by conditional writes in MongoDB so the last Super Admin cannot be removed, with an authorization audit trail.
 - **Idempotent, checkpointed account purge.** Deletion revokes access immediately, keeps a recovery window (default 30 days), then purges across Mongo, Redis, Cassandra, Neo4j and Stripe, resuming at the first unfinished step after a failure.
 - **First-party API tokens** (opaque access and refresh tokens, rotation, reuse detection) with state in Redis.
-- **Tests run on isolated stores** (separate Mongo database, Cassandra keyspace and Redis DB) with a guard that fails any test touching a SQL connection. 593 tests at the last verified run.
+- **Tests run on isolated stores** (separate Mongo database, Cassandra keyspace and Redis DB) with a guard that fails any test touching a SQL connection. 735 Unit + Feature tests and 37 Integration tests at the last verified run.
 
 ## Architecture
 
@@ -115,7 +115,7 @@ Features only use an extra store when a concrete access pattern needs it (for ex
 ## Testing and quality
 
 - `composer run test` runs the PHPUnit suite (`Unit` and `Feature`). `phpunit.xml` forces isolated stores: MongoDB database `vietfeed_test`, Cassandra keyspace `vietfeed_test`, array cache and session, sync queue, and no AI provider or API keys. `Tests\TestCase` also fails any test that resolves a non-Mongo connection.
-- Last verified result: **593 tests, 13,184 assertions, exit 0** (Gate 10.1 final run; see [the report](docs/gates/10.1-demo-readiness.md)). The suite needs the four stores running.
+- Last verified result (18/12/2026): **735 tests, 19,648 assertions, exit 0**, plus **37/37** in `tests/Integration`. The suite needs the four stores running.
 - An opt-in integration suite under `tests/Integration` (`php artisan test tests/Integration`) exercises real driver and projection convergence; it passed 36/36 at Gate 10.1.
 - Process: work was split into small milestones ("gates"), each with acceptance criteria, a gate report and code reviews (AI-model reviews plus owner sign-off), kept under [`docs/gates/`](docs/gates/). For example, [Gate 10.1](docs/gates/10.1-demo-readiness.md) went through five reviews and three fix rounds.
 
@@ -200,11 +200,11 @@ Gates 1 to 9.7 and Gate 10.1 (demo wiring, scheduler, synthetic workload) are co
 - **Evaluation dataset:** the frozen real-RSS fixture currently holds 10 items with two manually assigned story keys; the larger annotated dataset, human reconciliation and AI claim review are not done (planned Gate 10.3). Stories are attached through this fixture; automatic clustering of live RSS items into Stories is not implemented.
 - **Demo rehearsal:** the demo runbooks (kept outside the repository) have not been rehearsed from a clean reset (planned Gate 10.4).
 
-The project targets local development and demo only: single-node containers, no production deployment or high-availability setup.
+The live demo at https://vietfeed.app is self-hosted on single-node containers (see `deploy/README.md`); there is no high-availability setup.
 
 ## Credits
 
-VietFeed is a solo project by [OXplakhoa](https://github.com/OXplakhoa), built for the course Lập trình mã nguồn mở.
+VietFeed was started by [OXplakhoa](https://github.com/OXplakhoa) for the course Lập trình mã nguồn mở and extended to the four-store NoSQL stack for the course Dữ liệu NoSQL (2026–2027, HK1) by Nguyễn Đức Anh, Nguyễn Quang Khải and Đỗ Hoàng Anh Khoa.
 
 Development used AI coding assistants for implementation and code review, directed and reviewed by the author; final decisions and merges are human.
 
