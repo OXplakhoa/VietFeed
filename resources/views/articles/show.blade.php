@@ -457,4 +457,8 @@
         }
     </script>
     @endpush
+
+    @if(in_array($articleLang, ['en', 'ja'], true))
+        @include('articles.partials.look-button')
+    @endif
 </x-app-layout>

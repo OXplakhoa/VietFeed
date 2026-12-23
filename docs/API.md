@@ -21,7 +21,7 @@ Tài liệu liệt kê toàn bộ route HTTP của VietFeed, phân nhóm theo **
 | Quản trị viên (`auth, admin, can:*`) | `/admin/*` | Phiên web + vai trò `admin`/`super_admin` + Gate `can:<ability>` | Middleware `AdminMiddleware` + `AdminRoutes` |
 | API token cho app (`/api/v1/*`) | `/api/v1/*` | `Authorization: Bearer <access_token>` (middleware `ApiBearer`, stateless, không dùng cookie/CSRF) | Access token mặc định 15 phút (`900s`), refresh token 30 ngày (`2592000s`), lưu Redis (`nosql`) |
 | Webhook Stripe | `POST /stripe/webhook` | Header `Stripe-Signature` kiểm chứng bằng `STRIPE_WEBHOOK_SECRET` | Bỏ qua middleware `web` (không session, không CSRF) |
-| Tìm kiếm xếp hạng (`SEARCH_DRIVER`) | `redis` (Redis 8.4 Query Engine trên DB 0) / `legacy` (`127.0.0.1:8091`) / `like` | Kết nối Redis `search` hoặc loopback (`RankedSearchClient`) | Không nằm trong danh sách route Laravel |
+| Tìm kiếm xếp hạng (`SEARCH_DRIVER`) | `redis` (Redis 8.4 Query Engine trên DB 0) / `like` | Kết nối Redis `search` | Không nằm trong danh sách route Laravel |
 
 ### Hành vi chặn toàn cục trên nhóm `web`
 
@@ -265,6 +265,13 @@ Request (form + CSRF):
 Response: `302` redirect tới đường dẫn `back` hợp lệ hoặc `route('home')`, kèm cookie `vf_edition`.
 
 ---
+
+#### `GET /tra-tu` (`lookup.show`) — `throttle:word-lookup` (120 lần/phút)
+
+Tra từ trong đoạn đang tô trên trang bài báo, miễn phí cho mọi người đọc. Không dùng AI.
+
+- Query: `lang` (`en` | `ja`, bắt buộc), `text` (bắt buộc, tối đa 400 ký tự), `before`, `after` (tối đa 12 ký tự mỗi bên; chỉ dùng với tiếng Nhật để nới một mẩu chữ ra trọn từ hoặc trọn tên).
+- `200`: `{ "text": "大谷翔平", "before": 2, "after": 0, "target": "vi", "words": [{ "text", "headword", "reading", "entries": [{ "part_of_speech", "reading", "lang", "meanings": [] }], "sources": [], "saved": false }] }`. `before`/`after` là số ký tự đã nới. `words` rỗng khi từ điển không có. Cả câu do trình duyệt của người đọc tự dịch.
 
 ### 3.3. Đăng ký, đăng nhập, OAuth & quên mật khẩu (middleware `guest`)
 
@@ -587,7 +594,7 @@ Tất cả các route chế độ học dưới tiền tố `/hoc` yêu cầu g�
     ```
     (Nếu lọc sạch không còn đoạn hợp lệ → `422` `{ "message": "Không tìm thấy nội dung văn bản hợp lệ." }`.)
 
-- **`POST /hoc/{item}/tra`** (`study.lookup`) — `throttle:60,1`: tra nghĩa một từ hoặc dịch + giải thích ngữ pháp một câu trong bài học (có giới hạn lượt tra mỗi ngày, mặc định 200).
+- **`POST /hoc/{item}/tra`** (`study.lookup`) — `throttle:60,1`: tra một từ trong từ điển offline (Wiktionary tiếng Việt, JMdict). Câu hoặc từ không có trong từ điển thì trả `mode: "translate"` để trình duyệt tự dịch bằng Translator API của Chrome/Edge.
   - Request (`text` ≤ `config('study.lookup.max_sentence_chars', 400)` ký tự; `context` tùy chọn ≤ 600 ký tự):
     ```json
     {
@@ -595,27 +602,23 @@ Tất cả các route chế độ học dưới tiền tố `/hoc` yêu cầu g�
       "context": "日本の消費支出が前年同月比で増加した。"
     }
     ```
-  - Response (`200`) — chế độ từ (`mode: "word"`):
+  - Response (`200`) — có trong từ điển:
     ```json
     {
       "mode": "word",
-      "headword": "消費支出",
-      "reading": "しょうひししゅつ",
-      "part_of_speech": "danh từ",
-      "meanings": ["chi tiêu tiêu dùng"],
-      "level": "N2"
+      "headword": "発表",
+      "reading": "はっぴょう",
+      "entries": [
+        { "part_of_speech": "Danh từ", "reading": null, "lang": "en", "meanings": ["announcement; publication; presenting; statement"] }
+      ],
+      "sources": ["JMdict"]
     }
     ```
-  - Response (`200`) — chế độ câu (`mode: "sentence"`):
+  - Response (`200`) — trình duyệt tự dịch:
     ```json
-    {
-      "mode": "sentence",
-      "translation": "Chi tiêu tiêu dùng của Nhật Bản đã tăng so với cùng kỳ năm trước.",
-      "grammar": [
-        { "pattern": "前年同月比で", "explanation": "so với cùng tháng năm trước" }
-      ]
-    }
+    { "mode": "translate", "source": "ja", "target": "vi" }
     ```
+  - Khi `STUDY_LOOKUP_AI=true` (cần `GEMINI_API_KEY`), phần không có trong từ điển được gửi tới Gemini, tối đa `STUDY_LOOKUP_DAILY_CAP` lượt mỗi ngày (mặc định 200). Khi đó từ có thêm `part_of_speech`, `meanings`, `level` thay cho `entries`, còn câu trả `mode: "sentence"` với `translation` và `grammar`.
   - Lỗi riêng: `422` (bài chưa sẵn sàng hoặc đầu vào không hợp lệ), `429` (vượt hạn mức tra trong ngày), `503` (dịch vụ tra nghĩa tạm gián đoạn) — đều có dạng `{ "message": "…" }`.
 
 - **`POST /hoc/{item}/tu`** (`study.words.store`) — `throttle:60,1`: lưu (hoặc cập nhật nếu trùng `headword` + `lang`) một từ vựng vào sổ từ của bài học.
@@ -645,6 +648,12 @@ Tất cả các route chế độ học dưới tiền tố `/hoc` yêu cầu g�
 - **`DELETE /hoc/{item}`** (`study.destroy`): xóa bài học của người dùng.
   - Request: body rỗng (chỉ cần CSRF + `_method=DELETE`).
   - Response: nếu gắn với bài viết VietFeed → `302` `articles.show` (flash `success`); ngược lại → `302` `study.index` (flash `status`).
+
+### 6.3. Lưu từ khi đọc bài (`pro`, `throttle:60,1`)
+
+- **`POST /tra-tu/luu`** (`lookup.words.store`): `article_id`, `lang` (`en` | `ja`), `headword` (tối đa 60), tùy chọn `reading`, `meaning` (200), `sentence` (300). Trả `201` `{ "saved": true }`; lưu lại từ đã có thì cập nhật. Chưa là Pro trả `402`.
+- **`DELETE /tra-tu/luu`** (`lookup.words.destroy`): `lang`, `headword`. JSON trả `204`; form HTML chuyển về `/hoc`.
+- Từ đã lưu hiện ở đầu trang `/hoc` (phân trang 24 mục, query `tu`).
 
 ---
 
@@ -1008,37 +1017,12 @@ Response (plain text):
 - `400`: `Invalid webhook` (chữ ký hoặc cấu trúc sự kiện không hợp lệ)
 - `503`: `Webhook temporarily unavailable` (thiếu `STRIPE_WEBHOOK_SECRET` hoặc tạm lỗi xử lý/khóa đồng thời — Stripe sẽ gửi lại)
 
-### Hệ thống tìm kiếm (`SEARCH_DRIVER`: Redis 8.4 Query Engine & legacy `vietfeed-search`)
+### Hệ thống tìm kiếm (`SEARCH_DRIVER`: Redis 8.4 Query Engine)
 
-`SearchController` và `ArticleController` gọi qua interface `App\Search\SearchEngine` (`config/search.php`, biến `SEARCH_DRIVER=like|redis|legacy`):
+`SearchController` và `ArticleController` gọi qua interface `App\Search\SearchEngine` (`config/search.php`, biến `SEARCH_DRIVER=like|redis`):
 
 - **`redis` (mặc định production/demo):** chạy trực tiếp trên Redis 8.4 Query Engine (DB 0, prefix `vf:s:{env}:doc:`, cửa sổ 30 ngày, lọc theo `@edition`). Hỗ trợ `BM25STD` (tiếng Việt có/không dấu, bigram `_`, bigram kanji/katakana) và `FT.HYBRID` (`COMBINE RRF` với vector `gemini-embedding-2` 768 chiều `FLOAT16` khi `AI_PROVIDER=gemini`, cache truy vấn 10 phút, timeout 400 ms, giới hạn `AI_EMBED_DAILY_CAP`). Khi Redis lỗi hoặc chỉ có hiragana, tự quay về `LIKE` / bài cùng chuyên mục; khi kết quả xếp hạng < 10 bài sẽ tự nạp thêm bài khớp `LIKE`.
-- **`legacy` (tùy chọn tới Phase 5):** giữ `RankedSearchClient` gọi dịch vụ HTTP `vietfeed-search` trên loopback (`VIETFEED_SEARCH_ENABLED=true`).
 - **`like`:** chỉ dùng truy vấn `LIKE` trên MongoDB.
-
-- `GET http://127.0.0.1:8091/search?q=gia+vang&corpus=vietfeed&ranker=bm25&k=20&fresh=true&half_life=3`
-  ```json
-  {
-    "query": "gia vang",
-    "ranker": "bm25",
-    "version": "v20261208162626",
-    "query_terms": ["gia", "vang", "gia_vang"],
-    "expanded_terms": { "giá": 0.456, "vàng": 0.81, "giá_vàng": 1.0 },
-    "total_matches": 1890,
-    "results": [
-      {
-        "doc_id": "01a2562b-468f-7000-8000-000000000001",
-        "score": 13.99,
-        "title": "Tối 8/12, giá vàng tiến sát mốc 3.800 USD…",
-        "url": "https://dantri.com.vn/…",
-        "topic": "kinh-doanh",
-        "published_at": "2026-12-08T14:29:44Z"
-      }
-    ]
-  }
-  ```
-- `GET http://127.0.0.1:8091/related/{doc_id}?k=15&corpus=vietfeed` — bài viết liên quan theo điểm tương đồng.
-- Endpoint kiểm tra khác (theo tài liệu dịch vụ): `GET /health`, `GET /stats`.
 
 ---
 

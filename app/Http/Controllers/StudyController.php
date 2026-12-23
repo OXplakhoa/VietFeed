@@ -28,7 +28,13 @@ class StudyController extends Controller
             ->orderByDesc('created_at')
             ->paginate(20);
 
-        return view('study.index', compact('items'));
+        $words = StudyWord::with('article')
+            ->where('user_id', (string) $request->user()->id)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('created_at')
+            ->paginate(24, pageName: 'tu');
+
+        return view('study.index', compact('items', 'words'));
     }
 
     public function fromArticle(Request $request, Article $article): RedirectResponse
@@ -382,7 +388,13 @@ class StudyController extends Controller
             return response()->json([
                 'message' => __('Hôm nay bạn đã tra khá nhiều, mai tra tiếp nhé.'),
             ], 429);
-        } catch (LookupUnavailableException) {
+        } catch (LookupUnavailableException $e) {
+            if ($e->getMessage() === 'same_language') {
+                return response()->json([
+                    'message' => __('Tra từ hiện chỉ có cho bài tiếng Anh và tiếng Nhật.'),
+                ], 422);
+            }
+
             return response()->json([
                 'message' => __('Chưa tra được lúc này, thử lại sau ít phút.'),
             ], 503);

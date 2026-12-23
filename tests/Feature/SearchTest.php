@@ -150,6 +150,17 @@ class SearchTest extends TestCase
             ->assertDontSee('Giá vàng quốc tế');
     }
 
+    public function test_hiragana_only_query_skips_the_ranked_engine(): void
+    {
+        $this->bindFakeEngine([$this->a['old']->id]);
+
+        $this->get('/search?q='.urlencode('ことし'))->assertOk();
+        $this->assertSame([], app(SearchEngine::class)->calls);
+
+        $this->get('/search?q='.urlencode('自動運転'))->assertOk()->assertSee('Giá vàng tuần trước');
+        $this->assertSame('自動運転', app(SearchEngine::class)->calls[0]['query']);
+    }
+
     public function test_compare_view_hides_hybrid_when_ai_off_and_shows_three_columns_when_on(): void
     {
         $this->bindFakeEngine([$this->a['old']->id], hybrid: false);

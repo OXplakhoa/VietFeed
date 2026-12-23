@@ -136,8 +136,8 @@ Tổng cộng 42 truy vấn: 18 cơ bản, 24 nâng cao; hệ nào cũng có c�
   `name`, `feed_url`, `is_active`; 49/49 document dev hợp lệ). Feature test `MongoSchemaValidationTest`
   kiểm chứng bản ghi hợp lệ lưu bình thường và bản ghi thiếu trường bắt buộc bị MongoDB từ chối (mã lỗi `121`).
 - **MongoDB Q-M12 (`$text`) & Q-M13 (`$push`/`$pull`):** mỗi collection MongoDB chỉ cho phép 1 text index
-  và stemming mặc định là tiếng Anh (không phù hợp dữ liệu Việt/Nhật; tìm kiếm xếp hạng thật dùng dịch vụ
-  `vietfeed-search`), nên Q-M12 chạy trên bản sao 500 bài ở `vietfeed_restore.report_articles_text` với
+  và stemming mặc định là tiếng Anh (không phù hợp dữ liệu Việt/Nhật; tìm kiếm xếp hạng thật dùng
+  Redis Query Engine), nên Q-M12 chạy trên bản sao 500 bài ở `vietfeed_restore.report_articles_text` với
   `default_language: 'none'` thay vì tạo text index trực tiếp trên `vietfeed.articles`. Q-M13 thao tác
   `$push`/`$pull` trên mảng BSON thật `users.permissions` (rồi hoàn tác ngay trong script) vì
   `favorite_category_ids` của các tài khoản seed cũ đang lưu dạng chuỗi JSON.

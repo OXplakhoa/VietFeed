@@ -34,6 +34,7 @@ use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StoryController;
 use App\Http\Controllers\StudyController;
 use App\Http\Controllers\TickerController;
+use App\Http\Controllers\WordLookupController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +54,7 @@ Route::get('/articles', [ArticleController::class, 'index'])->name('articles.ind
 Route::get('/articles/{slug}', [ArticleController::class, 'show'])->name('articles.show');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:search-page')->name('search');
+Route::get('/tra-tu', [WordLookupController::class, 'show'])->middleware('throttle:word-lookup')->name('lookup.show');
 Route::get('/pricing', [BillingController::class, 'pricing'])->name('pricing');
 Route::get('/stories/{story}', [StoryController::class, 'show'])->whereUuid('story')->name('stories.show');
 Route::get('/stories/{story}/sections', [StoryController::class, 'sections'])->whereUuid('story')->name('stories.sections');
@@ -136,6 +138,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Reading history toggle & erase
     Route::patch('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'update'])->name('profile.reading-history.update');
     Route::delete('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'destroy'])->name('profile.reading-history.destroy');
+
+    // Saved words (Pro); looking a word up is free, see lookup.show
+    Route::middleware(['pro', 'throttle:60,1'])->group(function () {
+        Route::post('/tra-tu/luu', [WordLookupController::class, 'store'])->name('lookup.words.store');
+        Route::delete('/tra-tu/luu', [WordLookupController::class, 'destroy'])->name('lookup.words.destroy');
+    });
 
     // Study mode (Pro)
     Route::middleware('pro')->prefix('hoc')->name('study.')->group(function () {

@@ -362,7 +362,12 @@ class HomeEdition
     private function pickStoryLens(array $sources): ?array
     {
         try {
-            $stories = Story::orderByDesc('updated_at')->take(5)->get(['_id', 'title', 'source_count', 'updated_at']);
+            // Most covered event of the last day first; older stories only fill in when there is none.
+            $since = now()->subDay();
+            $stories = Story::whereIn('edition', [null, Edition::VIET_NAM])
+                ->orderByDesc('updated_at')->take(50)->get(['_id', 'title', 'source_count', 'article_count', 'updated_at'])
+                ->sortByDesc(fn (Story $story) => $story->updated_at?->gte($since) ? [1, (int) $story->article_count] : [0, 0])
+                ->take(5);
 
             foreach ($stories as $story) {
                 try {
@@ -456,7 +461,8 @@ class HomeEdition
                     'article_id' => $articleId,
                     'source' => $meta['publisher'] ?? '',
                     'title' => $title,
-                    'at' => $this->parseVietnamTime($row['occurred_at'] ?? null),
+                    // When the newspaper published it, not when the article joined the Story.
+                    'at' => $this->parseVietnamTime($meta['published_at'] ?? $row['occurred_at'] ?? null),
                 ];
             }
         } else {

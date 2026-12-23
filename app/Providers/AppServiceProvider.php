@@ -16,9 +16,7 @@ use App\Models\Article;
 use App\Moderation\SanctionSnapshot;
 use App\Observers\ArticleObserver;
 use App\Search\EmbeddingService;
-use App\Search\LegacySearchEngine;
 use App\Search\LikeSearchEngine;
-use App\Search\RankedSearchClient;
 use App\Search\RedisSearchEngine;
 use App\Search\RedisSearchIndex;
 use App\Search\SearchEngine;
@@ -63,7 +61,6 @@ class AppServiceProvider extends ServiceProvider
                     $app->make(RedisSearchIndex::class),
                     $app->make(EmbeddingService::class),
                 ),
-                'legacy' => new LegacySearchEngine($app->make(RankedSearchClient::class)),
                 default => new LikeSearchEngine,
             };
         });
@@ -93,7 +90,7 @@ class AppServiceProvider extends ServiceProvider
                 ], 429, $headers)));
 
             // Generous limits for public reads: a human reader never hits them. Keyed by user id, else real client IP.
-            foreach (['public-pages' => 120, 'public-search' => 60, 'public-feed' => 60, 'public-ticker' => 120] as $name => $perMinute) {
+            foreach (['public-pages' => 120, 'public-search' => 60, 'public-feed' => 60, 'public-ticker' => 120, 'word-lookup' => 120] as $name => $perMinute) {
                 $limiter->for($name, fn (Request $request) => Limit::perMinute($perMinute)
                     ->by($name.':'.($request->user()?->getAuthIdentifier() ?? ClientIp::of($request)))
                     ->response(function (Request $request, array $headers) {

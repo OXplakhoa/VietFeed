@@ -1,3 +1,4 @@
+import { initHighlightLookup } from './highlight-lookup';
 import { initRelatedStories } from './related-stories';
 
 const t = (key, params = {}) => {
@@ -43,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initStudyCapture();
     initStudyFetchPoll();
     initStudyLookup();
+    initHighlightLookup();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
@@ -1614,8 +1616,68 @@ function initStudyLookup() {
         }
     };
 
+    const mutedLine = (text) => {
+        const p = document.createElement('p');
+        p.className = 'mb-1 small';
+        p.style.color = 'var(--text-muted)';
+        p.textContent = text;
+        return p;
+    };
+
+    // Chrome and Edge ship an on-device translator: free, and the text never leaves the reader's machine.
+    const translateInBrowser = async (text, sourceLanguage, targetLanguage, signal) => {
+        const pair = { sourceLanguage, targetLanguage };
+        const unsupported = () => showNote(msg('translate_unsupported', 'Chưa dịch được đoạn này trên trình duyệt của bạn.'));
+        const run = async (onProgress) => {
+            const translator = await window.Translator.create({
+                ...pair,
+                monitor: (m) => m.addEventListener('downloadprogress', (e) => onProgress?.(Math.round(e.loaded * 100))),
+            });
+            try {
+                const translation = await translator.translate(text);
+                if (signal.aborted) return;
+                renderResult({ mode: 'sentence', translation }, '');
+                body.append(mutedLine(msg('translate_source', 'Dịch ngay trên trình duyệt của bạn.')));
+            } finally {
+                translator.destroy?.();
+            }
+        };
+
+        if (!('Translator' in window)) return unsupported();
+        try {
+            const state = await window.Translator.availability(pair);
+            if (signal.aborted) return;
+            if (state === 'unavailable') return unsupported();
+            if (state === 'available') return await run();
+
+            // Downloading needs a click, and the reader should know why there is a wait.
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'vf-btn btn-outline-accent btn-sm mt-1';
+            btn.textContent = msg('translate_download', 'Tải bộ dịch');
+            btn.addEventListener('click', async () => {
+                btn.disabled = true;
+                const progress = (percent) => {
+                    btn.textContent = msg('translate_downloading', 'Đang tải bộ dịch… :percent%').replace(':percent', String(percent));
+                };
+                progress(0);
+                try {
+                    await run(progress);
+                } catch {
+                    if (!signal.aborted) unsupported();
+                }
+            });
+            body.replaceChildren(mutedLine(msg('translate_download_hint', 'Lần đầu cần tải bộ dịch về trình duyệt.')), btn);
+            if (activeRect) position(activeRect);
+        } catch {
+            if (!signal.aborted) unsupported();
+        }
+    };
+
     const renderResult = (data, sentence) => {
         const frag = document.createDocumentFragment();
+        let picked = null;
+        let pickedReading = null;
         if (data.mode === 'word') {
             const top = document.createElement('div');
             top.className = 'd-flex flex-wrap align-items-baseline gap-2 mb-2';
@@ -1629,23 +1691,49 @@ function initStudyLookup() {
                 rd.textContent = data.reading;
                 top.append(rd);
             }
-            if (data.part_of_speech) {
-                const pos = document.createElement('span');
-                pos.className = 'small';
-                pos.style.color = 'var(--text-muted)';
-                pos.textContent = `(${data.part_of_speech})`;
-                top.append(pos);
-            }
             frag.append(top);
 
-            const ul = document.createElement('ul');
-            ul.className = 'mb-2 ps-3 small';
-            (Array.isArray(data.meanings) ? data.meanings : []).slice(0, 3).forEach((item) => {
-                const li = document.createElement('li');
-                li.textContent = String(item);
-                ul.append(li);
+            const groups = Array.isArray(data.entries) ? data.entries : [{ part_of_speech: data.part_of_speech, meanings: data.meanings }];
+            const total = groups.reduce((n, g) => n + (g.meanings?.length || 0), 0);
+            picked = groups[0]?.meanings?.[0] ? String(groups[0].meanings[0]) : null;
+            pickedReading = groups[0]?.reading || null;
+            if (data.entries && groups.every((g) => g.lang === 'en') && container.lang === 'ja' && document.documentElement.lang.startsWith('vi')) {
+                frag.append(mutedLine(msg('english_only', 'Từ này chưa có nghĩa tiếng Việt.')));
+            }
+            groups.forEach((group) => {
+                const label = [group.part_of_speech, group.reading].filter(Boolean).join(' · ');
+                if (label) frag.append(mutedLine(label));
+                const ul = document.createElement('ul');
+                ul.className = 'mb-2 ps-3 small';
+                if (group.lang) ul.lang = group.lang;
+                (group.meanings || []).forEach((item) => {
+                    const li = document.createElement('li');
+                    li.textContent = String(item);
+                    if (saveUrl && total > 1) {
+                        const pick = () => {
+                            picked = String(item);
+                            pickedReading = group.reading || null;
+                            pop.querySelectorAll('[data-meaning]').forEach((el) => {
+                                el.setAttribute('aria-pressed', String(el === li));
+                                el.style.fontWeight = el === li ? '600' : '';
+                            });
+                        };
+                        li.dataset.meaning = '';
+                        li.tabIndex = 0;
+                        li.setAttribute('role', 'button');
+                        li.setAttribute('aria-pressed', 'false');
+                        li.style.cursor = 'pointer';
+                        li.addEventListener('click', pick);
+                        li.addEventListener('keydown', (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+                        });
+                    }
+                    ul.append(li);
+                });
+                frag.append(ul);
             });
-            frag.append(ul);
+            if (saveUrl && total > 1) frag.append(mutedLine(msg('pick_meaning', 'Chạm vào nghĩa bạn muốn lưu.')));
+            if (data.sources?.length) frag.append(mutedLine(msg('source', 'Nguồn: :source').replace(':source', data.sources.join(', '))));
 
             const foot = document.createElement('div');
             foot.className = 'd-flex align-items-center justify-content-between gap-2 mt-2';
@@ -1671,8 +1759,8 @@ function initStudyLookup() {
                             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
                             body: JSON.stringify({
                                 headword: String(data.headword || '').slice(0, 40),
-                                reading: data.reading ? String(data.reading).slice(0, 60) : null,
-                                meaning: data.meanings?.[0] ? String(data.meanings[0]).slice(0, 200) : null,
+                                reading: pickedReading || data.reading ? String(pickedReading || data.reading).slice(0, 60) : null,
+                                meaning: picked ? picked.slice(0, 200) : null,
                                 sentence: sentence ? sentence.slice(0, 300) : null,
                             }),
                         });
@@ -1789,6 +1877,10 @@ function initStudyLookup() {
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 showNote(data.message || msg('error', 'Chưa tra được lúc này, thử lại sau ít phút.'), true);
+                return;
+            }
+            if (data.mode === 'translate') {
+                await translateInBrowser(text, data.source, data.target, controller.signal);
                 return;
             }
             renderResult(data, sentence);

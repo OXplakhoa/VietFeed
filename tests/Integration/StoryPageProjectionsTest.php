@@ -69,6 +69,7 @@ class StoryPageProjectionsTest extends TestCase
 
     public function test_ready_sections_render_real_data_and_each_read_outage_preserves_http_evidence(): void
     {
+        $this->withoutVite(); // A leftover public/hot file would put 127.0.0.1 into the page.
         $story = $this->ingest();
         $pipeline = app(StoryPipeline::class);
         foreach (['timeline', 'graph'] as $section) {

@@ -10,6 +10,9 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('feeds:fetch')->everyThirtyMinutes()->withoutOverlapping(25)->runInBackground();
+Schedule::command('stories:group')->cron('10,40 * * * *')
+    ->when(static fn (): bool => (bool) config('storylens.auto_group'))
+    ->withoutOverlapping(25)->runInBackground();
 Schedule::command('home:warm')->everyMinute()->withoutOverlapping(2)->runInBackground();
 Schedule::command('unlocks:cleanup')->dailyAt('02:15');
 // Stream consumers: one long-lived process per group each minute (it runs the consume commands every
