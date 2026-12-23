@@ -17,12 +17,15 @@ final class StudyLookup
 
     private const JA_WORD_MAX_CHARS = 12;
 
+    private const PHRASE_MAX_WORDS = 4;
+
     private const JA_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
 
     private const EN_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
     public function __construct(
         private GeminiLookupClient $client,
+        private OfflineDictionary $dictionary,
     ) {}
 
     /**
@@ -41,6 +44,23 @@ final class StudyLookup
         $itemLang = in_array($item->lang, ['ja', 'en', 'vi'], true) ? $item->lang : 'en';
         $targetLang = $this->resolveTargetLang($itemLang);
         $mode = $this->detectMode($normalizedText, $itemLang);
+
+        // Short selections may be fixed phrases ("power of attorney"), so the dictionary sees those too.
+        if ($mode === 'word' || ($itemLang === 'en' && count(explode(' ', $normalizedText)) <= self::PHRASE_MAX_WORDS)) {
+            $entry = $this->dictionary->find($normalizedText, $itemLang, $targetLang);
+            if ($entry !== null) {
+                return $entry;
+            }
+        }
+        if (! config('study.lookup.ai')) {
+            if ($itemLang === $targetLang) {
+                throw new LookupUnavailableException('same_language');
+            }
+
+            // The reader's browser translates it on their own device.
+            return ['mode' => 'translate', 'source' => $itemLang, 'target' => $targetLang];
+        }
+
         $cacheKey = hash('sha256', 'v'.self::PROMPT_VERSION."|{$mode}|{$itemLang}|{$targetLang}|{$normalizedText}");
 
         $cached = $this->findCached($cacheKey, $mode, $itemLang);

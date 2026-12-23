@@ -587,7 +587,7 @@ Tất cả các route chế độ học dưới tiền tố `/hoc` yêu cầu g�
     ```
     (Nếu lọc sạch không còn đoạn hợp lệ → `422` `{ "message": "Không tìm thấy nội dung văn bản hợp lệ." }`.)
 
-- **`POST /hoc/{item}/tra`** (`study.lookup`) — `throttle:60,1`: tra nghĩa một từ hoặc dịch + giải thích ngữ pháp một câu trong bài học (có giới hạn lượt tra mỗi ngày, mặc định 200).
+- **`POST /hoc/{item}/tra`** (`study.lookup`) — `throttle:60,1`: tra một từ trong từ điển offline (Wiktionary tiếng Việt, JMdict). Câu hoặc từ không có trong từ điển thì trả `mode: "translate"` để trình duyệt tự dịch bằng Translator API của Chrome/Edge.
   - Request (`text` ≤ `config('study.lookup.max_sentence_chars', 400)` ký tự; `context` tùy chọn ≤ 600 ký tự):
     ```json
     {
@@ -595,27 +595,23 @@ Tất cả các route chế độ học dưới tiền tố `/hoc` yêu cầu g�
       "context": "日本の消費支出が前年同月比で増加した。"
     }
     ```
-  - Response (`200`) — chế độ từ (`mode: "word"`):
+  - Response (`200`) — có trong từ điển:
     ```json
     {
       "mode": "word",
-      "headword": "消費支出",
-      "reading": "しょうひししゅつ",
-      "part_of_speech": "danh từ",
-      "meanings": ["chi tiêu tiêu dùng"],
-      "level": "N2"
+      "headword": "発表",
+      "reading": "はっぴょう",
+      "entries": [
+        { "part_of_speech": "Danh từ", "reading": null, "lang": "en", "meanings": ["announcement; publication; presenting; statement"] }
+      ],
+      "sources": ["JMdict"]
     }
     ```
-  - Response (`200`) — chế độ câu (`mode: "sentence"`):
+  - Response (`200`) — trình duyệt tự dịch:
     ```json
-    {
-      "mode": "sentence",
-      "translation": "Chi tiêu tiêu dùng của Nhật Bản đã tăng so với cùng kỳ năm trước.",
-      "grammar": [
-        { "pattern": "前年同月比で", "explanation": "so với cùng tháng năm trước" }
-      ]
-    }
+    { "mode": "translate", "source": "ja", "target": "vi" }
     ```
+  - Khi `STUDY_LOOKUP_AI=true` (cần `GEMINI_API_KEY`), phần không có trong từ điển được gửi tới Gemini, tối đa `STUDY_LOOKUP_DAILY_CAP` lượt mỗi ngày (mặc định 200). Khi đó từ có thêm `part_of_speech`, `meanings`, `level` thay cho `entries`, còn câu trả `mode: "sentence"` với `translation` và `grammar`.
   - Lỗi riêng: `422` (bài chưa sẵn sàng hoặc đầu vào không hợp lệ), `429` (vượt hạn mức tra trong ngày), `503` (dịch vụ tra nghĩa tạm gián đoạn) — đều có dạng `{ "message": "…" }`.
 
 - **`POST /hoc/{item}/tu`** (`study.words.store`) — `throttle:60,1`: lưu (hoặc cập nhật nếu trùng `headword` + `lang`) một từ vựng vào sổ từ của bài học.

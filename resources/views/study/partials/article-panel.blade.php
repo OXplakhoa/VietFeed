@@ -15,6 +15,14 @@
         'grammar' => __('Ngữ pháp'),
         'error' => __('Chưa tra được lúc này, thử lại sau ít phút.'),
         'save_error' => __('Chưa lưu được từ lúc này, thử lại sau.'),
+        'translate_source' => __('Dịch ngay trên trình duyệt của bạn.'),
+        'translate_download' => __('Tải bộ dịch'),
+        'translate_download_hint' => __('Lần đầu cần tải bộ dịch về trình duyệt. Sau đó dịch được ngay.'),
+        'translate_downloading' => __('Đang tải bộ dịch… :percent%'),
+        'translate_unsupported' => __('Chưa dịch được đoạn này trên trình duyệt của bạn. Hãy dùng Chrome hoặc Edge bản mới, hoặc chọn từng từ để tra.'),
+        'source' => __('Nguồn: :source'),
+        'pick_meaning' => __('Chạm vào nghĩa bạn muốn lưu.'),
+        'english_only' => __('Từ này chưa có nghĩa tiếng Việt.'),
     ];
 @endphp
 
