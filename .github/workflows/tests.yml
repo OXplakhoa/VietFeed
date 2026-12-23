@@ -1,0 +1,68 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Throwaway credentials: the same local-only defaults as docker-compose.yml.
+      MONGO_ROOT_USER: vietfeed
+      MONGO_ROOT_PASSWORD: vietfeed-mongo-dev
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: vietfeed-neo4j-dev
+      REDIS_PASSWORD: vietfeed-redis-dev
+    steps:
+      - uses: actions/checkout@v7
+
+      # First, so the stores warm up while dependencies install.
+      - name: Start MongoDB, Cassandra, Neo4j and Redis
+        run: docker compose up -d
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mongodb, redis, intl, bcmath, sockets, pcntl
+          coverage: none
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Code style
+        run: vendor/bin/pint --test
+
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+
+      - name: Prepare the app
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Wait for the stores
+        run: ./scripts/nosql/health.sh --wait 240
+
+      - name: Unit and Feature tests
+        run: php artisan test
+
+      - name: Driver and projection tests
+        run: php artisan test tests/Integration
+
+      - name: Store logs
+        if: failure()
+        run: docker compose ps && docker compose logs --tail 60
