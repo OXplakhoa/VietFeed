@@ -21,7 +21,7 @@ Tài liệu liệt kê toàn bộ route HTTP của VietFeed, phân nhóm theo **
 | Quản trị viên (`auth, admin, can:*`) | `/admin/*` | Phiên web + vai trò `admin`/`super_admin` + Gate `can:<ability>` | Middleware `AdminMiddleware` + `AdminRoutes` |
 | API token cho app (`/api/v1/*`) | `/api/v1/*` | `Authorization: Bearer <access_token>` (middleware `ApiBearer`, stateless, không dùng cookie/CSRF) | Access token mặc định 15 phút (`900s`), refresh token 30 ngày (`2592000s`), lưu Redis (`nosql`) |
 | Webhook Stripe | `POST /stripe/webhook` | Header `Stripe-Signature` kiểm chứng bằng `STRIPE_WEBHOOK_SECRET` | Bỏ qua middleware `web` (không session, không CSRF) |
-| Tìm kiếm xếp hạng (`SEARCH_DRIVER`) | `redis` (Redis 8.4 Query Engine trên DB 0) / `legacy` (`127.0.0.1:8091`) / `like` | Kết nối Redis `search` hoặc loopback (`RankedSearchClient`) | Không nằm trong danh sách route Laravel |
+| Tìm kiếm xếp hạng (`SEARCH_DRIVER`) | `redis` (Redis 8.4 Query Engine trên DB 0) / `like` | Kết nối Redis `search` | Không nằm trong danh sách route Laravel |
 
 ### Hành vi chặn toàn cục trên nhóm `web`
 
@@ -1008,37 +1008,12 @@ Response (plain text):
 - `400`: `Invalid webhook` (chữ ký hoặc cấu trúc sự kiện không hợp lệ)
 - `503`: `Webhook temporarily unavailable` (thiếu `STRIPE_WEBHOOK_SECRET` hoặc tạm lỗi xử lý/khóa đồng thời — Stripe sẽ gửi lại)
 
-### Hệ thống tìm kiếm (`SEARCH_DRIVER`: Redis 8.4 Query Engine & legacy `vietfeed-search`)
+### Hệ thống tìm kiếm (`SEARCH_DRIVER`: Redis 8.4 Query Engine)
 
-`SearchController` và `ArticleController` gọi qua interface `App\Search\SearchEngine` (`config/search.php`, biến `SEARCH_DRIVER=like|redis|legacy`):
+`SearchController` và `ArticleController` gọi qua interface `App\Search\SearchEngine` (`config/search.php`, biến `SEARCH_DRIVER=like|redis`):
 
 - **`redis` (mặc định production/demo):** chạy trực tiếp trên Redis 8.4 Query Engine (DB 0, prefix `vf:s:{env}:doc:`, cửa sổ 30 ngày, lọc theo `@edition`). Hỗ trợ `BM25STD` (tiếng Việt có/không dấu, bigram `_`, bigram kanji/katakana) và `FT.HYBRID` (`COMBINE RRF` với vector `gemini-embedding-2` 768 chiều `FLOAT16` khi `AI_PROVIDER=gemini`, cache truy vấn 10 phút, timeout 400 ms, giới hạn `AI_EMBED_DAILY_CAP`). Khi Redis lỗi hoặc chỉ có hiragana, tự quay về `LIKE` / bài cùng chuyên mục; khi kết quả xếp hạng < 10 bài sẽ tự nạp thêm bài khớp `LIKE`.
-- **`legacy` (tùy chọn tới Phase 5):** giữ `RankedSearchClient` gọi dịch vụ HTTP `vietfeed-search` trên loopback (`VIETFEED_SEARCH_ENABLED=true`).
 - **`like`:** chỉ dùng truy vấn `LIKE` trên MongoDB.
-
-- `GET http://127.0.0.1:8091/search?q=gia+vang&corpus=vietfeed&ranker=bm25&k=20&fresh=true&half_life=3`
-  ```json
-  {
-    "query": "gia vang",
-    "ranker": "bm25",
-    "version": "v20261208162626",
-    "query_terms": ["gia", "vang", "gia_vang"],
-    "expanded_terms": { "giá": 0.456, "vàng": 0.81, "giá_vàng": 1.0 },
-    "total_matches": 1890,
-    "results": [
-      {
-        "doc_id": "01a2562b-468f-7000-8000-000000000001",
-        "score": 13.99,
-        "title": "Tối 8/12, giá vàng tiến sát mốc 3.800 USD…",
-        "url": "https://dantri.com.vn/…",
-        "topic": "kinh-doanh",
-        "published_at": "2026-12-08T14:29:44Z"
-      }
-    ]
-  }
-  ```
-- `GET http://127.0.0.1:8091/related/{doc_id}?k=15&corpus=vietfeed` — bài viết liên quan theo điểm tương đồng.
-- Endpoint kiểm tra khác (theo tài liệu dịch vụ): `GET /health`, `GET /stats`.
 
 ---
 

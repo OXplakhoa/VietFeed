@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'driver' => env('SEARCH_DRIVER', 'like'), // like | redis | legacy
+    'driver' => env('SEARCH_DRIVER', 'like'), // like | redis
     'redis' => [
         'connection' => env('SEARCH_REDIS_CONNECTION', 'search'),
         'env_namespace' => env('SEARCH_ENV', env('APP_ENV', 'local') === 'production' ? 'demo' : 'dev'),
@@ -14,7 +14,7 @@ return [
         'rrf_window' => max(10, (int) env('SEARCH_RRF_WINDOW', 100)),
         'vsim_knn' => max(10, (int) env('SEARCH_VSIM_KNN', 50)),
     ],
-    'fresh_half_life' => (float) env('SEARCH_FRESH_HALF_LIFE', env('VIETFEED_SEARCH_FRESH_HALF_LIFE', 3)),
+    'fresh_half_life' => (float) env('SEARCH_FRESH_HALF_LIFE', 3),
     'like_topup_min' => max(0, (int) env('SEARCH_LIKE_TOPUP_MIN', 10)),
     'queue' => env('SEARCH_QUEUE', 'search'),
 ];
