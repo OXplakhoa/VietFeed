@@ -1,5 +1,9 @@
 <x-app-layout>
     <x-slot name="title">{{ $isPersonalized ? __('Dành cho bạn') : __('Tin mới nhất') }} — VietFeed</x-slot>
+    <x-slot name="meta">
+        <x-share-meta :title="__('Tin mới nhất')" :url="\App\Support\ShareMeta::url('latest', page: $articles->currentPage())"
+            :description="__('Toàn bộ tin mới nhất từ các tờ báo, xếp theo thời gian phát hành.')" />
+    </x-slot>
 
     <div class="container-xl py-4">
         <header class="vf-latest-head">

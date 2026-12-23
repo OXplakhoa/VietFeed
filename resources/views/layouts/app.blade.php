@@ -18,6 +18,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? config('app.name', 'VietFeed') }}</title>
+    {{-- Public pages describe themselves in the `meta` slot; every other page stays out of search results. --}}
+    @isset($meta)
+        {{ $meta }}
+    @else
+        <meta name="robots" content="noindex">
+    @endisset
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=laravel-2">
     <link rel="alternate icon" href="{{ asset('favicon.ico') }}?v=laravel-2" sizes="32x32">
     @include('layouts.partials.pwa-head')
@@ -102,27 +108,12 @@
 @endif
 
 {{-- Toast Container --}}
-<div id="toast-container" class="toast-container position-fixed top-0 end-0 p-3" style="z-index:9999"></div>
+<div id="toast-container"></div>
 
 @if(session('show_verify_banner'))
 <script>
     document.addEventListener('DOMContentLoaded', () => {
-        const el = document.createElement('div');
-        el.className = 'vf-toast toast show info';
-        el.setAttribute('role', 'alert');
-        el.innerHTML = `
-            <div class="toast-header">
-                <i class="bi bi-envelope-check-fill me-2"></i>
-                <strong class="me-auto">VietFeed</strong>
-                <button type="button" class="btn-close btn-close-white" onclick="this.closest('.toast').remove()"></button>
-            </div>
-            <div class="toast-body">
-                {{ __('Xác minh email để sử dụng đầy đủ tính năng.') }}
-                <a href="#" onclick="event.preventDefault();openVerifyModal();this.closest('.toast').remove()"
-                   style="color:var(--accent);text-decoration:underline;margin-left:4px">{{ __('Kiểm tra hộp thư →') }}</a>
-            </div>`;
-        document.getElementById('toast-container')?.appendChild(el);
-        setTimeout(() => el.remove(), 10000);
+        window.showVerifyToast?.(@json(__('Xác minh email để sử dụng đầy đủ tính năng.')), @json(__('Kiểm tra hộp thư →')), 10000);
     });
 </script>
 @endif

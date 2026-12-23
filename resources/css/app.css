@@ -2,6 +2,7 @@
 @import './home.css';
 @import './profile.css';
 @import './highlight-lookup.css';
+@import './share-panel.css';
 
 /* ═══ VietFeed Design System ════════════════════════════════════════════ */
 
@@ -1037,24 +1038,19 @@ body.vf-page-ready .hero-grid .article-hero-sm:nth-child(5) { animation-delay: .
 .ls-see-all:hover { color: var(--accent); }
 
 /* ── Toast ────────────────────────────────────────────────────── */
+#toast-container { position: fixed; top: calc(72px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; z-index: 9999; display: flex; justify-content: center; pointer-events: none; }
 .vf-toast {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
-    min-width: 270px;
+    display: flex; align-items: center; gap: 10px; max-width: 460px; min-height: 44px; padding: 8px 18px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22); font-size: 0.9rem; line-height: 1.45; pointer-events: auto;
+    transition: opacity 0.2s cubic-bezier(0.16,1,0.3,1), transform 0.2s cubic-bezier(0.16,1,0.3,1);
 }
-.vf-toast .toast-header {
-    background: transparent;
-    border-bottom: 1px solid var(--border);
-    color: var(--text);
-    padding: 0.55rem 1rem;
-}
-.vf-toast .toast-body { font-size: 0.875rem; padding: 0.7rem 1rem; }
-.vf-toast.success .toast-header .bi { color: #22c55e; }
-.vf-toast.error   .toast-header .bi { color: var(--accent); }
-.vf-toast.info    .toast-header .bi { color: #60a5fa; }
+.vf-toast.is-out { opacity: 0; transform: translateY(-6px); }
+@starting-style { .vf-toast { opacity: 0; transform: translateY(-6px); } }
+.vf-toast .bi { flex: none; font-size: 1.05rem; line-height: 1; }
+.vf-toast.error .bi { color: var(--accent); }
+.vf-toast button { flex: none; min-height: 36px; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .vf-toast { transform: none !important; } }
 
 /* ── Buttons ──────────────────────────────────────────────────── */
 .btn-accent {

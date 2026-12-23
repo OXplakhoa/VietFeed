@@ -1,5 +1,9 @@
 <x-app-layout>
     <x-slot name="title">{{ __('VietFeed Pro — Gói đọc không giới hạn') }}</x-slot>
+    <x-slot name="meta">
+        <x-share-meta :title="__('VietFeed Pro — Gói đọc không giới hạn')" :url="\App\Support\ShareMeta::url('pricing')"
+            :description="__('Đọc không giới hạn, theo dõi trọn câu chuyện từ nhiều tờ báo.')" />
+    </x-slot>
 
     @push('styles')
     <style>

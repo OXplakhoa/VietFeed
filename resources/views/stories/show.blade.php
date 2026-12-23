@@ -1,5 +1,10 @@
 <x-app-layout>
     <x-slot name="title">{{ $lens['story']['title'] }} — VietFeed</x-slot>
+    <x-slot name="meta">
+        <x-share-meta type="article" :title="$lens['story']['title']" :url="\App\Support\ShareMeta::url('stories.show', $lens['story']['id'])"
+            :description="$lens['brief']['points'][0]['text'] ?? __('Xem các báo đưa tin thế nào về cùng một sự kiện.')"
+            :image="$shareImage" />
+    </x-slot>
     <main id="story-lens" class="container-xl py-4" data-poll-url="{{ route('stories.sections', $lens['story']['id']) }}">
         <h1 class="serif mb-4">{{ $lens['story']['title'] }}</h1>
         <section id="story-brief" data-state="{{ $lens['brief']['state'] }}" aria-labelledby="brief-title" class="mb-4">

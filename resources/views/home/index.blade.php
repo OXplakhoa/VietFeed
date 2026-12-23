@@ -1,5 +1,9 @@
 <x-app-layout>
     <x-slot name="title">{{ __('Trang chủ') }} — VietFeed</x-slot>
+    <x-slot name="meta">
+        <x-share-meta :title="'VietFeed — '.__('Đọc tin Việt theo gu của bạn.')" :url="\App\Support\ShareMeta::url('home')"
+            :description="__('Tin tức Việt Nam và thế giới, biên tập gọn gàng.')" />
+    </x-slot>
 
     @php
         $vfHang = static fn (?string $title): string => preg_match('/^\s*[“"‘]/u', (string) $title) ? ' vf-hang' : '';

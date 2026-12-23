@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Article;
 use App\Models\Story;
 use App\StoryLens\StoryLens;
 use App\StoryProcessing\RelatedStories;
@@ -13,7 +14,15 @@ class StoryController extends Controller
 {
     public function show(string $story, StoryLens $lens): View
     {
-        return view('stories.show', ['lens' => $this->localizeLens($lens->readForPage($story))]);
+        $read = $lens->readForPage($story);
+
+        return view('stories.show', [
+            'lens' => $this->localizeLens($read),
+            'shareImage' => Article::whereIn('_id', array_column($read['evidence'], 'id'))
+                ->where('image_url', 'like', 'https://%')
+                ->latest('published_at')
+                ->value('image_url'),
+        ]);
     }
 
     public function sections(string $story, StoryLens $lens): JsonResponse

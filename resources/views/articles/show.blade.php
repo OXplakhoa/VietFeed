@@ -1,5 +1,10 @@
 <x-app-layout>
     <x-slot name="title">{{ $article->title }} — VietFeed</x-slot>
+    <x-slot name="meta">
+        <x-share-meta type="article" :title="$article->title" :url="\App\Support\ShareMeta::url('articles.show', $article->slug)"
+            :description="$article->description ?: __('Đọc bài từ :publisher trên VietFeed.', ['publisher' => $article->publisher_name])"
+            :image="$article->image_url" :locale="\App\Support\ShareMeta::locale($article)" :published-at="$article->published_at" />
+    </x-slot>
 
     @php
         $vnToday = now('Asia/Ho_Chi_Minh')->format('Y-m-d');
@@ -172,19 +177,8 @@
 
                         {{-- Share Buttons --}}
                         <div class="vf-article-share">
-                            <button type="button" onclick="copyLink()" class="vf-share-btn" title="{{ __('Sao chép liên kết') }}" aria-label="{{ __('Sao chép liên kết') }}">
-                                <i class="bi bi-link-45deg" aria-hidden="true"></i>
-                            </button>
-                            <a href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode(url()->current()) }}"
-                               target="_blank" rel="noopener"
-                               class="vf-share-btn" title="{{ __('Chia sẻ Facebook') }}" aria-label="{{ __('Chia sẻ Facebook') }}">
-                                <i class="bi bi-facebook" aria-hidden="true"></i>
-                            </a>
-                            <a href="https://twitter.com/intent/tweet?url={{ urlencode(url()->current()) }}&text={{ urlencode($article->title) }}"
-                               target="_blank" rel="noopener"
-                               class="vf-share-btn" title="{{ __('Chia sẻ Twitter/X') }}" aria-label="{{ __('Chia sẻ Twitter/X') }}">
-                                <i class="bi bi-twitter-x" aria-hidden="true"></i>
-                            </a>
+                            <x-share-panel :title="$article->title" :url="\App\Support\ShareMeta::url('articles.show', $article->slug)"
+                                :image="$article->image_url" :title-lang="$articleLang ?? null" />
                         </div>
                     </div>
 
@@ -443,15 +437,6 @@
         </div>
     </div>
 
-    @push('scripts')
-    <script>
-        function copyLink() {
-            navigator.clipboard.writeText(window.location.href)
-                .then(() => showToast(@json(__('Đã sao chép liên kết!')), 'success'))
-                .catch(() => showToast(@json(__('Không thể sao chép')), 'error'));
-        }
-    </script>
-    @endpush
 
     @if(in_array($articleLang, ['en', 'ja'], true))
         @include('articles.partials.look-button')

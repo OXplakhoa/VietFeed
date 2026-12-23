@@ -1,0 +1,55 @@
+/* The share panel of an article: centred on a computer, a sheet from the bottom edge on a phone. */
+.vf-share { --ease: cubic-bezier(.16, 1, .3, 1);
+    width: min(440px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain;
+    border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: 0 24px 64px #00000052;
+    opacity: 0; transform: translateY(10px) scale(.98);
+    transition: opacity .2s var(--ease), transform .2s var(--ease), overlay .2s allow-discrete, display .2s allow-discrete; }
+.vf-share::backdrop { background: #0000008c; opacity: 0; transition: opacity .2s var(--ease), overlay .2s allow-discrete, display .2s allow-discrete; }
+.vf-share[open], .vf-share[open]::backdrop { opacity: 1; transform: none; }
+@starting-style {
+    .vf-share[open] { opacity: 0; transform: translateY(10px) scale(.98); }
+    .vf-share[open]::backdrop { opacity: 0; }
+}
+.vf-share.is-instant, .vf-share.is-instant::backdrop { transition: none; }
+html:has(.vf-share[open]) { overflow: hidden; scrollbar-gutter: stable; }
+
+.vf-share__box { padding: 20px; }
+.vf-share__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.vf-share__head h2 { margin: 0; font-family: 'Playfair Display', serif; font-size: 1.4rem; font-weight: 700; line-height: 1.3; }
+html[lang="ja"] .vf-share__head h2 { font-family: 'Noto Serif JP', serif; }
+.vf-share__x { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -12px -8px 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); }
+
+.vf-share__card { overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-alt); }
+.vf-share__card img { display: block; width: 100%; aspect-ratio: 1.91; object-fit: cover; background: var(--border); }
+.vf-share__card div { padding: 10px 14px 12px; }
+.vf-share__card span { font-size: .78rem; color: var(--text-muted); }
+.vf-share__card p { display: -webkit-box; margin: 2px 0 0; overflow: hidden; font-size: .95rem; font-weight: 600; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+.vf-share__link { display: flex; gap: 6px; margin-top: 14px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; }
+.vf-share__link:focus-within { border-color: var(--text-muted); }
+.vf-share__link input { flex: 1; min-width: 0; padding: 0 10px; border: 0; outline: 0; background: none; color: var(--text-muted); font-size: 16px; text-overflow: ellipsis; }
+/* Both labels share one cell, so the button keeps its width when it turns into "copied". */
+.vf-share__link button { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 7px; background: var(--text); color: var(--surface); font-size: .9rem; font-weight: 600; white-space: nowrap; }
+.vf-share__link button span { grid-area: 1 / 1; transition: opacity .15s var(--ease), transform .15s var(--ease); }
+.vf-share__link button span + span, .vf-share__link .is-done span:first-child { opacity: 0; transform: translateY(4px); }
+.vf-share__link .is-done span + span { opacity: 1; transform: none; }
+
+.vf-share__to { display: flex; margin-top: 14px; }
+.vf-share__to > * { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 0; border-radius: 10px; background: none; color: var(--text); font-size: .82rem; font-weight: 500; text-decoration: none; }
+.vf-share__to > [hidden] { display: none; }
+.vf-share__to i { font-size: 1.3rem; line-height: 1; }
+.vf-share :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vf-share :is(a, button) { transition: background-color .15s var(--ease), color .15s var(--ease); }
+@media (hover: hover) and (pointer: fine) {
+    .vf-share__to > :hover { background: var(--surface-alt); color: var(--text); }
+    .vf-share__x:hover { background: var(--surface-alt); color: var(--text); }
+}
+
+@media (max-width: 575.98px) {
+    .vf-share { width: 100%; margin: auto 0 0; border-width: 1px 0 0; border-radius: 16px 16px 0 0; transform: translateY(40px); }
+    .vf-share__box { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+    @starting-style { .vf-share[open] { opacity: 0; transform: translateY(40px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vf-share, .vf-share__link button span { transform: none !important; }
+}

@@ -1,5 +1,9 @@
 <x-app-layout>
     <x-slot name="title">{{ __('Tất cả bài viết') }} — VietFeed</x-slot>
+    <x-slot name="meta">
+        <x-share-meta :title="__('Tất cả bài viết')" :url="\App\Support\ShareMeta::url('articles.index', page: request()->hasAny(['q', 'category', 'source']) ? 1 : $articles->currentPage())"
+            :description="__('Toàn bộ tin mới nhất từ các tờ báo, xếp theo thời gian phát hành.')" />
+    </x-slot>
 
     <div class="container-xl py-4">
         <div class="section-header mb-3">

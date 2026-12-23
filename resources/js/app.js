@@ -1,5 +1,6 @@
 import { initHighlightLookup } from './highlight-lookup';
 import { initRelatedStories } from './related-stories';
+import { initSharePanel } from './share-panel';
 
 const t = (key, params = {}) => {
     let str = (window.VF_I18N || {})[key] ?? key;
@@ -45,6 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initStudyFetchPoll();
     initStudyLookup();
     initHighlightLookup();
+    initSharePanel();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
@@ -823,22 +825,28 @@ function initCommentReplyToggle() {
 }
 
 // ── Toast System ───────────────────────────────────────────────
-function showToast(message, type = 'success') {
+/** One quiet line under the navbar. `action` adds a link-style button: { label, run }. */
+function showToast(message, type = 'success', { action = null, duration = 3000 } = {}) {
     const container = document.getElementById('toast-container');
     if (!container) return;
-    const icons = { success: 'bi-check-circle-fill', error: 'bi-exclamation-circle-fill', info: 'bi-info-circle-fill' };
+    const icons = { success: 'bi-check-lg', error: 'bi-exclamation-circle', info: 'bi-info-circle' };
     const el = document.createElement('div');
-    el.className = `vf-toast toast show ${type}`;
-    el.setAttribute('role', 'alert');
-    el.innerHTML = `
-        <div class="toast-header">
-            <i class="bi ${icons[type] || icons.info} me-2"></i>
-            <strong class="me-auto">VietFeed</strong>
-            <button type="button" class="btn-close btn-close-white" onclick="this.closest('.toast').remove()"></button>
-        </div>
-        <div class="toast-body">${escHtml(message)}</div>`;
-    container.appendChild(el);
-    setTimeout(() => el.remove(), 4000);
+    el.className = `vf-toast ${type}`;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.innerHTML = `<i class="bi ${icons[type] || icons.info}" aria-hidden="true"></i><span>${escHtml(message)}</span>`;
+    const close = () => {
+        el.classList.add('is-out');
+        setTimeout(() => el.remove(), 200);
+    };
+    if (action) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = action.label;
+        button.addEventListener('click', () => { action.run(); close(); });
+        el.append(button);
+    }
+    container.replaceChildren(el); // the newest message is the one that matters
+    setTimeout(close, duration);
 }
 
 window.showToast = showToast;
@@ -886,27 +894,11 @@ function closeVerifyModal() {
     if (backdrop) backdrop.classList.remove('open');
 }
 
-function showVerifyToast() {
-    const container = document.getElementById('toast-container');
-    if (!container) return;
-    const el = document.createElement('div');
-    el.className = 'vf-toast toast show info';
-    el.setAttribute('role', 'alert');
-    el.innerHTML = `
-        <div class="toast-header">
-            <i class="bi bi-info-circle-fill me-2"></i>
-            <strong class="me-auto">VietFeed</strong>
-            <button type="button" class="btn-close btn-close-white" onclick="this.closest('.toast').remove()"></button>
-        </div>
-        <div class="toast-body">
-            ${escHtml(t('Xác minh email để sử dụng tính năng này.'))}
-            <a href="#" onclick="event.preventDefault();openVerifyModal();this.closest('.toast').remove()"
-               style="color:var(--accent);text-decoration:underline;margin-left:4px">${escHtml(t('Xác minh ngay →'))}</a>
-        </div>`;
-    container.appendChild(el);
-    setTimeout(() => el.remove(), 8000);
+function showVerifyToast(message = t('Xác minh email để sử dụng tính năng này.'), label = t('Xác minh ngay →'), duration = 8000) {
+    showToast(message, 'info', { action: { label, run: openVerifyModal }, duration });
 }
 
+window.showVerifyToast = showVerifyToast;
 window.openVerifyModal = openVerifyModal;
 
 // ── Confirm Modal ──────────────────────────────────────────────

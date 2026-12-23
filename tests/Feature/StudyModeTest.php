@@ -281,19 +281,19 @@ class StudyModeTest extends TestCase
             ->assertSee('Owner full study paragraph one.')
             ->assertSee('Owner full study paragraph two.')
             ->assertSee('Đang học')
-            ->assertDontSee('Short lead from RSS.');
+            ->assertDontSeeText('Short lead from RSS.');
 
         $this->actingAs($otherPro)
             ->get($articleUrl)
             ->assertOk()
-            ->assertSee('Short lead from RSS.')
+            ->assertSeeText('Short lead from RSS.')
             ->assertSee('Học bài này')
             ->assertDontSee('Owner full study paragraph one.')
             ->assertDontSee('Toàn văn để học');
 
         $this->get($articleUrl)
             ->assertOk()
-            ->assertSee('Short lead from RSS.')
+            ->assertSeeText('Short lead from RSS.')
             ->assertDontSee('Owner full study paragraph one.');
 
         $this->actingAs($owner)
@@ -354,12 +354,12 @@ class StudyModeTest extends TestCase
             ->assertSee('東京都心で新しい駅が今朝開業しました。')
             ->assertSee('多くの利用者が記念の列車に乗車しました。')
             ->assertSee('Noto+Sans+JP', false)
-            ->assertDontSee('NHK summary lead.');
+            ->assertDontSeeText('NHK summary lead.');
 
         $this->actingAs($otherPro)
             ->get($articleUrl)
             ->assertOk()
-            ->assertSee('NHK summary lead.')
+            ->assertSeeText('NHK summary lead.')
             ->assertDontSee('東京都心で新しい駅が今朝開業しました。');
     }
 
