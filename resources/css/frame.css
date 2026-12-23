@@ -774,25 +774,44 @@ h4[lang="ja"],
     right: 16px;
     bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     z-index: 1040;
-    width: 44px;
-    height: 44px;
+    padding: 0;
+    border: 0;
     border-radius: 50%;
-    border: 1px solid var(--border);
-    background: var(--surface);
+    background: none;
     color: var(--text);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(12px);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity .4s var(--ease), transform .5s var(--ease), visibility 0s .4s;
+}
+.vf-to-top.is-on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.vf-to-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* The face leans towards the pointer (at most 5px); the button itself, and so its hit area, stays put. */
+.vf-to-top__face {
     display: grid;
     place-items: center;
-    font-size: 1.05rem;
-    opacity: 0;
-    transform: translateY(14px) scale(.9);
-    pointer-events: none;
-    transition: opacity .22s var(--ease), transform .32s var(--ease);
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent), 0 8px 24px -12px rgb(0 0 0 / .28);
+    transform: translate(var(--gx, 0), var(--gy, 0));
+    transition: transform .55s var(--ease), box-shadow .45s var(--ease);
 }
-.vf-to-top.is-on { opacity: 1; transform: none; pointer-events: auto; }
-.vf-to-top:active { transform: scale(.92); }
+.vf-to-top:active .vf-to-top__face { transform: scale(.94); transition-duration: .12s; }
+.vf-to-top__arrow { position: relative; width: 18px; height: 18px; overflow: hidden; }
+.vf-to-top__arrow svg { position: absolute; inset: 0; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.vf-to-top__arrow svg + svg { transform: translateY(115%); }
+.vf-to-top.is-going svg { animation: vf-arrow-out .7s var(--ease); }
+.vf-to-top.is-going svg + svg { animation-name: vf-arrow-in; }
+@keyframes vf-arrow-out { to { transform: translateY(-115%); } }
+@keyframes vf-arrow-in { from { transform: translateY(115%); } to { transform: none; } }
 @media (hover: hover) and (pointer: fine) {
-    .vf-to-top:hover { color: var(--accent); border-color: var(--accent); }
+    .vf-to-top:hover .vf-to-top__face { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 46%, transparent), 0 14px 30px -12px rgb(0 0 0 / .36); }
 }
 
 /* ── Touch: bigger hit areas for small inline links, press feedback ── */
@@ -817,7 +836,8 @@ h4[lang="ja"],
 
 @media (prefers-reduced-motion: reduce) {
     .vf-to-top { transition: opacity .15s linear; transform: none; }
-    .vf-card:active, .vf-btn:active, .btn:active, .vf-to-top:active { transform: none; }
+    .vf-to-top__face { transform: none !important; }
+    .vf-card:active, .vf-btn:active, .btn:active { transform: none; }
 }
 
 /* ── Connection notice ───────────────────────────────────────── */

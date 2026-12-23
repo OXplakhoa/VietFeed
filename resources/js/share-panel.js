@@ -15,8 +15,8 @@ async function copy(input) {
 
 export function initSharePanel() {
     const panel = document.getElementById('vf-share');
-    const opener = document.querySelector('[data-share-open]');
-    if (!panel?.showModal || !opener) return;
+    const openers = document.querySelectorAll('[data-share-open]');
+    if (!panel?.showModal || !openers.length) return;
 
     const button = panel.querySelector('[data-share-copy]');
     const status = panel.querySelector('[role="status"]');
@@ -28,11 +28,11 @@ export function initSharePanel() {
         status.textContent = '';
     };
 
-    opener.addEventListener('click', (e) => {
+    openers.forEach((opener) => opener.addEventListener('click', (e) => {
         reset();
         panel.classList.toggle('is-instant', e.detail === 0); // opened from the keyboard: no motion
         panel.showModal();
-    });
+    }));
     // Only the backdrop belongs to the dialog itself: the box inside covers the rest.
     let pressed = null;
     panel.addEventListener('pointerdown', (e) => { pressed = e.target; });
