@@ -39,4 +39,23 @@ class ArticleDepthTest extends TestCase
         );
         $this->get('/articles/bai-0')->assertSee('aria-pressed="true"', false);
     }
+
+    public function test_related_articles_stay_in_the_language_of_the_article(): void
+    {
+        $category = Category::create(['name' => 'Kinh tế', 'slug' => 'kinh-te']);
+        // The Vietnamese source has no edition, like rows from before editions existed.
+        foreach (['NHK' => 'nhat_ban', 'Asahi' => 'nhat_ban', 'BBC' => 'quoc_te', 'The Guardian' => 'quoc_te', 'Tuổi Trẻ' => null, 'Dân Trí' => null] as $paper => $edition) {
+            $slug = str($paper)->slug();
+            $source = Source::create(array_filter(['name' => $paper, 'url' => "https://{$slug}.test", 'feed_url' => "https://{$slug}.test/rss",
+                'category_id' => $category->id, 'is_active' => true, 'edition' => $edition]));
+            Article::create(['source_id' => $source->id, 'category_id' => $category->id, 'title' => "Bài {$paper}", 'slug' => "bai-{$slug}",
+                'description' => 'Tóm tắt', 'original_url' => "https://{$slug}.test/1", 'published_at' => now()]);
+        }
+
+        foreach (['nhk' => 'Asahi', 'bbc' => 'The Guardian', 'tuoi-tre' => 'Dân Trí'] as $slug => $expected) {
+            $page = $this->get("/articles/bai-{$slug}")->assertOk();
+            $this->assertSame([$expected], $page->viewData('related')->map(fn ($a) => $a->source->name)->all());
+            $this->assertSame([$expected], $page->viewData('coverage')->map(fn ($a) => $a->source->name)->all());
+        }
+    }
 }

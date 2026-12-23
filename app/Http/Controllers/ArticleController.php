@@ -281,11 +281,15 @@ class ArticleController extends Controller
         return $related->isEmpty() ? null : $related;
     }
 
+    /** The newest articles of the same edition, so a Japanese article never suggests Vietnamese or English papers. */
     private function categoryRelated(Article $article): Collection
     {
+        $edition = $article->source?->edition;
+        $sourceIds = Source::active()->ofEdition(Edition::isValid($edition) ? $edition : Edition::VIET_NAM)->pluck('id');
+
         $related = Article::with(['source', 'category'])
             ->whereIn('category_id', Category::active()->pluck('id'))
-            ->whereIn('source_id', Source::active()->pluck('id'))
+            ->whereIn('source_id', $sourceIds)
             ->where('category_id', $article->category_id)
             ->where('id', '!=', $article->id)
             ->latest('published_at')
@@ -296,7 +300,7 @@ class ArticleController extends Controller
             $related = $related->concat(
                 Article::with(['source', 'category'])
                     ->whereIn('category_id', Category::active()->pluck('id'))
-                    ->whereIn('source_id', Source::active()->pluck('id'))
+                    ->whereIn('source_id', $sourceIds)
                     ->where('id', '!=', $article->id)
                     ->whereNotIn('id', $related->pluck('id'))
                     ->latest('published_at')
