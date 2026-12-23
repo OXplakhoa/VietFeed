@@ -41,7 +41,8 @@ look like a typical Vietnamese news portal.
   approved): that is what makes portals feel cluttered.*
 
 ## Typography
-- Use only Playfair Display and Be Vietnam Pro. Playfair is for display text and headlines
+- Use only Playfair Display and Be Vietnam Pro, plus Faustina for the text of an article and
+  nothing else. Playfair is for display text and headlines
   at 20px and up; anything smaller is Be Vietnam Pro. *Why: owner found mixed or small fonts
   "thô"; Playfair hairlines plus Vietnamese diacritics look rough when small.* *Check:
   stylelint `font-family` allowlist; Figtree is banned.*

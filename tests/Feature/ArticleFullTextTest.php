@@ -481,6 +481,26 @@ HTML;
         return $user->fresh();
     }
 
+    public function test_article_text_marks_key_phrases_in_vietnamese_and_keeps_japanese_plain(): void
+    {
+        $long = 'Nước ngưng từ 22h ngày 23-12 tại <b>phường Tân Hòa</b>. '.implode(' ', array_fill(0, 60, 'tin'));
+
+        $vietnamese = $this->createArticle('https://tuoitre.vn/nuoc-1.htm', 'Lịch cúp nước', 'Tóm tắt.', 'Tuổi Trẻ', Edition::VIET_NAM);
+        ArticleText::create(['_id' => (string) $vietnamese->getKey(), 'paragraphs' => [$long, 'Hết.'], 'status' => ArticleText::STATUS_READY]);
+        $this->get(route('articles.show', $vietnamese->slug))->assertOk()
+            ->assertSee('<span class="vf-key">22h ngày 23-12</span>', false)
+            ->assertSee('&lt;b&gt;', false)
+            ->assertSee('vf-article-body--cap')
+            ->assertSee('data-read="font"', false);
+
+        $japanese = $this->createArticle('https://www.jiji.com/jc/1', '大雨のニュース', '概要', 'Jiji', Edition::NHAT_BAN);
+        ArticleText::create(['_id' => (string) $japanese->getKey(), 'paragraphs' => [str_repeat('東京で大雨が降りました。', 20)], 'status' => ArticleText::STATUS_READY]);
+        $this->get(route('articles.show', $japanese->slug))->assertOk()
+            ->assertDontSee('vf-key')
+            ->assertDontSee('vf-article-body--cap')
+            ->assertDontSee('data-read="font"', false);
+    }
+
     private function createArticle(
         string $url,
         string $title,

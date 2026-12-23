@@ -134,12 +134,7 @@
                  lang="{{ $studyItem->lang }}"
                  data-lookup-url="{{ route('study.lookup', $studyItem) }}"
                  data-save-word-url="{{ route('study.words.store', $studyItem) }}"
-                 data-study-i18n='@json($lookupLabels)'
-                 @if($isJapanese)
-                     style="font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;line-height:2;font-size:1.08rem"
-                 @else
-                     style="line-height:1.85;font-size:1.06rem"
-                 @endif>
+                 data-study-i18n='@json($lookupLabels)'>
                 @foreach($studyItem->paragraphs ?? [] as $paragraph)
                     <p class="mb-3">{{ $paragraph }}</p>
                 @endforeach

@@ -79,7 +79,10 @@ export function initHighlightLookup() {
         range.setEnd(...at(end, true));
         return range;
     };
-    const rectsOf = (data, span) => [...rangeOf(data, span.start, span.end).getClientRects()].filter((r) => r.width > 0.5);
+    // The box of the big first letter has much air around it: keep only the letter.
+    const tight = (r, block) => (r.height > 3 * parseFloat(getComputedStyle(block).fontSize)
+        ? new DOMRect(r.left, r.top + r.height * 0.26, r.width, r.height * 0.57) : r);
+    const rectsOf = (data, span) => [...rangeOf(data, span.start, span.end).getClientRects()].filter((r) => r.width > 0.5).map((r) => tight(r, data.block));
 
     // Nearest word of the paragraph, so gaps and line ends never lose the stroke.
     const boxesOf = (data) => data.spans.flatMap((span, index) => rectsOf(data, span)

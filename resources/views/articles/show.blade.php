@@ -34,6 +34,7 @@
     <div class="container-xl py-4">
         <div class="vf-article-layout">
             <div class="vf-read-progress" aria-hidden="true"><span></span></div>
+            @include('articles.partials.reading-options', ['lang' => $showingStudyFullText ? $studyItem->lang : $articleLang])
             {{-- 1. Main Article Column --}}
             <article class="vf-article-main">
                 {{-- Breadcrumb --}}
@@ -80,6 +81,20 @@
                         <span aria-hidden="true">&#8201;&middot;&#8201;</span>
                         <span class="vf-article-meta__pass">{{ trans_choice(':remaining/:limit lượt còn lại', $readingPassAllowance['remaining'], ['remaining' => $readingPassAllowance['remaining'], 'limit' => $readingPassAllowance['limit']]) }}</span>
                     @endif
+                    <div class="vf-article-quick">
+                        <button type="button" class="vf-article-quick__aa" data-read-open aria-expanded="false" aria-controls="vf-read" aria-label="{{ __('Tùy chỉnh') }}"><span aria-hidden="true">Aa</span></button>
+                        <button type="button"
+                                class="bookmark-btn {{ $isBookmarked ? 'active' : '' }}"
+                                data-article-id="{{ $article->id }}"
+                                title="{{ $isBookmarked ? __('Bỏ lưu') : __('Lưu bài viết') }}"
+                                aria-pressed="{{ $isBookmarked ? 'true' : 'false' }}"
+                                aria-label="{{ $isBookmarked ? __('Bỏ lưu bài viết') : __('Lưu bài viết') }}">
+                            <i class="bi {{ $isBookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}" aria-hidden="true"></i>
+                        </button>
+                        @if($canAccessArticle)
+                            <button type="button" data-share-open aria-haspopup="dialog" title="{{ __('Chia sẻ') }}" aria-label="{{ __('Chia sẻ') }}"><i class="bi bi-share" aria-hidden="true"></i></button>
+                        @endif
+                    </div>
                 </div>
 
                 {{-- Hero Image --}}
@@ -100,9 +115,14 @@
 
                 {{-- Full Text or Description --}}
                 @if($showingArticleFullText)
-                    <div class="vf-article-body" lang="{{ $articleLang ?? 'vi' }}">
-                        @foreach($articleText->paragraphs as $paragraph)
-                            <p>{{ $paragraph }}</p>
+                    @php
+                        $vfParagraphs = array_values($articleText->paragraphs);
+                        // The big first letter needs a letter to start with and three lines to stand beside.
+                        $vfBigLetter = $articleLang !== 'ja' && preg_match('/^\p{L}/u', $vfParagraphs[0]) && mb_strlen($vfParagraphs[0]) >= 180;
+                    @endphp
+                    <div class="vf-article-body {{ $vfBigLetter ? 'vf-article-body--cap' : '' }}" lang="{{ $articleLang ?? 'vi' }}">
+                        @foreach($articleLang === 'vi' ? \App\Support\KeyPhrases::mark($vfParagraphs) : array_map('e', $vfParagraphs) as $paragraph)
+                            <p>{!! $paragraph !!}</p>
                         @endforeach
                     </div>
                     <p class="vf-article-source">
@@ -299,19 +319,6 @@
 
             {{-- 2. Right Sidebar (below article & before comments on mobile; sticky right rail on desktop) --}}
             <aside class="vf-article-side" aria-label="{{ __('Đọc thêm') }}">
-                <div class="vf-side-save-wrap">
-                    <button type="button"
-                            class="bookmark-btn vf-side-save vf-press {{ $isBookmarked ? 'active' : '' }}"
-                            data-article-id="{{ $article->id }}"
-                            data-saved-label="{{ __('Đã lưu bài viết') }}"
-                            data-unsaved-label="{{ __('Lưu bài viết') }}"
-                            aria-pressed="{{ $isBookmarked ? 'true' : 'false' }}"
-                            aria-label="{{ $isBookmarked ? __('Bỏ lưu bài viết') : __('Lưu bài viết') }}">
-                        <i class="bi {{ $isBookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}" aria-hidden="true"></i>
-                        <span class="bookmark-label">{{ $isBookmarked ? __('Đã lưu bài viết') : __('Lưu bài viết') }}</span>
-                    </button>
-                </div>
-
                 @if($story && $storySiblings->count() >= 2)
                     <section class="vf-side-block" aria-labelledby="vf-side-story-h">
                         <h2 id="vf-side-story-h" class="vf-side-heading">{{ __('Trong câu chuyện này') }}</h2>

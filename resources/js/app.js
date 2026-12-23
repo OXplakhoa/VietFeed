@@ -1,3 +1,5 @@
+import { initArticleReading } from './article-reading';
+import { initBronzeDrum } from './bronze-drum';
 import { initHighlightLookup } from './highlight-lookup';
 import { initRelatedStories } from './related-stories';
 import { initSharePanel } from './share-panel';
@@ -47,6 +49,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initStudyLookup();
     initHighlightLookup();
     initSharePanel();
+    initArticleReading();
+    initBronzeDrum();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
@@ -223,32 +227,52 @@ function initInstallableApp() {
 
 // ── Back to top: shows once the reader is far down and starts scrolling up.
 function initBackToTop() {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const arrow = '<svg viewBox="0 0 18 18"><path d="M9 15.5V3M3.8 8.2 9 3l5.2 5.2"/></svg>';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'vf-to-top';
     btn.setAttribute('aria-label', t('Lên đầu trang'));
-    btn.innerHTML = '<i class="bi bi-arrow-up" aria-hidden="true"></i>';
+    btn.innerHTML = `<span class="vf-to-top__face" aria-hidden="true"><span class="vf-to-top__arrow">${arrow}${arrow}</span></span>`;
     document.body.append(btn);
 
-    let lastY = window.scrollY;
-    let ticking = false;
-    window.addEventListener('scroll', () => {
-        if (ticking) return;
-        ticking = true;
-        requestAnimationFrame(() => {
-            const y = window.scrollY;
-            if (y < window.innerHeight * 1.5) btn.classList.remove('is-on');
-            else if (y < lastY - 4) btn.classList.add('is-on');
-            else if (y > lastY + 4) btn.classList.remove('is-on');
-            lastY = y;
-            ticking = false;
-        });
+    let queued = false;
+    const show = () => { queued = false; btn.classList.toggle('is-on', window.scrollY > window.innerHeight); };
+    window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(show); } }, { passive: true });
+
+    // Leans towards a mouse that comes near: nothing at the edge of the zone, 5px at most, so it never jumps.
+    const ZONE = 74;
+    const LEAN = 5;
+    window.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse' || !btn.classList.contains('is-on')) return;
+        const box = btn.getBoundingClientRect();
+        const dx = e.clientX - box.left - box.width / 2;
+        const dy = e.clientY - box.top - box.height / 2;
+        const far = Math.hypot(dx, dy);
+        const pull = far > 0 && far < ZONE ? (LEAN * Math.sin((Math.PI * far) / ZONE)) / far : 0;
+        btn.style.setProperty('--gx', `${(dx * pull).toFixed(2)}px`);
+        btn.style.setProperty('--gy', `${(dy * pull).toFixed(2)}px`);
     }, { passive: true });
 
+    // Glides up; any scroll input from the reader takes over at once.
+    let glide = 0;
+    const halt = () => { cancelAnimationFrame(glide); glide = 0; };
+    ['wheel', 'touchstart', 'keydown'].forEach((type) => window.addEventListener(type, () => { if (glide) halt(); }, { passive: true }));
+    btn.addEventListener('animationend', () => btn.classList.remove('is-going'));
     btn.addEventListener('click', () => {
-        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-        btn.classList.remove('is-on');
+        halt();
+        if (reduce.matches) { window.scrollTo({ top: 0, behavior: 'instant' }); return; }
+        btn.classList.add('is-going');
+        const from = window.scrollY;
+        const start = performance.now();
+        const length = Math.min(1300, 650 + from * 0.22);
+        const step = (now) => {
+            const p = Math.min(1, Math.max(0, (now - start) / length));
+            const eased = p < 0.5 ? 8 * p ** 4 : 1 - (-2 * p + 2) ** 4 / 2;
+            window.scrollTo({ top: from * (1 - eased), behavior: 'instant' });
+            glide = p < 1 ? requestAnimationFrame(step) : 0;
+        };
+        glide = requestAnimationFrame(step);
     });
 }
 

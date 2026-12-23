@@ -46,7 +46,7 @@
 .vf-look-on .vf-look-btn .ln { transform: none; opacity: 1; transition: transform var(--d) var(--ease) .05s, opacity .06s ease .05s; }
 
 /* "Back to top" sits above the pen, and both make room for the install bar */
-body:has(.vf-look-btn:not([hidden])) .vf-to-top { right: 26px; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
+body:has(.vf-look-btn:not([hidden])) .vf-to-top { right: 22px; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
 body:has(.vf-install.is-on) .vf-look-btn { z-index: 1046; bottom: calc(180px + env(safe-area-inset-bottom, 0px)); }
 body:has(.vf-install.is-on):has(.vf-look-btn:not([hidden])) .vf-to-top { bottom: calc(250px + env(safe-area-inset-bottom, 0px)); }
 .vf-look-on .vf-install { opacity: 0; pointer-events: none; }
