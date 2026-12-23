@@ -83,7 +83,7 @@ final class JapaneseForms
         $add('', [...$polite, ...$negative, ...$past, 'られる', 'させる', 'れば', 'よう'], 'る', 'v1');
         foreach (self::GODAN as $u => [$a, $i, $e, $o, $ta]) {
             $add($a, [...$negative, 'れる', 'せる'], $u, 'v5');
-            $add($i, $polite, $u, 'v5');
+            $add($i, ['', ...$polite], $u, 'v5'); // the bare stem joins clauses: 見つかり、救助された
             $add($e, ['ば', 'る'], $u, 'v5');
             $add($o, ['う'], $u, 'v5');
             $voiced = str_ends_with($ta, 'だ');

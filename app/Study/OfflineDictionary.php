@@ -101,6 +101,7 @@ final class OfflineDictionary
 
     /**
      * The whole Japanese word or name around a tapped piece of it: 早苗 inside 高市早苗首相 gives 高市早苗.
+     * Never a whole expression: tapping 命 in 命に別状はない means 命. Marking all of it still finds the expression.
      *
      * @return array{text: string, before: int, after: int} characters added on each side (negative: cut)
      */
@@ -113,7 +114,7 @@ final class OfflineDictionary
             $first--;
         }
         $best = null;
-        foreach ($this->japaneseMatches(mb_substr($full, $first), $from - $first + 1) as $start => [$length]) {
+        foreach ($this->japaneseMatches(mb_substr($full, $first), $from - $first + 1, expressions: false) as $start => [$length]) {
             [$start, $end] = [$first + $start, $first + $start + $length];
             if (($end >= $to || $start === $from) && $end > $from && ($best === null || $end - $start > $best[1] - $best[0])) {
                 $best = [$start, $end];
@@ -188,7 +189,7 @@ final class OfflineDictionary
     }
 
     /** @return array<int, array{0: int, 1: array<string, mixed>}> start => [length, entry] of the best word that starts there */
-    private function japaneseMatches(string $text, int $starts = PHP_INT_MAX): array
+    private function japaneseMatches(string $text, int $starts = PHP_INT_MAX, bool $expressions = true): array
     {
         $chars = mb_str_split($text);
         $prefixes = $ids = [];
@@ -216,7 +217,7 @@ final class OfflineDictionary
                 if (! isset($words[$start]) && ($length > 1 || count($chars) === 1 || preg_match('/\p{Han}/u', $prefix) === 1)) {
                     foreach ($forms as $form => $classes) {
                         $entry = $this->usable($found[$form] ?? null, $classes);
-                        if ($entry !== null) {
+                        if ($entry !== null && ($expressions || ! self::isExpression($entry))) {
                             $words[$start] = [$length, $entry];
                             break;
                         }
@@ -246,6 +247,14 @@ final class OfflineDictionary
         }
 
         return $words;
+    }
+
+    /** Several words joined by particles (気になる), going by the first part of speech known. */
+    private static function isExpression(array $entry): bool
+    {
+        $known = array_values(array_filter(array_column($entry['entries'] ?? [], 'pos')));
+
+        return ($known[0] ?? null) === 'phrase' && preg_match('/\p{Hiragana}/u', $entry['word']) === 1;
     }
 
     /** The entry when it has meanings and its word class allows this inflection; an old spelling (赤信號) leads to the current one. */

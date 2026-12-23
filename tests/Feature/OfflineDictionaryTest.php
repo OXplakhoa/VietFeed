@@ -117,6 +117,7 @@ class OfflineDictionaryTest extends TestCase
             'irregular Japanese verb' => ['ja', '来なかった', '来る', 'くる', 'to come'],
             'capitals pick the abbreviation' => ['en', 'US', 'US', null, 'Hoa Kỳ.'],
             'small letters pick the plain word' => ['en', 'us', 'us', null, 'Chúng tôi.'],
+            'bare stem joining two clauses' => ['ja', 'なり', 'なる', null, 'to become'],
             'everyday kana form' => ['ja', 'なった', 'なる', null, 'to become'],
             'everyday kana form inside a longer one' => ['ja', 'なっていた', 'なる', null, 'to become'],
             'old spelling points to the current one' => ['ja', '來る', '来る', 'くる', 'to come'],

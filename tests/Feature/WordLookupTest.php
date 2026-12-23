@@ -34,7 +34,7 @@ class WordLookupTest extends TestCase
         };
         $file('wiktionary', gzencode($verb('stay', 'Néo cột buồm bằng dây.')."\n".$verb('give', 'Cho.')."\n".$verb('price', 'Đặt giá.')));
         $file('jmdict', gzencode($jmdict('開花', 'かいか', 'n', 'flowering').$jmdict('気象', 'きしょう', 'n', 'weather').$jmdict('気象庁', 'きしょうちょう', 'n', 'Meteorological Agency')
-            .$jmdict('市', 'いち', 'n', 'market').$jmdict('新', 'しん', 'pref', 'new').$jmdict('大統領', 'だいとうりょう', 'n', 'president')));
+            .$jmdict('市', 'いち', 'n', 'market').$jmdict('命', 'いのち', 'n', 'life').$jmdict('命に別状はない', 'いのちにべつじょうはない', 'exp', 'not in danger').$jmdict('新', 'しん', 'pref', 'new').$jmdict('大統領', 'だいとうりょう', 'n', 'president')));
         $file('bunchaway', "開花,\"1. Sự nở hoa\n2. Sự nở rộ\"\n気象庁,Cơ quan Khí tượng Nhật Bản\n市,\"Phiên chợ, hội chợ\"\n");
         $file('jmnedict', gzencode($name('大谷', 'おおがい', 'surname', 'Oogai').$name('大谷', 'おおたに', 'surname', 'Ootani')
             .$name('大谷翔平', 'おおたにしょうへい', 'person', 'Shohei Ohtani (baseball player)').$name('新大', 'しんだい', 'surname', 'Shindai')));
@@ -75,6 +75,12 @@ class WordLookupTest extends TestCase
         $this->assertSame(['おおたに', 'おおがい'], [$rows['reading'], $rows['entries'][1]['reading']]);
         // 新大 is also a surname, but not here.
         $this->assertSame(['新', '大統領'], array_column($this->look('ja', '新大統領')->json('words'), 'headword'));
+    }
+
+    public function test_a_tap_never_grows_to_a_whole_expression(): void
+    {
+        $this->look('ja', '命', ['before' => 'たが、', 'after' => 'に別状はないという'])->assertJson(['text' => '命', 'after' => 0, 'words' => [['headword' => '命']]]);
+        $this->look('ja', '命に別状はない')->assertJsonPath('words.0.headword', '命に別状はない');
     }
 
     public function test_english_finds_phrases_and_puts_the_everyday_meaning_first(): void
