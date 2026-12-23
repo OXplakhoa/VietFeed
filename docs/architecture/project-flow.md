@@ -12,7 +12,6 @@ flowchart LR
   L <--> R[(Redis 8.4<br/>phiên, cache, queue, streams, Query Engine)]
   L --> CA[(Cassandra<br/>lịch sử, timeline, audit)]
   L --> N[(Neo4j<br/>đồ thị Story)]
-  L -->|tùy chọn legacy| S[vietfeed-search<br/>127.0.0.1:8091]
   L -->|embedding| GM[Gemini API<br/>gemini-embedding-2]
   L -->|thanh toán| ST[Stripe test]
 ```
@@ -23,7 +22,6 @@ flowchart LR
 | **Redis 8.4** | phiên đăng nhập, cache trang chủ, hàng đợi job, Redis Streams, token API, Reading Pass, chỉ mục Query Engine (`BM25STD` + HNSW trên DB 0) | thao tác vẫn thành công, sự kiện phát lại sau; tìm kiếm tự quay về Mongo LIKE |
 | **Cassandra** | lịch sử đọc, timeline Story, lịch sử lấy feed, nhật ký kiểm duyệt và phân quyền | phần đó hiện "tạm thời không khả dụng" |
 | **Neo4j** | đồ thị Story → bài → nguồn | phần đồ thị hiện trạng thái lỗi, trang vẫn mở được |
-| **vietfeed-search (legacy)** | dịch vụ ngoài cũ khi `SEARCH_DRIVER=legacy` (giữ tới Phase 5) | tự quay về tìm LIKE cũ |
 
 ## 2. Lấy tin: RSS → bài viết
 
@@ -149,7 +147,7 @@ Mở lại bài đã mở thì không tính lượt. Cửa sổ đếm lưu ở 
 | `app/Content` | Ấn bản, catalog bài, trang chủ |
 | `app/Interaction`, `app/ReadingPass`, `app/ReadingHistory` | tương tác, giới hạn đọc, lịch sử đọc |
 | `app/StoryProcessing`, `app/StoryLens` | projection Story và phần hiển thị |
-| `app/Search` | Redis 8 Query Engine (`RedisSearchIndex`, `RedisSearchEngine`, `EmbeddingService`, `TextNormalizer`), `LikeSearchEngine` và `LegacySearchEngine` |
+| `app/Search` | Redis 8 Query Engine (`RedisSearchIndex`, `RedisSearchEngine`, `EmbeddingService`, `TextNormalizer`) và `LikeSearchEngine` |
 | `app/Moderation`, `app/Authorization` | kiểm duyệt, phân quyền |
 | `deploy/` | systemd, Caddy, `start-all.sh`, `health.sh` |
 | `lang/en.json`, `lang/ja.json` | bản dịch giao diện |

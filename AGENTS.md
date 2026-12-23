@@ -48,7 +48,7 @@ vendor/bin/pint             # Laravel Pint formatter
 **Stack**: Laravel 13, PHP 8.3+ (`ext-mongodb`, `ext-redis`), MongoDB (`mongodb/laravel-mongodb`), Redis, Cassandra (`mroosz/php-cassandra`), Neo4j (`laudis/neo4j-php-client`), Blade + Bootstrap 5 + Alpine.js, Vite + Tailwind CSS. No SQL database is used at runtime.
 
 - **MongoDB** (`config/database.php`, sole Laravel connection): canonical current state (users, roles/permissions, categories, sources, articles, `article_embeddings` vector cache, stories, comments, reports, sanctions, bookmarks, boosts, subscriptions, unlocks, failed jobs).
-- **Redis**: sessions, cache, queues (`default`/`cache`), plus Streams, locks, trending, Reading Pass counters, API token state (`nosql`), and Redis 8.4 Query Engine search/vector index on DB 0 via the prefix-free `search` connection (`SEARCH_DRIVER=like|redis|legacy`).
+- **Redis**: sessions, cache, queues (`default`/`cache`), plus Streams, locks, trending, Reading Pass counters, API token state (`nosql`), and Redis 8.4 Query Engine search/vector index on DB 0 via the prefix-free `search` connection (`SEARCH_DRIVER=like|redis`).
 - **Cassandra**: append-only history & audit (Story timeline, interactions, Reading Pass unlocks, source fetches, moderation and RBAC audit).
 - **Neo4j**: rebuildable Story–Article–Source–Category graph projection.
 
