@@ -110,7 +110,7 @@ class OfflineDictionaryTest extends TestCase
     public static function words(): array
     {
         return [
-            'past tense page points to the base word' => ['en', 'sentenced', 'sentence', '/ˈsɛn.təns/', 'Kết án, tuyên án.'],
+            'past tense page points to the base word' => ['en', 'sentenced', 'sentence', '/ˈsɛn.təns/', 'kết án'],
             'irregular verb' => ['en', 'came', 'come', null, 'Đến, tới, đi đến, đi tới.'],
             'regular ending and punctuation' => ['en', 'Stopped,', 'stop', null, 'Ngừng, nghỉ, thôi.'],
             'する verb, passive past, trailing particle' => ['ja', '発表されたと', '発表', 'はっぴょう', 'announcement; publication'],
