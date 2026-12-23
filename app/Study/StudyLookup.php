@@ -42,7 +42,7 @@ final class StudyLookup
 
         $normalizedContext = mb_substr(self::normalizeText($context), 0, 600, 'UTF-8');
         $itemLang = in_array($item->lang, ['ja', 'en', 'vi'], true) ? $item->lang : 'en';
-        $targetLang = $this->resolveTargetLang($itemLang);
+        $targetLang = self::resolveTargetLang($itemLang);
         $mode = $this->detectMode($normalizedText, $itemLang);
 
         // Short selections may be fixed phrases ("power of attorney"), so the dictionary sees those too.
@@ -124,7 +124,7 @@ final class StudyLookup
         return $length <= $enMax ? 'word' : 'sentence';
     }
 
-    private function resolveTargetLang(string $itemLang): string
+    public static function resolveTargetLang(string $itemLang): string
     {
         $locale = strtolower(trim((string) app()->getLocale()));
         $base = explode('-', str_replace('_', '-', $locale))[0];

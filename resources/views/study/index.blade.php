@@ -15,6 +15,33 @@
             </div>
         @endif
 
+        @if($words->isNotEmpty())
+            <section class="mb-5" aria-labelledby="tu-da-luu">
+                <h3 id="tu-da-luu" class="h5 mb-3">{{ __('Từ đã lưu (:n)', ['n' => $words->total()]) }}</h3>
+                <div class="vf-word-grid">
+                    @foreach($words as $word)
+                        <article class="vf-study-card vf-word-card">
+                            <h4 lang="{{ $word->lang }}">@if($word->lang === 'ja' && $word->reading && $word->reading !== $word->headword)<ruby>{{ $word->headword }}<rt>{{ $word->reading }}</rt></ruby>@else{{ $word->headword }}@endif</h4>
+                            @if($word->lang === 'en' && $word->reading)<span class="vf-word-ipa">{{ $word->reading }}</span>@endif
+                            @if($word->meaning)<p>{{ $word->meaning }}</p>@endif
+                            @if($word->sentence)<p class="vf-word-sentence" lang="{{ $word->lang }}">{{ $word->sentence }}</p>@endif
+                            <div class="vf-word-foot">
+                                @if($word->article)<a href="{{ route('articles.show', $word->article->slug) }}">{{ __('Mở bài') }}</a>@endif
+                                <form method="POST" action="{{ route('lookup.words.destroy') }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="lang" value="{{ $word->lang }}">
+                                    <input type="hidden" name="headword" value="{{ $word->headword }}">
+                                    <button type="submit" aria-label="{{ __('Bỏ lưu từ :word', ['word' => $word->headword]) }}">{{ __('Bỏ lưu') }}</button>
+                                </form>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+                @if($words->hasPages())<div class="mt-3">{{ $words->links() }}</div>@endif
+            </section>
+        @endif
+
         @include('study.partials.bookmarklet')
 
         @if($items->isEmpty())

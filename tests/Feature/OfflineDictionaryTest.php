@@ -110,13 +110,14 @@ class OfflineDictionaryTest extends TestCase
     public static function words(): array
     {
         return [
-            'past tense page points to the base word' => ['en', 'sentenced', 'sentence', '/ˈsɛn.təns/', 'Kết án, tuyên án.'],
+            'past tense page points to the base word' => ['en', 'sentenced', 'sentence', '/ˈsɛn.təns/', 'kết án'],
             'irregular verb' => ['en', 'came', 'come', null, 'Đến, tới, đi đến, đi tới.'],
             'regular ending and punctuation' => ['en', 'Stopped,', 'stop', null, 'Ngừng, nghỉ, thôi.'],
             'する verb, passive past, trailing particle' => ['ja', '発表されたと', '発表', 'はっぴょう', 'announcement; publication'],
             'irregular Japanese verb' => ['ja', '来なかった', '来る', 'くる', 'to come'],
             'capitals pick the abbreviation' => ['en', 'US', 'US', null, 'Hoa Kỳ.'],
             'small letters pick the plain word' => ['en', 'us', 'us', null, 'Chúng tôi.'],
+            'bare stem joining two clauses' => ['ja', 'なり', 'なる', null, 'to become'],
             'everyday kana form' => ['ja', 'なった', 'なる', null, 'to become'],
             'everyday kana form inside a longer one' => ['ja', 'なっていた', 'なる', null, 'to become'],
             'old spelling points to the current one' => ['ja', '來る', '来る', 'くる', 'to come'],

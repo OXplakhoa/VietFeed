@@ -215,8 +215,7 @@ class ArticleController extends Controller
             }
         }
 
-        $hasReadyArticleText = $canAccessArticle && ($articleText?->isReady() ?? false);
-        View::share('needsJaFonts', $studyItem?->lang === 'ja' || ($hasReadyArticleText && $articleLang === 'ja'));
+        View::share('needsJaFonts', $studyItem?->lang === 'ja' || $articleLang === 'ja');
 
         return view('articles.show', compact('article', 'articleText', 'articleLang', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'viewerIsPro', 'studyItem', 'studyWords', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
     }

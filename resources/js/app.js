@@ -1,3 +1,4 @@
+import { initHighlightLookup } from './highlight-lookup';
 import { initRelatedStories } from './related-stories';
 
 const t = (key, params = {}) => {
@@ -43,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initStudyCapture();
     initStudyFetchPoll();
     initStudyLookup();
+    initHighlightLookup();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();

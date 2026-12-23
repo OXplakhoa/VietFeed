@@ -28,7 +28,13 @@ class StudyController extends Controller
             ->orderByDesc('created_at')
             ->paginate(20);
 
-        return view('study.index', compact('items'));
+        $words = StudyWord::with('article')
+            ->where('user_id', (string) $request->user()->id)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('created_at')
+            ->paginate(24, pageName: 'tu');
+
+        return view('study.index', compact('items', 'words'));
     }
 
     public function fromArticle(Request $request, Article $article): RedirectResponse

@@ -7,22 +7,29 @@ use Generator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use MongoDB\Collection;
+use PDO;
 use RuntimeException;
 
 /**
- * Loads the free dictionaries behind Study Mode word lookup. Both files are CC BY-SA:
+ * Loads the free dictionaries behind word lookup. All files are CC BY-SA:
  *   Vietnamese Wiktionary  https://kaikki.org/dictionary/downloads/vi/vi-extract.jsonl.gz
  *   JMdict (EDRDG)         http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz
+ *   JMnedict (EDRDG)       http://ftp.edrdg.org/pub/Nihongo/JMnedict.xml.gz (Japanese names and places)
+ *   Bunchaway              https://github.com/bunchaway/tu-dien-nhat-viet, final.csv (Japanese to Vietnamese)
+ *   Skypedia               https://github.com/skypediacode/english-vietnamese-dictionary, dictionary_en_vi.db (phrases and IPA)
  */
 final class DictionaryImport extends Command
 {
-    protected $signature = 'dictionary:import {--wiktionary= : vi-extract.jsonl.gz} {--jmdict= : JMdict_e.gz}';
+    protected $signature = 'dictionary:import {--wiktionary= : vi-extract.jsonl.gz} {--jmdict= : JMdict_e.gz}
+        {--jmnedict= : JMnedict.xml.gz} {--bunchaway= : final.csv} {--skypedia= : dictionary_en_vi.db}';
 
-    protected $description = 'Import the offline dictionaries used by Study Mode word lookup';
+    protected $description = 'Import the offline dictionaries used by word lookup';
 
     private const BATCH = 2000;
 
-    private const MAX_ENTRIES = 12;
+    private const MAX_ENTRIES = 16;
+
+    private const MAX_NAMES = 6;
 
     private const MAX_MEANING_CHARS = 200;
 
@@ -34,14 +41,19 @@ final class DictionaryImport extends Command
         'num' => 'num', 'prt' => 'particle', 'exp' => 'phrase', 'pref' => 'prefix', 'suf' => 'suffix',
     ];
 
+    private const SKYPEDIA_POS = [
+        'N' => 'noun', 'V' => 'verb', 'A' => 'adj', 'D' => 'adv', 'E' => 'prep', 'P' => 'pron', 'C' => 'conj', 'idiom' => 'phrase',
+        'phrase' => 'phrase', 'name' => 'name', 'noun' => 'noun', 'verb' => 'verb', 'adj' => 'adj', 'adv' => 'adv', 'abbrev' => 'abbrev',
+    ];
+
     private array $batch = [];
 
     public function handle(): int
     {
         $files = [];
-        foreach (['wiktionary', 'jmdict'] as $name) {
+        foreach (['wiktionary' => true, 'jmdict' => true, 'jmnedict' => false, 'bunchaway' => false, 'skypedia' => false] as $name => $required) {
             $files[$name] = (string) $this->option($name);
-            if (! is_file($files[$name])) {
+            if (($required || $files[$name] !== '') && ! is_file($files[$name])) {
                 $this->error("--{$name} must be the path of the downloaded file.");
 
                 return self::FAILURE;
@@ -52,13 +64,16 @@ final class DictionaryImport extends Command
         $database = DB::connection('mongodb')->getMongoDB();
         $staging = $database->selectCollection(OfflineDictionary::COLLECTION.'_import');
         $staging->drop();
-        foreach ($this->wiktionary($files['wiktionary']) as $write) {
-            $this->write($staging, $write);
-        }
-        foreach ($this->jmdict($files['jmdict']) as $write) {
-            $this->write($staging, $write);
+        // Entries keep this order, so the Vietnamese meanings come before the English ones.
+        foreach (['bunchaway', 'wiktionary', 'jmdict', 'jmnedict'] as $name) {
+            foreach ($files[$name] === '' ? [] : $this->{$name}($files[$name]) as $write) {
+                $this->write($staging, $write);
+            }
         }
         $this->flush($staging);
+        if ($files['skypedia'] !== '') {
+            $this->skypedia($staging, $files['skypedia']);
+        }
 
         $counts = array_map(fn (string $lang): int => $staging->countDocuments(['lang' => $lang]), ['en' => 'en', 'ja' => 'ja']);
         if (min($counts) === 0) {
@@ -106,8 +121,8 @@ final class DictionaryImport extends Command
                     $entry['word'] = $word; // US and us share one document
                 }
                 foreach ($row['sounds'] ?? [] as $sound) {
-                    // Some old entries hold American respelling (/stŏp/) in the IPA field.
-                    if (is_string($sound['ipa'] ?? null) && preg_match('/[āēīōūăĕĭŏŭ]/u', $sound['ipa']) !== 1) {
+                    // Some old entries hold American respelling (/stŏp/, /kärd/) in the IPA field.
+                    if (is_string($sound['ipa'] ?? null) && preg_match('/[āēīōūăĕĭŏŭä]/u', $sound['ipa']) !== 1) {
                         $set['reading'] = '/'.trim($sound['ipa'], '/[] ').'/';
                         break;
                     }
@@ -122,6 +137,122 @@ final class DictionaryImport extends Command
             }
             $lemmas = $lemma !== null && $lemma !== mb_strtolower($word) ? ['lemmas' => [$lemma]] : [];
             yield [$lang, $lang === 'en' ? mb_strtolower($word) : $word, $word, $set, $meanings === [] ? null : $entry, $lemmas];
+        }
+    }
+
+    /** One Vietnamese gloss per written form, senses numbered "1. …", no readings. */
+    private function bunchaway(string $path): Generator
+    {
+        $file = fopen($path, 'rb') ?: throw new RuntimeException('Cannot open '.$path);
+        try {
+            while (($row = fgetcsv($file, escape: '')) !== false) {
+                [$word, $text] = [(string) preg_replace('/^\x{FEFF}|\s+$/u', '', (string) $row[0]), (string) ($row[1] ?? '')];
+                $meanings = array_values(array_filter(array_map($this->clean(...), (array) preg_split('/(?:^|\R)\s*\d+\.\s+|\R/u', $text))));
+                if ($word !== '' && $meanings !== []) {
+                    yield ['ja', $word, $word, [], ['pos' => '', 'lang' => 'vi', 'source' => 'Bunchaway', 'meanings' => $meanings], []];
+                }
+            }
+        } finally {
+            fclose($file);
+        }
+    }
+
+    /**
+     * Fills the gaps of the Vietnamese Wiktionary only: phrases, missing words and IPA. Inflected forms are left out
+     * ("said" is listed as a kind of cloth there), because lookup already leads from them to the base word.
+     */
+    private function skypedia(Collection $staging, string $path): void
+    {
+        $db = new PDO('sqlite:'.$path, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY]);
+        $known = [];
+        foreach ($staging->find(['lang' => 'en'], ['projection' => ['word' => 1, 'reading' => 1]]) as $doc) {
+            $known[$doc['word']] = isset($doc['reading']);
+        }
+        // Read once: the file has no index on word_id, so asking per word would scan the whole table every time.
+        $sounds = $db->query('SELECT word_id, ipa FROM pronunciations ORDER BY id DESC')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $rows = $db->query('SELECT w.id, w.word, d.pos, d.definition FROM words w JOIN word_definitions x ON x.word_id = w.id JOIN definitions d ON d.id = x.definition_id ORDER BY w.id, x.id', PDO::FETCH_ASSOC);
+        $word = null;
+        $save = function (?array $word) use ($staging, $known): void {
+            if ($word === null) {
+                return;
+            }
+            $key = mb_strtolower($word['word']);
+            $bases = array_filter(OfflineDictionary::englishForms($key), fn (string $form): bool => $form !== $key && isset($known[$form]));
+            if (! isset($known[$key]) && ($bases === [] || str_contains($key, ' '))) {
+                foreach ($word['groups'] as $pos => $meanings) {
+                    $this->write($staging, ['en', $key, $word['word'], $word['ipa'], ['pos' => $pos, 'lang' => 'vi', 'source' => 'Skypedia', 'meanings' => $meanings]
+                        + ($key === $word['word'] ? [] : ['word' => $word['word']]), []]);
+                }
+            } elseif (($known[$key] ?? true) === false && $word['ipa'] !== []) {
+                $this->write($staging, ['en', $key, $word['word'], $word['ipa'], null, []]);
+            }
+        };
+        foreach ($rows as $row) {
+            if ($row['id'] !== ($word['id'] ?? null)) {
+                $save($word);
+                $ipa = trim((string) ($sounds[$row['id']] ?? ''), '/[] ');
+                $word = ['id' => $row['id'], 'word' => trim($row['word']), 'groups' => [], 'ipa' => $ipa === '' ? [] : ['reading' => '/'.$ipa.'/']];
+            }
+            $word['groups'][self::SKYPEDIA_POS[$row['pos']] ?? ''][] = $this->clean($row['definition']);
+        }
+        $save($word);
+        $this->flush($staging);
+    }
+
+    /**
+     * Names and places. A name may have a dozen readings and the file does not say which is usual, so each one gets a vote
+     * from every longer name that contains it with that reading: 大谷翔平 (おおたにしょうへい) speaks for 大谷 = おおたに.
+     */
+    private function jmnedict(string $path): Generator
+    {
+        $votes = [];
+        foreach ($this->names($path) as [$word, $reading, $types]) {
+            if ($word !== $reading && mb_strlen($word) <= 4) {
+                $votes[$word.'|'.$reading] = 0;
+            }
+        }
+        foreach ($this->names($path) as [$word, $reading, $types]) {
+            $length = mb_strlen($word);
+            if ($word === $reading || $length < 3 || array_intersect($types, ['person', 'station', 'place', 'organization', 'company']) === []) {
+                continue;
+            }
+            $kana = mb_strlen($reading);
+            for ($cut = 1; $cut < $length; $cut++) {
+                [$start, $end] = [mb_substr($word, 0, $cut), mb_substr($word, $cut)];
+                for ($at = 1; $at < $kana; $at++) {
+                    foreach ([$start.'|'.mb_substr($reading, 0, $at), $end.'|'.mb_substr($reading, $at)] as $pair) {
+                        if (isset($votes[$pair])) {
+                            $votes[$pair]++;
+                        }
+                    }
+                }
+            }
+        }
+        foreach ($this->names($path) as [$word, $reading, $types, $latin]) {
+            yield ['ja', $word, $word, [], null, [], [
+                'reading' => $word === $reading ? null : $reading, 'types' => $types, 'latin' => $latin,
+                'votes' => ($votes[$word.'|'.$reading] ?? 0) + count($types) - 1,
+            ]];
+        }
+    }
+
+    /** @return Generator<array{0: string, 1: string, 2: list<string>, 3: string}> word, reading, types, Latin spelling */
+    private function names(string $path): Generator
+    {
+        $entry = null;
+        foreach ($this->lines($path) as $line) {
+            if (str_starts_with($line, '<entry>')) {
+                $entry = ['keb' => [], 'reb' => [], 'name_type' => [], 'trans_det' => []];
+            } elseif ($entry !== null && str_starts_with($line, '</entry>')) {
+                // Kana names without kanji are kept only in katakana (トランプ): hiragana ones would shadow plain words.
+                $words = $entry['keb'] ?: array_filter($entry['reb'], fn (string $word): bool => preg_match('/^[\p{Katakana}ー・＝]{2,}$/u', $word) === 1);
+                foreach ($entry['reb'] === [] ? [] : $words as $word) {
+                    yield [$word, $entry['reb'][0], array_values(array_unique($entry['name_type'])), $this->clean($entry['trans_det'][0] ?? '')];
+                }
+                $entry = null;
+            } elseif ($entry !== null && preg_match('#^<(keb|reb|name_type|trans_det)>(.*)</#u', $line, $match) === 1) {
+                $entry[$match[1]][] = trim(html_entity_decode($match[2], ENT_QUOTES | ENT_XML1), '&;');
+            }
         }
     }
 
@@ -248,12 +379,16 @@ final class DictionaryImport extends Command
     private function write(Collection $collection, array $write): void
     {
         [$lang, $key, $headword, $set, $entry, $lists] = $write;
+        $name = $write[6] ?? null;
         $update = ['$setOnInsert' => ['lang' => $lang, 'word' => $key, 'headword' => $headword]];
         if ($set !== []) {
             $update['$set'] = $set;
         }
         if ($entry !== null) {
             $update['$push'] = ['entries' => ['$each' => [$entry], '$slice' => self::MAX_ENTRIES]];
+        }
+        if ($name !== null) {
+            $update['$push'] = ['names' => ['$each' => [$name], '$sort' => ['votes' => -1], '$slice' => self::MAX_NAMES]];
         }
         if ($lists !== []) {
             $update['$addToSet'] = array_map(fn (array $values): array => ['$each' => $values], $lists);
