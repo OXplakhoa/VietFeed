@@ -8,8 +8,10 @@ use App\Models\Article;
 use App\Models\Category;
 use App\Models\Source;
 use App\Models\Story;
+use App\StoryProcessing\StoryPipeline;
 use App\StoryProcessing\StoryTimeline;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -99,6 +101,43 @@ class StoriesGroupTest extends TestCase
         $third->update(['title' => Str::after($third->title, ': ')]);
         $this->artisan('stories:group')->expectsOutputToContain('Created 0 Stories')->assertSuccessful();
         $this->assertSame(2, Story::sole()->version);
+    }
+
+    public function test_it_frees_articles_left_pointing_to_a_story_that_was_never_saved(): void
+    {
+        $fire = $this->fire();
+        $fire[0]->forceFill(['story_id' => (string) Str::uuid7(), 'story_key' => 'auto:'.$fire[0]->id])->save();
+
+        $this->artisan('stories:group')->expectsOutputToContain('Created 0 Stories')->assertSuccessful();
+        $this->travel(10)->minutes();
+        $this->artisan('stories:group')->expectsOutputToContain('Created 1 Stories, 3 articles added')->assertSuccessful();
+        $this->assertSame(Story::sole()->id, $fire[0]->fresh()->story_id);
+    }
+
+    public function test_an_event_lost_by_redis_is_sent_again_on_the_next_run(): void
+    {
+        $this->fire();
+        $redis = Redis::connection('nosql');
+        $sent = fn (): array => array_map(
+            fn (array $fields): int => json_decode($fields['event'], true)['aggregate_version'],
+            array_values($redis->xrange(StoryPipeline::STREAM, '-', '+')),
+        );
+
+        // A key of the wrong type makes Redis refuse the event.
+        $redis->del(StoryPipeline::STREAM);
+        $redis->set(StoryPipeline::STREAM, 'broken');
+        $this->artisan('stories:group')->expectsOutputToContain('1 Stories failed')->assertFailed();
+        $this->assertSame(1, Story::sole()->version);
+
+        $redis->del(StoryPipeline::STREAM);
+        $this->artisan('stories:group')->expectsOutputToContain('2 articles added')->assertSuccessful();
+        $this->assertSame([1, 2, 3], $sent());
+        $this->assertSame(3, Story::sole()->version);
+
+        // Nothing new to group, but the Story is still pending: its latest event goes out again.
+        $this->artisan('stories:group')->assertSuccessful();
+        $this->assertSame([1, 2, 3, 3], $sent());
+        $redis->del(StoryPipeline::STREAM);
     }
 
     public function test_home_shows_when_each_newspaper_published(): void

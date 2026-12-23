@@ -9,8 +9,10 @@ use App\Models\Category;
 use App\Models\Source;
 use App\Models\Story;
 use App\StoryProcessing\StoryGrouper;
+use App\StoryProcessing\StoryPipeline;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
+use Throwable;
 
 final class StoriesGroup extends Command
 {
@@ -21,11 +23,14 @@ final class StoriesGroup extends Command
 
     protected $description = 'Group recent articles about the same event into StoryLens Stories';
 
-    public function handle(ContentCatalog $catalog): int
+    public function handle(ContentCatalog $catalog, StoryPipeline $pipeline): int
     {
-        $created = $added = 0;
+        $created = $added = $failed = 0;
+        if (! $this->option('dry-run')) {
+            $failed += $this->republishPending($pipeline);
+        }
         foreach (array_keys(Edition::LABELS) as $edition) {
-            $articles = $this->recentArticles($edition);
+            $articles = $this->releaseOrphans($this->recentArticles($edition));
             $groups = StoryGrouper::group(
                 $articles->map(fn (Article $article): array => [
                     'id' => $article->id, 'title' => (string) $article->title, 'description' => $article->description,
@@ -54,15 +59,62 @@ final class StoriesGroup extends Command
                     $this->line($story ? '+ '.$story->title : '* '.$title);
                     $new->each(fn (Article $article) => $this->line("    [{$article->publisher_name}] {$article->title}"));
                 } else {
-                    $catalog->groupExisting($story, $new, $title, $edition);
+                    try {
+                        $catalog->groupExisting($story, $new, $title, $edition);
+                    } catch (Throwable $e) {
+                        // The next run picks up what is left of this group; the other groups go on.
+                        report($e);
+                        $failed++;
+
+                        continue;
+                    }
                 }
                 $created += $story === null ? 1 : 0;
                 $added += $new->count();
             }
         }
         $this->info(($this->option('dry-run') ? 'Would create ' : 'Created ')."{$created} Stories, {$added} articles added");
+        if ($failed > 0) {
+            $this->error("{$failed} Stories failed; the next run retries them");
+        }
 
-        return self::SUCCESS;
+        return $failed > 0 ? self::FAILURE : self::SUCCESS;
+    }
+
+    /** An event can be saved in MongoDB but never reach Redis. Consumers skip versions they already have, so sending it again is safe. */
+    private function republishPending(StoryPipeline $pipeline): int
+    {
+        $failed = 0;
+        $pending = Story::where('story_key', 'like', 'auto:%')
+            ->where(fn ($query) => $query->where('processing.timeline.state', 'pending')->orWhere('processing.graph.state', 'pending'))
+            ->get();
+        foreach ($pending as $story) {
+            try {
+                $pipeline->publish(collect($story->events)->last());
+            } catch (Throwable $e) {
+                report($e);
+                $failed++;
+            }
+        }
+
+        return $failed;
+    }
+
+    /** A run that stopped halfway can leave an article pointing to a Story that was never saved. */
+    private function releaseOrphans(Collection $articles): Collection
+    {
+        $ids = $articles->pluck('story_id')->filter()->unique();
+        $missing = $ids->diff(Story::whereIn('_id', $ids->values()->all())->pluck('id'));
+        // Recent writes may belong to an ingest that is still running.
+        $orphans = $articles->whereIn('story_id', $missing)->where('updated_at', '<', now()->subMinutes(5));
+        foreach ($orphans as $article) {
+            $article->forceFill(['story_id' => null, 'story_key' => null]);
+            if (! $this->option('dry-run')) {
+                $article->save();
+            }
+        }
+
+        return $articles;
     }
 
     private function recentArticles(string $edition): Collection
