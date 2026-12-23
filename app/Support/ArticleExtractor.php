@@ -21,6 +21,12 @@ class ArticleExtractor
         $minChars = max(1, (int) config('study.min_paragraph_chars', 20));
         $fallback = [];
 
+        // VnExpress puts the place in its own element, glued to the first sentence: "Áo" + "Một người…".
+        foreach ($doc->querySelectorAll('p .location-stamp') as $place) {
+            $name = trim((string) $place->textContent, " \n\r\t-–");
+            $place->textContent = $name === '' ? '' : $name.' - ';
+        }
+
         foreach ($selectors as $selector) {
             $selector = trim((string) $selector);
             if ($selector === '') {

@@ -352,6 +352,27 @@ HTML;
         $this->assertSame([$intro, $itemOne, $itemTwo], $articleText->paragraphs);
     }
 
+    public function test_job_separates_the_vnexpress_place_name_from_the_first_sentence(): void
+    {
+        $url = 'https://vnexpress.net/bi-phat-150-euro-1.html';
+        $article = $this->createArticle($url, 'Bị phạt 150 euro', 'Tóm tắt.', 'VnExpress', Edition::VIET_NAM);
+        $body = 'Người đàn ông cho biết đồng hồ reo từ sáng sớm và hàng xóm đã nhiều lần phàn nàn. '.str_repeat('Vụ việc gây chú ý. ', 10);
+
+        Http::fake([$url => Http::response(
+            '<html><body><article class="fck_detail"><p class="description"><span class="location-stamp">Áo</span>Một người đàn ông bị phạt tiền vì chuông báo thức.</p>'
+            .'<p class="Normal">'.$body.'</p></article></body></html>',
+            200,
+            ['Content-Type' => 'text/html; charset=utf-8'],
+        )]);
+
+        (new MeasureReadingTime((string) $article->getKey()))->handle();
+
+        $this->assertSame(
+            ['Áo - Một người đàn ông bị phạt tiền vì chuông báo thức.', trim($body)],
+            ArticleText::find((string) $article->getKey())->paragraphs,
+        );
+    }
+
     public function test_job_accepts_short_two_paragraph_japanese_article_and_rejects_single_paragraph_flash(): void
     {
         $twoParagraphArticle = $this->createArticle(
