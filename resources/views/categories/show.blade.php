@@ -1,5 +1,9 @@
 <x-app-layout>
     <x-slot name="title">{{ __($category->name) }} — VietFeed</x-slot>
+    <x-slot name="meta">
+        <x-share-meta :title="__($category->name)" :url="\App\Support\ShareMeta::url('categories.show', $category->slug, $articles->currentPage())"
+            :description="__('Tin :category mới nhất từ nhiều tờ báo, chọn lọc trên VietFeed.', ['category' => __($category->name)])" />
+    </x-slot>
 
     <div class="container-xl py-4">
         <div class="section-header">

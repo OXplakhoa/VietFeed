@@ -1,5 +1,10 @@
 <x-app-layout>
     <x-slot name="title">{{ $article->title }} — VietFeed</x-slot>
+    <x-slot name="meta">
+        <x-share-meta type="article" :title="$article->title" :url="\App\Support\ShareMeta::url('articles.show', $article->slug)"
+            :description="$article->description ?: __('Đọc bài từ :publisher trên VietFeed.', ['publisher' => $article->publisher_name])"
+            :image="$article->image_url" :locale="\App\Support\ShareMeta::locale($article)" :published-at="$article->published_at" />
+    </x-slot>
 
     @php
         $vnToday = now('Asia/Ho_Chi_Minh')->format('Y-m-d');

@@ -30,6 +30,7 @@ use App\Http\Controllers\ReadingHistoryController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SanctionAppealController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StoryController;
 use App\Http\Controllers\StudyController;
 use App\Http\Controllers\TickerController;
@@ -39,6 +40,10 @@ use Illuminate\Support\Facades\Route;
 // Signed Stripe delivery has no session/auth/SQL/Redis middleware.
 Route::post('/stripe/webhook', [BillingController::class, 'webhook'])
     ->withoutMiddleware('web')->name('stripe.webhook');
+
+// Crawler files: no session or cookies, so a visiting bot never creates one.
+Route::get('/robots.txt', [SeoController::class, 'robots'])->withoutMiddleware('web')->name('robots');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->withoutMiddleware('web')->name('sitemap');
 
 // ── Public routes ──────────────────────────────────────────────
 Route::get('/', [HomeController::class, 'index'])->middleware('throttle:public-pages')->name('home');

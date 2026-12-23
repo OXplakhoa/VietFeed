@@ -1,5 +1,9 @@
 <x-app-layout>
     <x-slot name="title">{{ __('Quyền riêng tư — VietFeed') }}</x-slot>
+    <x-slot name="meta">
+        <x-share-meta :title="__('Quyền riêng tư — VietFeed')" :url="\App\Support\ShareMeta::url('privacy')"
+            :description="__('VietFeed chỉ lưu những thông tin thực sự cần thiết cho tài khoản và việc đọc báo của bạn.')" />
+    </x-slot>
 
     @if (app()->getLocale() === 'en')
         @include('legal.en.privacy')

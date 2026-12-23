@@ -1,5 +1,9 @@
 <x-app-layout>
     <x-slot name="title">{{ __('Điều khoản sử dụng — VietFeed') }}</x-slot>
+    <x-slot name="meta">
+        <x-share-meta :title="__('Điều khoản sử dụng — VietFeed')" :url="\App\Support\ShareMeta::url('terms')"
+            :description="__('Những nguyên tắc ngắn gọn khi đọc tin và dùng tài khoản trên VietFeed.')" />
+    </x-slot>
 
     @if (app()->getLocale() === 'en')
         @include('legal.en.terms')
