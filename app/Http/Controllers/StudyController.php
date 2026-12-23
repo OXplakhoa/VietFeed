@@ -382,7 +382,13 @@ class StudyController extends Controller
             return response()->json([
                 'message' => __('Hôm nay bạn đã tra khá nhiều, mai tra tiếp nhé.'),
             ], 429);
-        } catch (LookupUnavailableException) {
+        } catch (LookupUnavailableException $e) {
+            if ($e->getMessage() === 'same_language') {
+                return response()->json([
+                    'message' => __('Tra từ hiện chỉ có cho bài tiếng Anh và tiếng Nhật.'),
+                ], 422);
+            }
+
             return response()->json([
                 'message' => __('Chưa tra được lúc này, thử lại sau ít phút.'),
             ], 503);

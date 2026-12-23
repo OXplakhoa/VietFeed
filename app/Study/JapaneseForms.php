@@ -16,21 +16,31 @@ final class JapaneseForms
         'く' => ['か', 'き', 'け', 'こ', 'いた'], 'ぐ' => ['が', 'ぎ', 'げ', 'ご', 'いだ'], 'す' => ['さ', 'し', 'せ', 'そ', 'した'],
     ];
 
+    /** Everyday kana forms that also look like another word: した is not 下, なった is not なう. */
+    private const USUAL = [
+        'した' => 'する', 'して' => 'する', 'なった' => 'なる', 'なって' => 'なる', 'あった' => 'ある', 'あって' => 'ある',
+        'いた' => 'いる', 'いて' => 'いる', 'きた' => 'くる', 'きて' => 'くる', 'きました' => 'くる', 'でした' => 'です',
+        'とった' => 'とる', 'とって' => 'とる', 'わかった' => 'わかる', 'わかって' => 'わかる', 'できた' => 'できる',
+    ];
+
     /** @var array<string, list<array{0: string, 1: string, 2: string}>>|null last character => [ending, replacement, word class] */
     private static ?array $rules = null;
 
     /**
-     * @return array<string, list<string>> form => word classes it may have (v1, v5, vs, vk, adj-i), empty for the word itself;
-     *                                     nearest forms first
+     * @return array<string, list<string>> form => word classes it may have (v1, v5, vs, vk, adj-i), empty for the word itself
+     *                                     and for USUAL forms; best guess first
      */
     public static function candidates(string $word): array
     {
-        $forms = [$word => []];
+        $forms = isset(self::USUAL[$word]) ? [self::USUAL[$word] => [], $word => []] : [$word => []];
         $queue = [[$word, 0]];
         while ($queue !== [] && count($forms) < self::MAX_FORMS) {
             [$form, $steps] = array_shift($queue);
             if ($steps >= self::MAX_STEPS) {
                 continue;
+            }
+            if (isset(self::USUAL[$form])) {
+                $forms[self::USUAL[$form]] ??= [];
             }
             foreach (self::rules()[mb_substr($form, -1)] ?? [] as [$ending, $replacement, $class]) {
                 // A bare ending (ました) is no word, but a whole irregular form (来た => 来る) is.

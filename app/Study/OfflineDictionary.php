@@ -52,25 +52,45 @@ final class OfflineDictionary
 
     private function english(string $text): ?array
     {
-        $word = trim(str_replace('’', "'", mb_strtolower($text)), " \t.,;:!?\"“”‘()[]…'");
+        $word = trim(str_replace('’', "'", $text), " \t.,;:!?\"“”‘()[]…'");
         $word = (string) preg_replace("/'s$/", '', $word);
-        $candidates = self::englishForms($word);
+        $candidates = self::englishForms(mb_strtolower($word));
         $found = $this->load('en', $candidates);
         foreach ($candidates as $candidate) {
-            $entry = $found[$candidate] ?? null;
-            if (($entry['entries'] ?? []) !== []) {
+            $entry = self::matchCase($found[$candidate] ?? [], $word);
+            if ($entry !== null) {
                 return $entry;
             }
             // "sentenced" only says "past tense of sentence": show "sentence".
-            $lemmas = $entry['lemmas'] ?? [];
+            $lemmas = $found[$candidate]['lemmas'] ?? [];
             foreach ($lemmas === [] ? [] : $this->load('en', $lemmas) as $base) {
-                if (($base['entries'] ?? []) !== []) {
+                $base = self::matchCase($base, $word);
+                if ($base !== null) {
                     return $base;
                 }
             }
         }
 
         return null;
+    }
+
+    /** "US" is not "us", and "who" is not "WHO": keep the entries whose capitals fit the selected word, same spelling first. */
+    private static function matchCase(array $entry, string $word): ?array
+    {
+        $spelling = fn (array $group): string => $group['word'] ?? $entry['word'];
+        $isAcronym = fn (string $text): bool => mb_strlen($text) > 1 && $text === mb_strtoupper($text) && $text !== mb_strtolower($text);
+        $rest = mb_substr($word, 1);
+        $groups = $same = [];
+        foreach ($entry['entries'] ?? [] as $group) {
+            if ($spelling($group) === $word) {
+                $same[] = $group;
+            } elseif (! $isAcronym($word) && ! ($isAcronym($spelling($group)) && $rest === mb_strtolower($rest))) {
+                $groups[] = $group;
+            }
+        }
+        $groups = [...$same, ...$groups];
+
+        return $groups === [] ? null : ['headword' => $spelling($groups[0]), 'entries' => $groups] + $entry;
     }
 
     /** @return list<string> the word, then the base forms regular endings may come from */
@@ -117,6 +137,15 @@ final class OfflineDictionary
             foreach ($forms as $form => $classes) {
                 $entry = $found[$form] ?? null;
                 if ($entry !== null && ($classes === [] || array_intersect($classes, $entry['classes'] ?? []) !== [])) {
+                    if (($entry['entries'] ?? []) === []) {
+                        // An old spelling (赤信號) only points to the current one (赤信号).
+                        $bases = $this->load('ja', $entry['lemmas'] ?? []);
+                        $entry = array_values(array_filter($bases, fn (array $base): bool => ($base['entries'] ?? []) !== []))[0] ?? null;
+                        if ($entry === null) {
+                            continue;
+                        }
+                    }
+
                     // More words follow: this is a phrase to translate, not one word.
                     return preg_match('/[\p{Han}\p{Katakana}]/u', mb_substr($text, $length)) === 1 ? null : $entry;
                 }

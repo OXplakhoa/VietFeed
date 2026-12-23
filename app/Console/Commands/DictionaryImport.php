@@ -102,6 +102,9 @@ final class DictionaryImport extends Command
             $set = [];
             $entry = ['pos' => $pos, 'lang' => 'vi', 'source' => 'Wiktionary', 'meanings' => $meanings];
             if ($lang === 'en') {
+                if ($word !== mb_strtolower($word)) {
+                    $entry['word'] = $word; // US and us share one document
+                }
                 foreach ($row['sounds'] ?? [] as $sound) {
                     // Some old entries hold American respelling (/stŏp/) in the IPA field.
                     if (is_string($sound['ipa'] ?? null) && preg_match('/[āēīōūăĕĭŏŭ]/u', $sound['ipa']) !== 1) {
@@ -227,9 +230,15 @@ final class DictionaryImport extends Command
     private function lines(string $path): Generator
     {
         $file = gzopen($path, 'rb') ?: throw new RuntimeException('Cannot open '.$path);
+        $bytes = 0;
         try {
             while (($line = gzgets($file)) !== false) {
+                $bytes += strlen($line);
                 yield rtrim($line, "\r\n");
+            }
+            // gzgets() ends a half-downloaded file like a complete one; gzip keeps the real size in its last 4 bytes.
+            if (unpack('V', (string) file_get_contents($path, offset: max(0, filesize($path) - 4)))[1] !== ($bytes & 0xFFFFFFFF)) {
+                throw new RuntimeException($path.' is incomplete. Download it again; the current dictionary was kept.');
             }
         } finally {
             gzclose($file);

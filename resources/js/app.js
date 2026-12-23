@@ -1675,6 +1675,7 @@ function initStudyLookup() {
     const renderResult = (data, sentence) => {
         const frag = document.createDocumentFragment();
         let picked = null;
+        let pickedReading = null;
         if (data.mode === 'word') {
             const top = document.createElement('div');
             top.className = 'd-flex flex-wrap align-items-baseline gap-2 mb-2';
@@ -1693,6 +1694,7 @@ function initStudyLookup() {
             const groups = Array.isArray(data.entries) ? data.entries : [{ part_of_speech: data.part_of_speech, meanings: data.meanings }];
             const total = groups.reduce((n, g) => n + (g.meanings?.length || 0), 0);
             picked = groups[0]?.meanings?.[0] ? String(groups[0].meanings[0]) : null;
+            pickedReading = groups[0]?.reading || null;
             if (data.entries && groups.every((g) => g.lang === 'en') && container.lang === 'ja' && document.documentElement.lang.startsWith('vi')) {
                 frag.append(mutedLine(msg('english_only', 'Từ này chưa có nghĩa tiếng Việt.')));
             }
@@ -1708,6 +1710,7 @@ function initStudyLookup() {
                     if (saveUrl && total > 1) {
                         const pick = () => {
                             picked = String(item);
+                            pickedReading = group.reading || null;
                             pop.querySelectorAll('[data-meaning]').forEach((el) => {
                                 el.setAttribute('aria-pressed', String(el === li));
                                 el.style.fontWeight = el === li ? '600' : '';
@@ -1754,7 +1757,7 @@ function initStudyLookup() {
                             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
                             body: JSON.stringify({
                                 headword: String(data.headword || '').slice(0, 40),
-                                reading: data.reading ? String(data.reading).slice(0, 60) : null,
+                                reading: pickedReading || data.reading ? String(pickedReading || data.reading).slice(0, 60) : null,
                                 meaning: picked ? picked.slice(0, 200) : null,
                                 sentence: sentence ? sentence.slice(0, 300) : null,
                             }),

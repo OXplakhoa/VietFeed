@@ -26,6 +26,10 @@ class OfflineDictionaryTest extends TestCase
             $en('stop', [['glosses' => ['Ngừng, nghỉ, thôi.']]]),
             ['lang_code' => 'fr', 'word' => 'stop', 'pos' => 'noun', 'senses' => [['glosses' => ['Từ tiếng Pháp']]]],
             ['lang_code' => 'ja', 'word' => '高い', 'pos' => 'adj', 'senses' => [['glosses' => ['Cao.']]], 'forms' => [['form' => '高い', 'ruby' => [['高', 'たか']]]]],
+            $en('us', [['glosses' => ['Chúng tôi.']]]),
+            $en('US', [['glosses' => ['Hoa Kỳ.']]]),
+            $en('WHO', [['glosses' => ['Tổ chức Y tế Thế giới.']]]),
+            ['lang_code' => 'ja', 'word' => '來る', 'pos' => 'verb', 'senses' => [['glosses' => ['Kyūjitai'], 'form_of' => [['word' => '来る']]]]],
             ['redirect' => 'x', 'title' => 'no word here'],
         ];
         $jmdict = <<<'XML'
@@ -68,6 +72,24 @@ class OfflineDictionaryTest extends TestCase
             <gloss>high</gloss>
             </sense>
             </entry>
+            <entry>
+            <r_ele>
+            <reb>なう</reb>
+            </r_ele>
+            <sense>
+            <pos>&v5u;</pos>
+            <gloss>to twist (rope)</gloss>
+            </sense>
+            </entry>
+            <entry>
+            <r_ele>
+            <reb>なる</reb>
+            </r_ele>
+            <sense>
+            <pos>&v5r;</pos>
+            <gloss>to become</gloss>
+            </sense>
+            </entry>
             XML;
         $jsonl = implode("\n", array_map(fn (array $row): string => json_encode($row, JSON_UNESCAPED_UNICODE), $wiktionary));
         $files = [];
@@ -75,7 +97,7 @@ class OfflineDictionaryTest extends TestCase
             $files['--'.$name] = tempnam(sys_get_temp_dir(), 'vf-dict-');
             file_put_contents($files['--'.$name], gzencode($content));
         }
-        $this->artisan('dictionary:import', $files)->expectsOutputToContain('Imported 4 English and 4 Japanese words')->assertSuccessful();
+        $this->artisan('dictionary:import', $files)->expectsOutputToContain('Imported 6 English and 7 Japanese words')->assertSuccessful();
         array_map(unlink(...), $files);
     }
 
@@ -93,6 +115,11 @@ class OfflineDictionaryTest extends TestCase
             'regular ending and punctuation' => ['en', 'Stopped,', 'stop', null, 'Ngừng, nghỉ, thôi.'],
             'する verb, passive past, trailing particle' => ['ja', '発表されたと', '発表', 'はっぴょう', 'announcement; publication'],
             'irregular Japanese verb' => ['ja', '来なかった', '来る', 'くる', 'to come'],
+            'capitals pick the abbreviation' => ['en', 'US', 'US', null, 'Hoa Kỳ.'],
+            'small letters pick the plain word' => ['en', 'us', 'us', null, 'Chúng tôi.'],
+            'everyday kana form' => ['ja', 'なった', 'なる', null, 'to become'],
+            'everyday kana form inside a longer one' => ['ja', 'なっていた', 'なる', null, 'to become'],
+            'old spelling points to the current one' => ['ja', '來る', '来る', 'くる', 'to come'],
             'Vietnamese meaning comes before English' => ['ja', '高かった', '高い', 'たかい', 'Cao.'],
         ];
     }
@@ -103,6 +130,28 @@ class OfflineDictionaryTest extends TestCase
         $found = app(OfflineDictionary::class)->find($text, $lang, 'vi');
 
         $this->assertSame([$headword, $reading, $meaning], [$found['headword'], $found['reading'], $found['entries'][0]['meanings'][0]]);
+    }
+
+    public function test_an_abbreviation_is_not_shown_for_a_plain_word(): void
+    {
+        $this->assertNull(app(OfflineDictionary::class)->find('who', 'en', 'vi'));
+        $this->assertNull(app(OfflineDictionary::class)->find('STOP', 'en', 'vi'));
+    }
+
+    public function test_a_half_downloaded_file_keeps_the_current_dictionary(): void
+    {
+        $gzip = gzencode(implode("\n", array_map(fn (int $i): string => json_encode(['lang_code' => 'en', 'word' => 'w'.md5((string) $i), 'pos' => 'noun', 'senses' => [['glosses' => ['x']]]]), range(1, 500))));
+        $path = tempnam(sys_get_temp_dir(), 'vf-dict-');
+        file_put_contents($path, substr($gzip, 0, intdiv(strlen($gzip), 2)));
+        try {
+            $this->artisan('dictionary:import', ['--wiktionary' => $path, '--jmdict' => $path])->run();
+            $this->fail('A half-downloaded file was imported.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('is incomplete', $e->getMessage());
+        } finally {
+            unlink($path);
+        }
+        $this->assertNotNull(app(OfflineDictionary::class)->find('come', 'en', 'vi'));
     }
 
     public function test_lookup_uses_the_dictionary_and_leaves_sentences_to_the_browser(): void
@@ -124,5 +173,9 @@ class OfflineDictionaryTest extends TestCase
         foreach (['発表の気象庁', '発表しましたので、東京で桜が開花したようです。', '辞書'] as $text) {
             $look($text)->assertExactJson(['mode' => 'translate', 'source' => 'ja', 'target' => 'vi']);
         }
+
+        $item->update(['lang' => 'vi']);
+        $this->postJson(route('study.lookup', $item), ['text' => 'thị trường'])->assertStatus(422)
+            ->assertJson(['message' => 'Tra từ hiện chỉ có cho bài tiếng Anh và tiếng Nhật.']);
     }
 }
