@@ -11,7 +11,8 @@
 }
 
 /* The pen */
-.vf-look-on .vf-article-main { position: relative; isolation: isolate; }
+/* Kept while the strips fade out, after the pen is already put away. */
+.vf-article-main:has(> .vf-look-ink) { position: relative; isolation: isolate; }
 .vf-look-on :is(.vf-article-title, .vf-article-body) {
     cursor: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cg transform=%22rotate%2838 16 16%29%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 paint-order=%22stroke%22%3E%3Cpath d=%22M12 3.5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2V16h-8z%22 fill=%22%231A1A1F%22/%3E%3Cpath d=%22M12 16h8l-1.6 4.4h-4.8z%22 fill=%22%2355555f%22/%3E%3Cpath d=%22M13.6 20.4h4.8v3l-4.8 3z%22 fill=%22%23F2C94C%22/%3E%3C/g%3E%3C/svg%3E") 8 23, text;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -46,8 +47,8 @@
 
 /* "Back to top" sits above the pen, and both make room for the install bar */
 body:has(.vf-look-btn:not([hidden])) .vf-to-top { right: 26px; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
-body:has(.vf-install.is-on) .vf-look-btn { bottom: calc(152px + env(safe-area-inset-bottom, 0px)); }
-body:has(.vf-install.is-on):has(.vf-look-btn:not([hidden])) .vf-to-top { bottom: calc(222px + env(safe-area-inset-bottom, 0px)); }
+body:has(.vf-install.is-on) .vf-look-btn { z-index: 1046; bottom: calc(180px + env(safe-area-inset-bottom, 0px)); }
+body:has(.vf-install.is-on):has(.vf-look-btn:not([hidden])) .vf-to-top { bottom: calc(250px + env(safe-area-inset-bottom, 0px)); }
 .vf-look-on .vf-install { opacity: 0; pointer-events: none; }
 .vf-look-on body:has(.vf-look-pop:not([hidden])) .vf-to-top { opacity: 0; pointer-events: none; }
 
