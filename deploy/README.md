@@ -413,14 +413,17 @@ cd ~/vietfeed-demo && php artisan config:cache && sudo systemctl reload php8.4-f
 
 ## 12. Từ điển offline cho phần học
 
-Bôi đen một từ trong bài học thì tra trong collection `dictionary_entries` (khoảng 450.000 từ, có thể dựng lại bất cứ lúc nào). Nạp một lần sau khi deploy, mất khoảng một phút:
+Người đọc bật nút bút dạ trên bài tiếng Anh, tiếng Nhật rồi chạm hoặc kéo qua từ để xem nghĩa. Nghĩa lấy từ collection `dictionary_entries` (khoảng 1,1 triệu mục, có thể dựng lại bất cứ lúc nào). Nạp một lần sau khi deploy, mất khoảng 5 phút:
 
 ```bash
 curl -fLO https://kaikki.org/dictionary/downloads/vi/vi-extract.jsonl.gz   # Wiktionary tiếng Việt, 34 MB
 curl -fLO http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz                     # JMdict Nhật–Anh, 11 MB
-php artisan dictionary:import --wiktionary=vi-extract.jsonl.gz --jmdict=JMdict_e.gz
+curl -fLO http://ftp.edrdg.org/pub/Nihongo/JMnedict.xml.gz                 # tên người, địa danh Nhật, 12 MB
+curl -fL -o bunchaway.csv https://raw.githubusercontent.com/bunchaway/tu-dien-nhat-viet/main/final.csv                      # Nhật–Việt, 31 MB
+curl -fL -o skypedia.db https://github.com/skypediacode/english-vietnamese-dictionary/raw/main/dictionary_en_vi.db          # cụm từ Anh–Việt, 45 MB
+php artisan dictionary:import --wiktionary=vi-extract.jsonl.gz --jmdict=JMdict_e.gz --jmnedict=JMnedict.xml.gz --bunchaway=bunchaway.csv --skypedia=skypedia.db
 ```
 
-Lệnh dựng bản mới bên cạnh rồi mới thay bản cũ, nên chạy lại lúc web đang mở vẫn an toàn. Hai bộ dữ liệu dùng giấy phép CC BY-SA, vì vậy ô tra từ phải luôn ghi nguồn.
+Hai file đầu là bắt buộc, ba file sau có thể bỏ. Lệnh dựng bản mới bên cạnh rồi mới thay bản cũ, nên chạy lại lúc web đang mở vẫn an toàn. Cần extension `pdo_sqlite` để đọc file Skypedia. Cả năm bộ dùng giấy phép CC BY-SA, vì vậy khung nghĩa phải luôn ghi nguồn. Những từ hay gặp mà từ điển thiếu hoặc xếp nghĩa sai được bổ sung bằng tay trong `app/Study/common-words.php`.
 
 Cả câu do trình duyệt của người đọc tự dịch (Chrome hoặc Edge, cần HTTPS).

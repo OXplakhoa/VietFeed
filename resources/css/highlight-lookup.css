@@ -1,0 +1,156 @@
+/* Highlight to look up (resources/js/highlight-lookup.js) */
+.vf-look-btn, .vf-look-pop, .vf-look-ink {
+    --ink: #E8E8EC; --mut: #9a9ab0; --line: #34343e; --hl: #F2C94C; --mark: #7a6420; --sec: #f3d68a;
+    --face: #23232b; --paper: #1e1e25; --edge: #ffffff1a; --chip: #2b2b35; --chip-hover: #353541; --rule: #46465a;
+    --gold: #d8b469; --shine: #fffaf0; --tip: #F0F0F3; --tip-ink: #1A1A1F; --ease: cubic-bezier(.16, 1, .3, 1);
+}
+[data-theme="light"] :is(.vf-look-btn, .vf-look-pop, .vf-look-ink) {
+    --ink: #1A1A1F; --mut: #62626f; --line: #E0E0D8; --mark: #FFE27A; --sec: #704b00;
+    --face: #fff; --paper: #fff; --edge: #1a1a1f14; --chip: #F1F1EB; --chip-hover: #E8E8E0; --rule: #d3d3c8;
+    --gold: #80560a; --shine: #e0a92e; --tip: #1A1A1F; --tip-ink: #F5F5F0;
+}
+
+/* The pen */
+.vf-look-on .vf-article-main { position: relative; isolation: isolate; }
+.vf-look-on :is(.vf-article-title, .vf-article-body) {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cg transform=%22rotate%2838 16 16%29%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 paint-order=%22stroke%22%3E%3Cpath d=%22M12 3.5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2V16h-8z%22 fill=%22%231A1A1F%22/%3E%3Cpath d=%22M12 16h8l-1.6 4.4h-4.8z%22 fill=%22%2355555f%22/%3E%3Cpath d=%22M13.6 20.4h4.8v3l-4.8 3z%22 fill=%22%23F2C94C%22/%3E%3C/g%3E%3C/svg%3E") 8 23, text;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.vf-look-ink { position: absolute; inset: 0; z-index: -1; pointer-events: none; transition: opacity .12s ease; }
+.vf-look-ink.is-out { opacity: 0; }
+.vf-look-ink i { position: absolute; left: 0; right: 0; background: var(--mark); }
+.vf-look-ink.is-set i { transition: clip-path .2s var(--ease); }
+
+/* The round button */
+.vf-look-btn {
+    --d: .24s;
+    position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 1020; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--face); color: var(--ink); box-shadow: 0 0 0 1px var(--edge), 0 2px 4px #0000001a, 0 8px 24px #00000029;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    transition: transform .16s var(--ease), opacity .16s var(--ease), scale .16s var(--ease);
+}
+.vf-look-btn[hidden] { display: none; }
+.vf-look-btn.is-covered { opacity: 0; scale: .9; pointer-events: none; }
+.vf-look-btn::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--hl); opacity: 0; transition: opacity .16s ease; }
+.vf-look-btn:focus-visible, .vf-look-pop :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vf-look-btn:active { transform: scale(.95); }
+.vf-look-btn svg { display: block; margin: auto; width: 34px; height: 34px; overflow: visible; }
+.vf-look-btn :is(g, path) { transform-box: view-box; }
+.vf-look-btn .pen { transform: rotate(38deg); transform-origin: 16px 16px; transition: transform var(--d) var(--ease); }
+.vf-look-btn .cap { transition: transform var(--d) var(--ease), opacity .14s ease; }
+.vf-look-btn .ln { transform: scaleX(0); transform-origin: 5px 0; opacity: 0; transition: transform .16s var(--ease), opacity .12s ease; }
+.vf-look-on .vf-look-btn::after { opacity: 1; }
+.vf-look-on .vf-look-btn .pen { transform: translate(5px, -3px) rotate(38deg); }
+.vf-look-on .vf-look-btn .cap { transform: translateY(9px); opacity: 0; }
+.vf-look-on .vf-look-btn .ln { transform: none; opacity: 1; transition: transform var(--d) var(--ease) .05s, opacity .06s ease .05s; }
+
+/* "Back to top" sits above the pen, and both make room for the install bar */
+body:has(.vf-look-btn:not([hidden])) .vf-to-top { right: 26px; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
+body:has(.vf-install.is-on) .vf-look-btn { bottom: calc(152px + env(safe-area-inset-bottom, 0px)); }
+body:has(.vf-install.is-on):has(.vf-look-btn:not([hidden])) .vf-to-top { bottom: calc(222px + env(safe-area-inset-bottom, 0px)); }
+.vf-look-on .vf-install { opacity: 0; pointer-events: none; }
+.vf-look-on body:has(.vf-look-pop:not([hidden])) .vf-to-top { opacity: 0; pointer-events: none; }
+
+/* The popover */
+.vf-look-pop {
+    position: absolute; z-index: 1010; display: flex; flex-direction: column; width: 348px; max-width: calc(100vw - 24px); padding: 18px 20px 14px;
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+    background: var(--paper); color: var(--ink); border-radius: 14px; box-shadow: 0 0 0 1px var(--edge), 0 2px 6px #0000001f, 0 16px 40px #0000003d;
+    font: 400 15px/1.55 'Be Vietnam Pro', 'Noto Sans JP', sans-serif; transition: opacity .16s var(--ease), transform .16s var(--ease);
+}
+.vf-look-pop[hidden] { display: none; }
+@starting-style { .vf-look-pop { opacity: 0; transform: scale(.97); } }
+.vf-look-pop > * { flex: none; }
+.vf-look-pop p { margin: 0; text-wrap: pretty; }
+.vf-look-pop button { border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; }
+.vf-look-pop header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding-right: 32px; }
+.vf-look-pop h2 { margin: 0; font: 700 28px/1.15 'Playfair Display', 'Noto Serif JP', Georgia, serif; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.vf-look-pop h2 rt { font: 400 13px/1.2 'Noto Sans JP', sans-serif; letter-spacing: .04em; color: var(--mut); }
+.vf-look-pop ruby { ruby-align: center; }
+.vf-look-mu { color: var(--mut); }
+.vf-look-ipa { font-family: 'Noto Sans', 'Segoe UI', 'Helvetica Neue', sans-serif; font-size: 14px; color: var(--mut); }
+.vf-look-pop .vf-look-x { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; display: grid; place-items: center; color: var(--mut); border-radius: 50%; }
+.vf-look-x svg { width: 14px; height: 14px; }
+.vf-look-x:active { transform: scale(.96); }
+.vf-look-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin-top: 12px; align-items: baseline; }
+.vf-look-rows > * { border-top: 1px solid var(--line); padding: 10px 0; align-self: stretch; }
+.vf-look-rows > span { padding-right: 20px; font-size: 14px; }
+.vf-look-rows > span b { display: block; font: 500 15px/1.5 'Noto Sans JP', sans-serif; color: var(--ink); }
+.vf-look-rows p { color: var(--sec); overflow-wrap: anywhere; }
+.vf-look-rows p + p { margin-top: 5px; }
+.vf-look-rows p .vf-look-mu { font-size: 14px; }
+.vf-look-pop .vf-look-more { align-self: flex-start; min-height: 40px; font-size: 14px; color: var(--mut); }
+.vf-look-entry { display: flex; flex-direction: column; }
+.vf-look-entry > .vf-look-ipa { margin-top: 10px; }
+.vf-look-entry > .vf-look-ipa + .vf-look-rows { margin-top: 8px; }
+.vf-look-pop .vf-look-sent { font-size: 17px; line-height: 1.6; padding-right: 28px; color: var(--sec); }
+.vf-look-note { padding-right: 28px; color: var(--mut); }
+.vf-look-tabs { position: relative; display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 8px; }
+.vf-look-tr:empty + .vf-look-tabs { margin-top: -6px; padding-right: 32px; }
+.vf-look-pop .vf-look-tabs button { min-height: 40px; font-size: 15px; font-weight: 500; color: var(--mut); transition: color .16s var(--ease); }
+.vf-look-pop .vf-look-tabs button[aria-selected=true] { color: var(--ink); }
+.vf-look-pop .vf-look-tabs.is-ja button { display: flex; align-items: flex-end; min-height: 54px; padding-bottom: 9px; font: 500 19px/1.2 'Noto Sans JP', sans-serif; color: var(--ink); }
+.vf-look-tabs rt { font-size: 12px; letter-spacing: .02em; color: var(--mut); padding-bottom: 2px; }
+.vf-look-tabs i { position: absolute; left: 0; top: 0; width: 1px; height: 2px; background: var(--hl); transform-origin: 0 0; transition: transform .2s var(--ease); }
+.vf-look-pop .vf-look-back { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; min-height: 40px; margin: -10px 0 0 -3px; font-size: 14px; color: var(--mut); }
+.vf-look-back svg { width: 14px; height: 14px; }
+
+/* Save, and what Pro adds */
+.vf-look-foot { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; color: var(--mut); }
+.vf-look-foot > span:first-child a { color: inherit; text-decoration: none; }
+.vf-look-foot > span:first-child a:hover { text-decoration: underline; }
+.vf-look-savewrap { display: inline-flex; flex: none; margin-right: -6px; white-space: nowrap; }
+.vf-look-pop .vf-look-save { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--chip); font-size: 14px; font-weight: 500; line-height: 1; color: var(--ink); transition: transform .16s var(--ease), background-color .16s var(--ease); }
+.vf-look-pop .vf-look-get { align-self: flex-start; margin: 10px 0 4px; padding: 0 12px; }
+.vf-look-save::before { content: ""; position: absolute; inset: -4px 0; }
+.vf-look-save:active { transform: scale(.97); }
+.vf-look-bm { position: relative; width: 16px; height: 16px; flex: none; }
+.vf-look-bm svg { position: absolute; inset: 0; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.vf-look-bm svg + svg { fill: var(--hl); stroke: var(--hl); clip-path: inset(100% 0 0 0); transition: clip-path .24s var(--ease); }
+[aria-pressed=true] .vf-look-bm svg + svg { clip-path: inset(-2px); }
+.is-hop .vf-look-bm { animation: vf-look-hop .32s var(--ease); }
+@keyframes vf-look-hop { 40% { transform: translateY(-3px) scale(1.12); } }
+.vf-look-label { display: grid; }
+.vf-look-label > span { grid-area: 1/1; transition: opacity .16s var(--ease), transform .2s var(--ease); }
+.vf-look-label > span + span { opacity: 0; transform: translateY(6px); }
+[aria-pressed=true] .vf-look-label > span:first-child { opacity: 0; transform: translateY(-6px); }
+[aria-pressed=true] .vf-look-label > span + span { opacity: 1; transform: none; }
+.vf-look-save small { position: relative; margin-left: 3px; padding-left: 11px; font-size: 13px; font-weight: 700; line-height: 1; letter-spacing: .01em; }
+.vf-look-save small::before { content: ""; position: absolute; left: 0; top: -1px; bottom: -1px; width: 1px; background: var(--rule); }
+.vf-look-save small span { background: linear-gradient(100deg, var(--gold) 42%, var(--shine) 50%, var(--gold) 58%) 100% 0 / 320% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vf-look-pop.is-new .vf-look-save small span { animation: vf-look-shine 1.1s .35s cubic-bezier(.45, 0, .25, 1) backwards; }
+@keyframes vf-look-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes vf-look-shine-hover { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.vf-look-tip { position: absolute; right: -6px; bottom: calc(100% + 2px); width: max-content; max-width: 236px; padding: 10px 12px; border-radius: 10px; background: var(--tip); color: var(--tip-ink); font-size: 13px; line-height: 1.5; white-space: normal; text-wrap: pretty; opacity: 0; visibility: hidden; transform: translateY(4px) scale(.97); transform-origin: calc(100% - 40px) 100%; transition: opacity .15s var(--ease), transform .15s var(--ease), visibility 0s .15s; }
+.vf-look-tip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
+.vf-look-tip a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.is-open .vf-look-tip, .vf-look-save:focus-visible ~ .vf-look-tip, .vf-look-tip:focus-within { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+
+@media (hover: hover) and (pointer: fine) {
+    .vf-look-btn:not(:active):hover { transform: scale(1.04); }
+    .vf-look-pop :is(.vf-look-x, .vf-look-more, .vf-look-back):hover, .vf-look-pop .vf-look-tabs button:hover { color: var(--ink); }
+    .vf-look-pop .vf-look-save:hover { background: var(--chip-hover); }
+    .vf-look-pop .vf-look-save:hover small span { animation: vf-look-shine-hover 1.1s cubic-bezier(.45, 0, .25, 1); }
+    .vf-look-savewrap:hover .vf-look-tip { opacity: 1; visibility: visible; transform: none; transition-delay: .12s; }
+}
+@media (forced-colors: active) { .vf-look-save small span { color: ButtonText; } }
+@media (prefers-reduced-motion: reduce) {
+    .vf-look-ink i, .vf-look-btn :is(.pen, .cap, .ln), .vf-look-tabs i, .vf-look-bm svg + svg { transition: none !important; }
+    .is-hop .vf-look-bm, .vf-look-pop .vf-look-save small span { animation: none !important; }
+    .vf-look-label > span, .vf-look-tip { transform: none !important; }
+    @starting-style { .vf-look-pop { opacity: 0; transform: none; } }
+}
+@media print { .vf-look-btn, .vf-look-pop, .vf-look-ink { display: none; } }
+
+/* Saved words on the study page */
+.vf-word-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.vf-word-card { display: flex; flex-direction: column; gap: 6px; padding: 16px; }
+.vf-word-card h4 { margin: 0; font: 700 22px/1.3 'Playfair Display', 'Noto Serif JP', Georgia, serif; overflow-wrap: anywhere; }
+.vf-word-card rt { font: 400 12px/1.2 'Noto Sans JP', sans-serif; color: var(--text-muted); }
+.vf-word-card p { margin: 0; }
+.vf-word-ipa { font-family: 'Noto Sans', 'Segoe UI', sans-serif; font-size: 14px; color: var(--text-muted); }
+.vf-word-card .vf-word-sentence { font-size: 14px; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vf-word-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; font-size: 14px; }
+.vf-word-foot form { margin: 0 0 0 auto; }
+.vf-word-foot button { min-height: 36px; padding: 0; border: 0; background: none; color: var(--text-muted); }
+.vf-word-foot button:hover { color: var(--accent); }

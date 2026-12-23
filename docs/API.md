@@ -266,6 +266,13 @@ Response: `302` redirect tới đường dẫn `back` hợp lệ hoặc `route('
 
 ---
 
+#### `GET /tra-tu` (`lookup.show`) — `throttle:word-lookup` (120 lần/phút)
+
+Tra từ trong đoạn đang tô trên trang bài báo, miễn phí cho mọi người đọc. Không dùng AI.
+
+- Query: `lang` (`en` | `ja`, bắt buộc), `text` (bắt buộc, tối đa 400 ký tự), `before`, `after` (tối đa 12 ký tự mỗi bên; chỉ dùng với tiếng Nhật để nới một mẩu chữ ra trọn từ hoặc trọn tên).
+- `200`: `{ "text": "大谷翔平", "before": 2, "after": 0, "target": "vi", "words": [{ "text", "headword", "reading", "entries": [{ "part_of_speech", "reading", "lang", "meanings": [] }], "sources": [], "saved": false }] }`. `before`/`after` là số ký tự đã nới. `words` rỗng khi từ điển không có. Cả câu do trình duyệt của người đọc tự dịch.
+
 ### 3.3. Đăng ký, đăng nhập, OAuth & quên mật khẩu (middleware `guest`)
 
 #### Trang HTML & điều hướng `guest`
@@ -641,6 +648,12 @@ Tất cả các route chế độ học dưới tiền tố `/hoc` yêu cầu g�
 - **`DELETE /hoc/{item}`** (`study.destroy`): xóa bài học của người dùng.
   - Request: body rỗng (chỉ cần CSRF + `_method=DELETE`).
   - Response: nếu gắn với bài viết VietFeed → `302` `articles.show` (flash `success`); ngược lại → `302` `study.index` (flash `status`).
+
+### 6.3. Lưu từ khi đọc bài (`pro`, `throttle:60,1`)
+
+- **`POST /tra-tu/luu`** (`lookup.words.store`): `article_id`, `lang` (`en` | `ja`), `headword` (tối đa 60), tùy chọn `reading`, `meaning` (200), `sentence` (300). Trả `201` `{ "saved": true }`; lưu lại từ đã có thì cập nhật. Chưa là Pro trả `402`.
+- **`DELETE /tra-tu/luu`** (`lookup.words.destroy`): `lang`, `headword`. JSON trả `204`; form HTML chuyển về `/hoc`.
+- Từ đã lưu hiện ở đầu trang `/hoc` (phân trang 24 mục, query `tu`).
 
 ---
 
