@@ -162,7 +162,7 @@ HTML;
             ->assertSee('Nguồn: Tuổi Trẻ')
             ->assertSee($article->original_url, false)
             ->assertSee('lang="vi"', false)
-            ->assertDontSee('Đoạn mô tả RSS ngắn không nên lặp lại khi có toàn văn.');
+            ->assertDontSeeText('Đoạn mô tả RSS ngắn không nên lặp lại khi có toàn văn.');
 
         StudyItem::create([
             'user_id' => (string) $proUser->id,
@@ -179,7 +179,7 @@ HTML;
             ->get($articleUrl)
             ->assertOk()
             ->assertSee('Toàn văn để học')
-            ->assertDontSee('Đoạn mô tả RSS ngắn không nên lặp lại khi có toàn văn.');
+            ->assertDontSeeText('Đoạn mô tả RSS ngắn không nên lặp lại khi có toàn văn.');
 
         $html = $proResponse->getContent();
         $this->assertSame(1, substr_count($html, $paragraphOne));
