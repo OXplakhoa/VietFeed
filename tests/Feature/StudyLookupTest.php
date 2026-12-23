@@ -24,6 +24,7 @@ class StudyLookupTest extends TestCase
             'services.stripe.pro_price_id' => 'price_study_test',
             'ai.gemini.key' => 'test-gemini-key',
             'ai.gemini.model' => 'gemini-flash-lite-latest',
+            'study.lookup.ai' => true,
             'study.lookup.model' => null,
             'study.lookup.daily_cap' => 200,
         ]);

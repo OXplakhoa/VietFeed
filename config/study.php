@@ -36,6 +36,9 @@ return [
     ],
 
     'lookup' => [
+        // Off: words come from the offline dictionary, sentences from the browser's own translator.
+        // On: anything the dictionary does not have is sent to Gemini (needs GEMINI_API_KEY).
+        'ai' => (bool) env('STUDY_LOOKUP_AI', false),
         // null falls back to config('ai.gemini.model') at runtime.
         'model' => env('STUDY_LOOKUP_MODEL') ?: null,
         'daily_cap' => (int) env('STUDY_LOOKUP_DAILY_CAP', 200),
