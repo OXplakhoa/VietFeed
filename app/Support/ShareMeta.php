@@ -29,7 +29,10 @@ final class ShareMeta
     /** Plain one-line text. Feed excerpts can carry HTML tags, entities and line breaks. */
     public static function description(?string $text, string $fallback = ''): string
     {
-        $plain = Str::squish(strip_tags(html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $decoded = html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        // strip_tags() drops everything after a bare "<", as in "lãi suất <5%".
+        $tagsOnly = preg_replace('/<(?![a-z\/!?])/i', "\u{FFFC}", $decoded) ?? $decoded;
+        $plain = Str::squish(str_replace("\u{FFFC}", '<', strip_tags($tagsOnly)));
 
         return Str::limit($plain !== '' ? $plain : $fallback, self::DESCRIPTION_LIMIT, '…', preserveWords: true);
     }

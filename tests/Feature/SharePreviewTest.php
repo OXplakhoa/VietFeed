@@ -27,7 +27,7 @@ class SharePreviewTest extends TestCase
     {
         $this->article('bai-chia-se', [
             'title' => 'Giá "vàng" <tăng> & giảm',
-            'description' => "<p>Giá vàng&nbsp;tăng\n mạnh</p><script>x</script>",
+            'description' => "<p>Giá vàng&nbsp;tăng\n mạnh</p>, lãi suất &lt;5%/năm<script>x</script>",
             'image_url' => 'https://cdn.example.test/anh.jpg?w=1&h=2',
         ]);
 
@@ -35,11 +35,14 @@ class SharePreviewTest extends TestCase
         $html = $this->get('http://evil.example/articles/bai-chia-se?utm_source=zalo')->assertOk()->getContent();
 
         $this->assertSame('Giá "vàng" <tăng> & giảm', $this->meta($html, 'og:title'));
-        $this->assertStringStartsWith('Giá vàng tăng mạnh', $this->meta($html, 'og:description'));
+        $this->assertStringStartsWith('Giá vàng tăng mạnh, lãi suất <5%/năm', $this->meta($html, 'og:description'));
         $this->assertSame('https://cdn.example.test/anh.jpg?w=1&h=2', $this->meta($html, 'og:image'));
         $this->assertSame('https://vietfeed.app/articles/bai-chia-se', $this->meta($html, 'og:url'));
         $this->assertStringContainsString('<link rel="canonical" href="https://vietfeed.app/articles/bai-chia-se">', $html);
         $this->assertStringNotContainsString('content="noindex"', $html);
+        // The share panel hands out the same address, not the one in the address bar.
+        $this->assertStringContainsString('data-url="https://vietfeed.app/articles/bai-chia-se"', $html);
+        $this->assertStringContainsString('sharer.php?u=https%3A%2F%2Fvietfeed.app%2Farticles%2Fbai-chia-se"', $html);
     }
 
     public function test_article_without_photo_or_excerpt_falls_back_to_the_vietfeed_card(): void

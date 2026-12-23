@@ -51,8 +51,6 @@
     "Chào mừng trở lại": "Welcome back",
     "Chào mừng đến với VietFeed": "Welcome to VietFeed",
     "Chế độ tối/sáng": "Toggle dark or light mode",
-    "Chia sẻ Facebook": "Share on Facebook",
-    "Chia sẻ Twitter/X": "Share on X",
     "Chọn chuyên mục quan tâm": "Choose your interests",
     "Chọn ấn bản": "Choose edition",
     "Chúng tôi đã gửi email xác minh đến địa chỉ bạn đăng ký. Vui lòng kiểm tra hộp thư và nhấn vào liên kết xác minh.": "We have sent a verification email to the address you registered with. Please check your inbox and follow the verification link.",
@@ -198,7 +196,6 @@
     "Quyền riêng tư — VietFeed": "Privacy policy — VietFeed",
     "Quốc tế": "International",
     "Sai email?": "Wrong email?",
-    "Sao chép liên kết": "Copy link",
     "So sánh 3 cột": "Compare 3 columns",
     "So sánh kết quả cho \":q\"": "Comparing results for \":q\"",
     "Spam, quảng cáo, nội dung không liên quan": "Spam, advertising, or off-topic content",
@@ -481,5 +478,11 @@
     "địa danh": "place",
     "nhà ga": "station",
     "tổ chức": "organization",
-    "công ty": "company"
+    "công ty": "company",
+    "Chia sẻ": "Share",
+    "Chia sẻ bài viết": "Share this article",
+    "Liên kết bài viết": "Article link",
+    "Sao chép": "Copy",
+    "Đã sao chép": "Copied",
+    "Khác…": "More"
 }

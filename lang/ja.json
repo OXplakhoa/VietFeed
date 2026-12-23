@@ -51,8 +51,6 @@
     "Chào mừng trở lại": "おかえりなさい",
     "Chào mừng đến với VietFeed": "VietFeedへようこそ",
     "Chế độ tối/sáng": "ダーク／ライトモードを切り替え",
-    "Chia sẻ Facebook": "Facebookで共有",
-    "Chia sẻ Twitter/X": "Xで共有",
     "Chọn chuyên mục quan tâm": "関心のある分野を選択",
     "Chọn ấn bản": "版を選択",
     "Chúng tôi đã gửi email xác minh đến địa chỉ bạn đăng ký. Vui lòng kiểm tra hộp thư và nhấn vào liên kết xác minh.": "ご登録のメールアドレス宛に確認メールを送信しました。受信トレイをご確認のうえ、記載された確認リンクをクリックしてください。",
@@ -198,7 +196,6 @@
     "Quyền riêng tư — VietFeed": "プライバシーポリシー — VietFeed",
     "Quốc tế": "国際",
     "Sai email?": "メールアドレスが違いますか？",
-    "Sao chép liên kết": "リンクをコピー",
     "So sánh 3 cột": "3紙比較ビュー",
     "So sánh kết quả cho \":q\"": "「:q」の検索結果比較",
     "Spam, quảng cáo, nội dung không liên quan": "スパム・広告・無関係な投稿",
@@ -491,5 +488,11 @@
     "địa danh": "地名",
     "nhà ga": "駅",
     "tổ chức": "組織",
-    "công ty": "会社"
+    "công ty": "会社",
+    "Chia sẻ": "共有",
+    "Chia sẻ bài viết": "記事を共有",
+    "Liên kết bài viết": "記事のリンク",
+    "Sao chép": "コピー",
+    "Đã sao chép": "コピーしました",
+    "Khác…": "その他"
 }
