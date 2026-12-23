@@ -52,6 +52,7 @@ omit the `php artisan` prefix.
 | `storylens consume --section=graph --consumer=scheduler --limit=100` | Every 10 seconds | 5 minutes | Yes | Project Story relationships to Neo4j (240 s budget, 270 s alarm) |
 | `moderation:audit consume --consumer=scheduler --limit=100` | Every 10 seconds | 5 minutes | Yes | Project moderation audit events to Cassandra (240 s budget, 270 s alarm) |
 | `moderation:repair` | Every 5 minutes | 30 minutes | Yes | Complete interrupted moderation steps with the default 600-second claim lease |
+| `stories:group` | At minutes 10 and 40 (only when `STORYLENS_AUTO_GROUP=true`) | 25 minutes | Yes | Group recent articles about the same event into Stories; `--dry-run` only prints the groups |
 | `search:ensure` | Every 5 minutes (only when `SEARCH_DRIVER=redis`) | 5 minutes | Yes | Recreate missing Redis 8.4 Query Engine index/alias over existing hashes without Mongo reads |
 | `rbac:audit retry` | Every minute | 5 minutes | Yes | Retry pending authorization audit writes |
 | `accounts:purge` | Hourly | 120 minutes | Yes | Retry billing cancellations and purge due accounts |

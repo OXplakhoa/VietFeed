@@ -83,6 +83,7 @@ final class ContentBackupService
             'title',
             'story_key',
             'status',
+            'edition',
             'version',
             'article_ids',
             'events',

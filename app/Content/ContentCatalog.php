@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use MongoDB\BSON\UTCDateTime;
 use Ramsey\Uuid\Uuid;
 use Throwable;
 
@@ -106,6 +107,52 @@ final class ContentCatalog
             'description' => $item['excerpt'], 'source_snapshot' => $source,
             'category_snapshot' => $category, 'story_id' => $story->id, 'story_key' => $item['story_key'],
         ] + $this->missingCanonicalIds($article, $item))->save();
+
+        return $this->append($story, $article);
+    }
+
+    /**
+     * Put RSS articles already in the catalog into one Story, creating it when $story is null.
+     * Unlike ingest(), the articles keep their own slug, excerpt and dates, and no AI brief is queued.
+     *
+     * @param  iterable<Article>  $articles
+     */
+    public function groupExisting(?Story $story, iterable $articles, string $title, string $edition): ?Story
+    {
+        $this->indexes();
+        foreach ($articles as $article) {
+            $source = $article->source;
+            $category = $article->category;
+            if ($article->story_id || $source === null || $category === null) {
+                continue;
+            }
+            if ($story === null) {
+                $story = new Story;
+                $story->forceFill(['title' => $title, 'story_key' => 'auto:'.$article->id, 'edition' => $edition, 'status' => 'active', 'version' => 0, 'article_ids' => [], 'events' => []]);
+                $story->_id = (string) Str::uuid7();
+            }
+            $article->forceFill([
+                'source_snapshot' => $article->source_snapshot ?? [
+                    'name' => $source->name, 'url' => $source->url, 'feed_url' => $source->feed_url,
+                    'uuid' => Uuid::uuid5(Uuid::NAMESPACE_URL, 'vietfeed:source:'.$source->feed_url)->toString(),
+                ],
+                'category_snapshot' => $article->category_snapshot ?? [
+                    'slug' => $category->slug, 'name' => $category->name,
+                    'uuid' => Uuid::uuid5(Uuid::NAMESPACE_URL, 'vietfeed:category:'.$category->slug)->toString(),
+                ],
+                'story_id' => $story->id, 'story_key' => $story->story_key,
+            ])->save();
+            $event = $this->append($story, $article);
+            $story = Story::findOrFail($story->id);
+            $this->pipeline->publish($event);
+        }
+
+        return $story;
+    }
+
+    /** Commit one attachment to the Story document and return its event. */
+    private function append(Story $story, Article $article): array
+    {
         $ids = [...$story->article_ids, $article->id];
         $evidence = Article::whereIn('_id', $ids)->get();
         $version = $story->version + 1;
@@ -135,7 +182,7 @@ final class ContentCatalog
                 [
                     '$push' => ['article_ids' => $article->id, 'events' => $event],
                     '$inc' => ['version' => 1],
-                    '$set' => $counts + ['processing.timeline.state' => 'pending', 'processing.graph.state' => 'pending'],
+                    '$set' => $counts + ['updated_at' => new UTCDateTime(now()), 'processing.timeline.state' => 'pending', 'processing.graph.state' => 'pending'],
                 ],
             );
             if ($result->getModifiedCount() !== 1) {
