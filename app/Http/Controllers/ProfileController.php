@@ -463,6 +463,6 @@ class ProfileController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return Redirect::to('/')->with('success', 'Đã lên lịch xóa tài khoản. Bạn có thể khôi phục trong '.AccountLifecycle::recoveryDays().' ngày bằng cách đăng nhập lại.');
+        return Redirect::to('/')->with('success', 'Đã lên lịch xóa tài khoản. Bạn có thể khôi phục trong '.AccountLifecycle::recoveryDays().' ngày bằng cách đăng nhập lại.')->with('flash_stays', true);
     }
 }

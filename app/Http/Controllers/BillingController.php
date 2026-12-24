@@ -84,6 +84,7 @@ class BillingController extends Controller
     public function success(): RedirectResponse
     {
         return redirect()->route('profile.reading-pass')
-            ->with('success', __('Cảm ơn bạn! Thanh toán đã thành công, gói Pro sẽ được kích hoạt trong giây lát.'));
+            ->with('success', __('Cảm ơn bạn! Thanh toán đã thành công, gói Pro sẽ được kích hoạt trong giây lát.'))
+            ->with('flash_stays', true);
     }
 }

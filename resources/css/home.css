@@ -1441,6 +1441,7 @@ html.js .vf-media.img-err img {
 
 /* ── Article Comments ───────────────────────────────────────────────── */
 .vf-article-comments {
+    scroll-margin-top: var(--bar-h); /* the page lands here after a comment is posted */
     min-width: 0;
     padding-top: 28px;
     border-top: 1px solid var(--border);

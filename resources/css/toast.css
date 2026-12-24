@@ -1,0 +1,48 @@
+/* Toasts (resources/js/toast.js): clippings from the morning paper. They are paper in both themes. */
+#toast-container { position: fixed; right: 24px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 9999; width: 380px; max-width: calc(100vw - 32px); height: 0; }
+/* Keeps the pointer inside while it crosses the gaps between fanned clippings. */
+#toast-container::before { content: ""; position: absolute; inset: auto 0 0; height: var(--fan, 0); }
+body:has(.vf-look-btn:not([hidden])) #toast-container { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+body:has(.vf-install.is-on) #toast-container { bottom: calc(180px + env(safe-area-inset-bottom, 0px)); }
+body:has(.vf-install.is-on):has(.vf-look-btn:not([hidden])) #toast-container { bottom: calc(250px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 575.98px) { #toast-container { right: 16px; } }
+
+.vf-toast {
+    --paper: #F1EBDC; --pen: #C81F31;
+    position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 14px; min-height: 88px; padding: 14px 8px 20px 20px;
+    color: #1A1A1F; filter: drop-shadow(0 0 .6px #0009) drop-shadow(0 12px 16px #0005);
+    transform: translateY(var(--y, 0)) scale(var(--s, 1)); transform-origin: 50% 0; opacity: var(--o, 1); cursor: pointer;
+    transition: transform .4s ease, translate .4s ease, opacity .4s ease, height .4s ease;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.vf-toast::before {
+    content: ""; position: absolute; inset: 0; background: var(--paper);
+    clip-path: polygon(0 0, 100% 0, 100% 92%, 97% 95%, 94% 92%, 91% 96%, 88% 93%, 84% 97%, 81% 93%, 77% 96%, 73% 92%, 70% 95%, 66% 93%, 62% 98%, 58% 94%, 55% 96%, 51% 92%, 47% 95%, 44% 93%, 40% 97%, 36% 94%, 32% 96%, 29% 92%, 25% 95%, 21% 93%, 17% 98%, 13% 94%, 10% 96%, 6% 92%, 3% 95%, 0 93%);
+}
+.vf-toast[inert]::before { filter: brightness(.93); }
+#toast-container:not(.is-fanned) .vf-toast[inert]:not(.is-out, .is-swiped) > * { opacity: 0; }
+@starting-style { .vf-toast { transform: translateY(calc(100% + 40px)); opacity: 0; } }
+.vf-toast.is-out { transform: translateY(calc(100% + 40px)); opacity: 0; }
+.vf-toast.is-swiped { transform: translateX(120%); opacity: 0; }
+
+.vf-toast > * { transition: opacity .2s ease; }
+.vf-toast p { position: relative; flex: 1; min-width: 0; margin: 0; font: 700 17px/1.3 var(--vf-serif); overflow-wrap: anywhere; }
+.vf-toast__photo { position: relative; flex: none; width: 78px; height: 58px; overflow: hidden; mix-blend-mode: multiply; }
+.vf-toast__photo img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.15); }
+.vf-toast__photo::after { content: ""; position: absolute; inset: 0; background: radial-gradient(var(--paper) 28%, #0000 32%) 0 0 / 3px 3px; }
+
+.vf-toast button { position: relative; flex: none; min-height: 44px; padding: 0 16px; border: 0; background: none; color: #B01A2B; font: 700 16px/1.25 var(--vf-serif); white-space: nowrap; }
+.vf-toast button:focus-visible { outline: 0; }
+/* The red pencil circles the word, the way a reader marks a story in the paper. */
+.vf-toast button svg { position: absolute; inset: 0; width: 100%; height: 100%; margin: auto; overflow: visible; fill: none; stroke: var(--pen); stroke-width: 1.9; stroke-linecap: round; pointer-events: none; }
+.vf-toast button path { stroke-dasharray: 1 3; stroke-dashoffset: 1.1; transition: stroke-dashoffset .2s ease; }
+.vf-toast button:focus-visible path { stroke-dashoffset: 0; }
+@media (hover: hover) { .vf-toast:hover button path { stroke-dashoffset: 0; transition: stroke-dashoffset .62s cubic-bezier(.16, 1, .3, 1) .06s; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .vf-toast { transition-property: opacity; }
+    .vf-toast button path { transition: none !important; }
+    .vf-toast:is(.is-out, .is-swiped) { transform: translateY(var(--y, 0)) scale(var(--s, 1)); }
+    @starting-style { .vf-toast { transform: none; } }
+}
+@media print { #toast-container { display: none; } }

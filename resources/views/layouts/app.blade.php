@@ -77,15 +77,7 @@
 
 {{-- Flash Messages --}}
 @if(session('success'))
-<div class="container-xl mt-3">
-    <div class="alert alert-dismissible d-flex align-items-center gap-2 mb-0"
-         style="background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);color:#22c55e;border-radius:10px"
-         role="alert">
-        <i class="bi bi-check-circle-fill"></i>
-        <span>{{ session('success') }}</span>
-        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" style="opacity:.6"></button>
-    </div>
-</div>
+<p id="vf-flash" hidden{{ session('flash_stays') ? ' data-stays' : '' }}>{{ __(session('success')) }}</p>
 @endif
 @if(session('error'))
 <div class="container-xl mt-3">
@@ -93,7 +85,7 @@
          style="background:rgba(230,57,70,.12);border:1px solid rgba(230,57,70,.3);color:var(--accent);border-radius:10px"
          role="alert">
         <i class="bi bi-exclamation-circle-fill"></i>
-        <span>{{ session('error') }}</span>
+        <span>{{ __(session('error')) }}</span>
         <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" style="opacity:.6"></button>
     </div>
 </div>
@@ -218,7 +210,9 @@ $vfI18n = [
     'Lưu bài viết' => __('Lưu bài viết'),
     'Bỏ lưu' => __('Bỏ lưu'),
     'Đã lưu bài viết' => __('Đã lưu bài viết'),
-    'Đã bỏ lưu bài viết' => __('Đã bỏ lưu bài viết'),
+    'Chưa lưu được bài này.' => __('Chưa lưu được bài này.'),
+    'Chưa bỏ lưu được bài này.' => __('Chưa bỏ lưu được bài này.'),
+    'Đóng' => __('Đóng'),
     'Không thể Boost bài viết lúc này' => __('Không thể Boost bài viết lúc này'),
     'Không có kết quả cho ":query"' => __('Không có kết quả cho ":query"'),
     'Xem tất cả kết quả →' => __('Xem tất cả kết quả →'),

@@ -388,6 +388,8 @@ class ProfileTest extends TestCase
         $this->assertGuest();
         // Gate 9.7b: deletion is a recoverable request; the document goes at purge time.
         $this->assertSame('pending', $user->fresh()->deletion['state']);
+        // How to get the account back must not vanish with the toast's timer.
+        $this->get('/')->assertSee('<p id="vf-flash" hidden data-stays>', false);
     }
 
     public function test_correct_password_must_be_provided_to_delete_account(): void

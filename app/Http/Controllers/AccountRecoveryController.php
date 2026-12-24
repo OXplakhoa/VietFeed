@@ -24,6 +24,6 @@ class AccountRecoveryController extends Controller
         $lifecycle->recover((string) $request->user()->id);
         $request->session()->forget(AccountLifecycle::SESSION_KEY);
 
-        return redirect()->route('home')->with('success', 'Đã khôi phục tài khoản. Nếu bạn từng dùng VietFeed Pro, hãy đăng ký lại.');
+        return redirect()->route('home')->with('success', 'Đã khôi phục tài khoản. Nếu bạn từng dùng VietFeed Pro, hãy đăng ký lại.')->with('flash_stays', true);
     }
 }

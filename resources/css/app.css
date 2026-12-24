@@ -4,6 +4,7 @@
 @import './highlight-lookup.css';
 @import './share-panel.css';
 @import './article-reading.css';
+@import './toast.css';
 
 /* ═══ VietFeed Design System ════════════════════════════════════════════ */
 
@@ -1037,21 +1038,6 @@ body.vf-page-ready .hero-grid .article-hero-sm:nth-child(5) { animation-delay: .
     transition: color 0.2s;
 }
 .ls-see-all:hover { color: var(--accent); }
-
-/* ── Toast ────────────────────────────────────────────────────── */
-#toast-container { position: fixed; top: calc(72px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; z-index: 9999; display: flex; justify-content: center; pointer-events: none; }
-.vf-toast {
-    display: flex; align-items: center; gap: 10px; max-width: 460px; min-height: 44px; padding: 8px 18px;
-    border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.22); font-size: 0.9rem; line-height: 1.45; pointer-events: auto;
-    transition: opacity 0.2s cubic-bezier(0.16,1,0.3,1), transform 0.2s cubic-bezier(0.16,1,0.3,1);
-}
-.vf-toast.is-out { opacity: 0; transform: translateY(-6px); }
-@starting-style { .vf-toast { opacity: 0; transform: translateY(-6px); } }
-.vf-toast .bi { flex: none; font-size: 1.05rem; line-height: 1; }
-.vf-toast.error .bi { color: var(--accent); }
-.vf-toast button { flex: none; min-height: 36px; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .vf-toast { transform: none !important; } }
 
 /* ── Buttons ──────────────────────────────────────────────────── */
 .btn-accent {

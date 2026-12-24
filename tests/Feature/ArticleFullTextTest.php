@@ -512,7 +512,8 @@ HTML;
             ->assertSee('<span class="vf-key">22h ngày 23-12</span>', false)
             ->assertSee('&lt;b&gt;', false)
             ->assertSee('vf-article-body--cap')
-            ->assertSee('data-read="font"', false);
+            ->assertSee('data-read="font"', false)
+            ->assertSee('data-read-switch="wide"', false);
 
         $japanese = $this->createArticle('https://www.jiji.com/jc/1', '大雨のニュース', '概要', 'Jiji', Edition::NHAT_BAN);
         ArticleText::create(['_id' => (string) $japanese->getKey(), 'paragraphs' => [str_repeat('東京で大雨が降りました。', 20)], 'status' => ArticleText::STATUS_READY]);

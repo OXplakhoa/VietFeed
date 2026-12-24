@@ -42,7 +42,7 @@ class CommentController extends Controller
             'body' => $request->body,
         ]);
 
-        return back()->with('success', 'Bình luận đã được đăng.');
+        return back()->withFragment('binh-luan')->with('success', 'Bình luận đã được đăng.');
     }
 
     public function update(Request $request, Comment $comment)
@@ -60,7 +60,7 @@ class CommentController extends Controller
 
         $comment->update(['body' => $request->body]);
 
-        return back()->with('success', 'Bình luận đã được cập nhật.');
+        return back()->withFragment('binh-luan')->with('success', 'Bình luận đã được cập nhật.');
     }
 
     public function destroy(Comment $comment)
@@ -72,6 +72,6 @@ class CommentController extends Controller
 
         $comment->delete();
 
-        return back()->with('success', 'Bình luận đã được xóa.');
+        return back()->withFragment('binh-luan')->with('success', 'Bình luận đã được xóa.');
     }
 }
