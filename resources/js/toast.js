@@ -27,7 +27,7 @@ function layout() {
 }
 
 function start(toast) {
-    if (toast.timer || fanned || document.hidden) return;
+    if (toast.timer || fanned || document.hidden || toast.left === Infinity) return;
     toast.since = performance.now();
     toast.timer = setTimeout(() => remove(toast), toast.left);
 }
@@ -59,6 +59,7 @@ function swipe(toast, act) {
     const { el } = toast;
     let from = null;
     let by = [0, 0];
+    const settle = () => { from = null; el.style.transition = ''; el.style.translate = ''; };
     el.addEventListener('pointerdown', (e) => {
         if (from || e.button) return;
         from = [e.clientX, e.clientY, e.timeStamp];
@@ -67,8 +68,14 @@ function swipe(toast, act) {
     });
     el.addEventListener('pointermove', (e) => {
         if (!from) return;
+        if (!e.buttons) { settle(); return; } // let go outside the clipping
         const x = e.clientX - from[0];
         const y = e.clientY - from[1];
+        if (!el.hasPointerCapture(e.pointerId)) {
+            // Pressed on the button: once it moves it is a swipe, and the button no longer gets a click.
+            if (Math.hypot(x, y) < 4) return;
+            el.setPointerCapture(e.pointerId);
+        }
         const drag = (n) => (n < 0 ? -2 * Math.sqrt(-n) : n); // away from the corner it resists
         by = Math.abs(x) > Math.abs(y) ? [drag(x), 0] : [0, drag(y)];
         el.style.transition = 'none';
@@ -79,10 +86,8 @@ function swipe(toast, act) {
         const far = Math.max(...by);
         const speed = far / Math.max(1, e.timeStamp - from[2]);
         const still = Math.abs(by[0]) + Math.abs(by[1]) < 4;
-        from = null;
-        el.style.transition = '';
-        if (!still && (far > 45 || (far > 8 && speed > 0.11))) { remove(toast, by[0] > 0); return; }
-        el.style.translate = '';
+        if (!still && (far > 45 || (far > 8 && speed > 0.11))) { from = null; remove(toast, by[0] > 0); return; }
+        settle();
         // The whole clipping is the button; the button itself answers to its own click, keyboard included.
         if (still && e.type === 'pointerup' && !e.target.closest('button')) act();
     };
@@ -104,7 +109,7 @@ function listen() {
 
 /**
  * `action` is what a press on the clipping does: { label, run }. Without one a press closes it.
- * `image` is printed on the clipping in halftone.
+ * `image` is printed on the clipping in halftone. `duration: Infinity` keeps it until it is closed.
  */
 export function showToast(message, { type = 'success', action = null, image = null, duration = 5000, closeLabel = 'Đóng' } = {}) {
     if (!box) {

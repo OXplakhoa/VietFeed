@@ -495,7 +495,13 @@ function initBookmarkToggle() {
     };
 
     const send = async (id, save, btn) => {
-        const undo = () => { save.wanted = save.saved; paint(id, save.saved); };
+        // Back to what the server has. True when that is not what the reader wants, so they need to be told.
+        const undo = () => {
+            const missed = save.wanted !== save.saved;
+            save.wanted = save.saved;
+            paint(id, save.saved);
+            return missed;
+        };
         save.busy = true;
         try {
             const res = await fetch('/bookmarks/toggle', {
@@ -510,14 +516,20 @@ function initBookmarkToggle() {
 
             if (res.status === 401) { undo(); window.location.href = '/login'; return; }
 
+            // A banned or closing account is sent to the page that says why.
+            if (res.redirected) { undo(); window.location.href = res.url; return; }
+
             const data = await res.json().catch(() => ({}));
             if (res.status === 403 && data.verify_required) { undo(); showVerifyToast(); return; }
-            if (!res.ok) { undo(); showToast(data.message || t('Có lỗi xảy ra, vui lòng thử lại'), 'error'); return; }
+            if (!res.ok || !['added', 'removed'].includes(data.action)) {
+                if (undo()) showToast(data.message || t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
+                return;
+            }
 
             save.saved = data.action === 'added';
         } catch {
             const wanted = save.wanted;
-            undo();
+            if (!undo()) return;
             const photo = btn.closest('article')?.querySelector('.vf-media img, img');
             showToast(wanted ? t('Chưa lưu được bài này.') : t('Chưa bỏ lưu được bài này.'), 'error', {
                 image: photo?.currentSrc || photo?.src || null,
@@ -873,7 +885,10 @@ function showToast(message, type = 'success', { action = null, image = null, dur
 
 function initFlashToast() {
     const flash = document.getElementById('vf-flash');
-    if (flash) showToast(flash.textContent.trim());
+    if (!flash) return;
+    const message = flash.textContent.trim();
+    // Long enough to read; what the reader must not miss stays until they close it.
+    showToast(message, 'success', { duration: 'stays' in flash.dataset ? Infinity : Math.max(5000, message.length * 80) });
 }
 
 window.showToast = showToast;

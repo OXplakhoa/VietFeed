@@ -146,6 +146,7 @@ export function initArticleReading() {
         // Single letters, so never while someone is typing or a dialog is in front.
         if (!big.matches || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
         if (e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog, [role="dialog"]')) return;
+        if (document.querySelector('.vf-modal-backdrop.open')) return;
         const key = e.key.toLowerCase();
         if (key === 'a') { const value = !isOpen(); open(value); pinned = value; return; }
         const button = KEYS[key] && panel.querySelector(`[data-read-switch="${KEYS[key]}"]`);

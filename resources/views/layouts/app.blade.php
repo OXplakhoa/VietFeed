@@ -77,7 +77,7 @@
 
 {{-- Flash Messages --}}
 @if(session('success'))
-<p id="vf-flash" hidden>{{ __(session('success')) }}</p>
+<p id="vf-flash" hidden{{ session('flash_stays') ? ' data-stays' : '' }}>{{ __(session('success')) }}</p>
 @endif
 @if(session('error'))
 <div class="container-xl mt-3">

@@ -179,9 +179,14 @@ export function initBronzeDrum() {
         canvas.height = h * scale;
         x.setTransform(scale, 0, 0, scale, 0, 0);
         const focus = root.getAttribute('data-read-wide');
+        const top = window.scrollY;
         root.removeAttribute('data-read-wide');
         const box = main.getBoundingClientRect();
-        if (focus) root.setAttribute('data-read-wide', focus);
+        if (focus) {
+            root.setAttribute('data-read-wide', focus);
+            // The normal layout can be shorter, which pulls a reader near the end upwards.
+            if (window.scrollY !== top) window.scrollTo({ top, behavior: 'instant' });
+        }
         left = box.left - 26;
         right = box.right + 26;
         edgeL = 0;
