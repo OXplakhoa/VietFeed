@@ -74,7 +74,13 @@
                         <span class="vf-rt">{{ __(':n phút đọc', ['n' => $article->reading_time]) }}</span>
                     @endif
                     <span aria-hidden="true">&#8201;&middot;&#8201;</span>
-                    <span>{{ trans_choice(':n lượt lưu', $article->bookmarks_count, ['n' => $article->bookmarks_count]) }}</span>
+                    {{-- Both numbers are there, so the count can turn the moment the reader saves. --}}
+                    @php $vfSaves = max(0, $article->bookmarks_count - ($isBookmarked ? 1 : 0)); @endphp
+                    <span class="vf-saves" data-article-id="{{ $article->id }}">
+                        @foreach([$vfSaves, $vfSaves + 1] as $n)
+                            <span @if($n === $vfSaves ? $isBookmarked : ! $isBookmarked) aria-hidden="true" @endif>{{ trans_choice(':n lượt lưu', $n, ['n' => $n]) }}</span>
+                        @endforeach
+                    </span>
                     <span aria-hidden="true">&#8201;&middot;&#8201;</span>
                     <span><span class="boost-count">{{ $article->boosts_count }}</span> Boost</span>
                     @if(isset($readingPassAllowance) && $readingPassAllowance['limit'] !== -1)
@@ -83,13 +89,14 @@
                     @endif
                     <div class="vf-article-quick">
                         <button type="button" class="vf-article-quick__aa" data-read-open aria-expanded="false" aria-controls="vf-read" aria-label="{{ __('Tùy chỉnh') }}"><span aria-hidden="true">Aa</span></button>
+                        <button type="button" class="vf-article-quick__wide" data-read-switch="wide" role="switch" aria-checked="false" title="{{ __('Đọc tập trung') }} (F)" aria-label="{{ __('Đọc tập trung') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="vf-wide-out" d="M9 7 4 12l5 5M15 7l5 5-5 5M4.500 12h15"/><path class="vf-wide-in" d="M4 7l5 5-5 5M20 7l-5 5 5 5M2.500 12H9M15 12h6.500"/></svg></button>
                         <button type="button"
                                 class="bookmark-btn {{ $isBookmarked ? 'active' : '' }}"
                                 data-article-id="{{ $article->id }}"
                                 title="{{ $isBookmarked ? __('Bỏ lưu') : __('Lưu bài viết') }}"
                                 aria-pressed="{{ $isBookmarked ? 'true' : 'false' }}"
                                 aria-label="{{ $isBookmarked ? __('Bỏ lưu bài viết') : __('Lưu bài viết') }}">
-                            <i class="bi {{ $isBookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}" aria-hidden="true"></i>
+                            <svg class="vf-mark" viewBox="0 0 24 24" aria-hidden="true"><path class="vf-mark__ink" d="M6.500 4h11v16l-5.500-4-5.500 4z"/><path class="vf-mark__line" d="M6.500 4h11v16l-5.500-4-5.500 4z"/><path class="vf-mark__pencil" pathLength="1" d="M12 16l-5.500 4V4h11v16L12 16"/><path class="vf-mark__check" pathLength="1" d="M9.200 10.200l2.100 2.100 3.700-4.100"/></svg>
                         </button>
                         @if($canAccessArticle)
                             <button type="button" data-share-open aria-haspopup="dialog" title="{{ __('Chia sẻ') }}" aria-label="{{ __('Chia sẻ') }}"><i class="bi bi-share" aria-hidden="true"></i></button>
@@ -390,7 +397,7 @@
 
             {{-- 3. Comments Section --}}
             @if($canAccessArticle)
-                <section class="vf-article-comments" aria-label="{{ __('Bình luận') }}">
+                <section class="vf-article-comments" id="binh-luan" aria-label="{{ __('Bình luận') }}">
                     <div class="section-header">
                         <h2>{{ __('Bình luận (:n)', ['n' => $article->comments->count()]) }}</h2>
                     </div>

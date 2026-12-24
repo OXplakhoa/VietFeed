@@ -1,5 +1,5 @@
 /* The article page: text, reading options and the drum (article-reading.js, bronze-drum.js) */
-:root { --vf-read-size: 1.3125rem; --vf-read-gap: 1.56; --vf-read-font: 'Faustina', Georgia, serif; --vf-spring: cubic-bezier(.3, 1.32, .45, 1); }
+:root { --vf-read-zoom: 1; --vf-read-size: 1.3125rem; --vf-read-gap: 1.56; --vf-read-font: 'Faustina', Georgia, serif; --vf-spring: cubic-bezier(.3, 1.32, .45, 1); }
 [data-read-size="s"] { --vf-read-size: 1.1875rem; }
 [data-read-size="l"] { --vf-read-size: 1.5rem; }
 [data-read-gap="s"] { --vf-read-gap: 1.42; }
@@ -10,29 +10,53 @@
 @media (max-width: 1199.98px) { .vf-drum { display: none; } }
 
 /* ── Text ── */
-.vf-article-main .vf-article-body { font-family: var(--vf-read-font); font-size: var(--vf-read-size); line-height: var(--vf-read-gap); }
+.vf-article-main .vf-article-body { font-family: var(--vf-read-font); font-size: calc(var(--vf-read-size) * var(--vf-read-zoom)); line-height: var(--vf-read-gap); }
 /* Be Vietnam Pro looks larger than Faustina at the same size. */
-[data-read-font="sans"] .vf-article-main .vf-article-body { font-family: var(--vf-sans); font-size: calc(var(--vf-read-size) * .86); line-height: calc(var(--vf-read-gap) + .12); }
-.vf-article-main .vf-article-body:lang(ja) { font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif; font-size: calc(var(--vf-read-size) * .84); line-height: calc(var(--vf-read-gap) + .4); }
+[data-read-font="sans"] .vf-article-main .vf-article-body { font-family: var(--vf-sans); font-size: calc(var(--vf-read-size) * var(--vf-read-zoom) * .86); line-height: calc(var(--vf-read-gap) + .12); }
+.vf-article-main .vf-article-body:lang(ja) { font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif; font-size: calc(var(--vf-read-size) * var(--vf-read-zoom) * .84); line-height: calc(var(--vf-read-gap) + .4); }
 .vf-article-body--cap p:first-child { display: flow-root; }
 .vf-article-body--cap p:first-child::first-letter { float: left; margin: .075em .08em 0 0; font: 800 calc((var(--vf-read-gap) * 2 + .68) * 1em / .708)/.72 var(--vf-serif); color: var(--accent); }
 
-/* Times, places and figures: the line is drawn when the reader gets there. */
-.vf-key { background: linear-gradient(var(--accent), var(--accent)) 0 94% / 100% 2px no-repeat; transition: background-size .7s var(--ease); }
-.js .vf-article-body p:not(.is-read) .vf-key { background-size: 0 2px; }
+/* Times, places and figures: a wave is drawn under them when the reader gets there.
+   The wave itself never moves. A cover in the page's colour lies over it and is pulled away to the right. */
+:root { --vf-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 5'%3E%3Cpath fill='none' stroke='%23F0525E' stroke-width='1.5' d='M-4 2.5Q0 5.7 4 2.5T12 2.5 20 2.5'/%3E%3C/svg%3E"); }
+[data-theme="light"] { --vf-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 5'%3E%3Cpath fill='none' stroke='%23C81F31' stroke-width='1.5' d='M-4 2.5Q0 5.7 4 2.5T12 2.5 20 2.5'/%3E%3C/svg%3E"); }
+.vf-key { padding-bottom: .12em; background: linear-gradient(var(--bg), var(--bg)) right -2px bottom -1px / 0 calc(100% + 2px) no-repeat, var(--vf-wave) 0 100% / 16px 5px repeat-x; transition: background-size .75s var(--ease); }
+.js .vf-article-body p:not(.is-read) .vf-key { background-size: calc(100% + 4px) calc(100% + 2px), 16px 5px; }
 .vf-article-main .vf-article-body p { transition: opacity .35s var(--ease); }
 [data-read-focus="on"] .vf-article-main .vf-article-body p:not(.is-current) { opacity: .28; }
 
 /* ── Quick buttons beside the meta line ── */
 .vf-article-quick { display: flex; margin-left: auto; }
-.vf-article-quick button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); font-size: 1.15rem; transition: background-color .18s var(--ease), color .18s var(--ease), transform .18s var(--ease); }
+.vf-article-quick button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); font-size: 1.15rem; transition: color .18s var(--ease), transform .18s var(--ease); }
 .vf-article-quick button.active { color: var(--accent); }
 .vf-article-quick button:active { transform: scale(.94); }
 .vf-article-quick button:focus-visible, .vf-read button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .vf-article-quick .vf-article-quick__aa { font: 600 1.2rem/1 'Faustina', Georgia, serif; }
-@media (hover: hover) and (pointer: fine) { .vf-article-quick button:hover { background: var(--text); color: var(--bg); } }
+@media (hover: hover) and (pointer: fine) { .vf-article-quick button:not(.active):hover { color: var(--text); } }
 @media (max-width: 575.98px) { .vf-article-quick { width: 100%; margin: 4px 0 -8px -11px; } }
+.vf-article-quick svg { width: 21px; height: 21px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.vf-wide-in, [data-read-wide="on"] .vf-wide-out { display: none; }
+[data-read-wide="on"] .vf-wide-in { display: inline; }
 .vf-article-meta { padding-bottom: 12px; }
+
+/* Save: the pencil traces the bookmark under the pointer; a press inks it and writes a tick inside. The icon itself never moves. */
+.vf-article-quick .bookmark-btn:is(:hover, .active) { background: none; }
+.vf-article-quick .bookmark-btn:active { transform: none; }
+.vf-mark__ink { fill: var(--accent); stroke: none; opacity: 0; transition: opacity .3s ease; }
+.vf-mark__line { transition: stroke .3s ease .08s; }
+.vf-mark__pencil, .vf-mark__check { stroke-dasharray: 1 3; stroke-dashoffset: 1.1; }
+.vf-mark__pencil { stroke: var(--accent); stroke-width: 1.9; transition: stroke-dashoffset .24s ease; }
+.vf-mark__check { stroke: var(--bg); stroke-width: 1.8; transition: stroke-dashoffset .16s ease; }
+.bookmark-btn.active .vf-mark__ink { opacity: 1; }
+.bookmark-btn.active .vf-mark__line { stroke: var(--accent); }
+.bookmark-btn.active .vf-mark__check { stroke-dashoffset: 0; transition: stroke-dashoffset .42s var(--ease) .18s; }
+@media (hover: hover) and (pointer: fine) { .bookmark-btn:not(.active):hover .vf-mark__pencil { stroke-dashoffset: 0; transition: stroke-dashoffset .7s var(--ease); } }
+
+.vf-saves { display: inline-grid; overflow: hidden; vertical-align: bottom; }
+.vf-saves > span { grid-area: 1 / 1; transition: transform .46s var(--ease), opacity .3s ease; }
+.vf-saves > [aria-hidden] { opacity: 0; transform: translateY(100%); }
+.vf-saves > [aria-hidden]:first-child { transform: translateY(-100%); }
 
 /* ── Reading options ── */
 .vf-read { font: 400 13px/1.4 var(--vf-sans); color: var(--text); }
@@ -60,12 +84,41 @@
 .vf-read__switch:active i::after { width: calc(var(--k) + 5px); }
 .vf-read__switch[aria-checked="true"]:active i::after { left: calc(var(--w) - var(--k) - 7px); }
 
+.vf-read kbd { display: none; }
+
 @media (min-width: 1200px) {
-    .vf-read-col { grid-column: 1; grid-row: 1 / span 2; align-self: start; position: sticky; top: calc(var(--bar-h) + 24px); }
+    /* Closed, only the "Aa" tab shows on the screen's edge; the rest is clipped away. */
+    .vf-read-col { position: absolute; }
+    .vf-read { position: fixed; left: 0; top: 50%; z-index: 1010; width: 268px; transform: translateY(-50%); filter: drop-shadow(0 0 .7px color-mix(in srgb, var(--text) 40%, transparent)) drop-shadow(0 10px 22px #0003); pointer-events: none; font-size: 14px; }
+    .vf-read__face { position: relative; padding: 20px 20px 12px 22px; background: var(--surface); clip-path: inset(calc(50% - 40px) calc(100% - 38px) calc(50% - 40px) 0 round 0 12px 12px 0); transition: clip-path .3s var(--ease); pointer-events: auto; }
+    .vf-read.is-open .vf-read__face { clip-path: inset(0 round 0 16px 16px 0); transition-duration: .44s; }
+    .vf-read .vf-read__tab { position: absolute; left: 0; top: calc(50% - 40px); width: 38px; height: 80px; color: var(--text); font: 600 18px/1 'Faustina', Georgia, serif; transition: opacity .16s .1s; }
+    .vf-read .vf-read__tab:focus-visible { outline-offset: -4px; }
+    .vf-read.is-open .vf-read__tab { opacity: 0; pointer-events: none; transition-delay: 0s; }
+    .vf-read__body { opacity: 0; visibility: hidden; transform: translateX(-10px); transition: opacity .14s, transform .3s var(--ease), visibility 0s .14s; }
+    .vf-read.is-open .vf-read__body { opacity: 1; visibility: visible; transform: none; transition: opacity .26s .08s, transform .44s var(--ease); }
+    .vf-read__head h2 { font-size: 15px; }
+    .vf-read__group button { min-height: 36px; }
+    .vf-read .vf-read__switch { min-height: 40px; font-size: 14px; }
+    .vf-read .vf-read__switch span { flex: 1; }
+    .vf-read__switch i { --w: 40px; --k: 20px; }
+    .vf-read kbd { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 5px; background: color-mix(in srgb, var(--text) 9%, var(--surface)); color: var(--text-muted); font: 500 12px/1 var(--vf-sans); }
     .vf-read__done, .vf-article-quick__aa { display: none !important; }
+
+    /* Focus mode: the picture takes the width, the text keeps a readable line. */
+    [data-read-wide="on"] { --vf-read-zoom: 1.18; --vf-wide: min(1200px, calc(100vw - 180px)); --vf-wide-pad: max(0px, calc((var(--vf-wide) - 860px) / 2)); }
+    [data-read-wide="on"] .container-xl:has(> .vf-article-layout) { max-width: none; }
+    [data-read-wide="on"] .vf-article-layout { grid-template-columns: minmax(0, var(--vf-wide)); justify-content: center; }
+    [data-read-wide="on"] .vf-article-side { display: none; }
+    [data-read-wide="on"] :is(.vf-article-main, .vf-article-comments) { grid-column: 1; padding-inline: var(--vf-wide-pad); }
+    [data-read-wide="on"] .vf-article-figure { margin-inline: calc(var(--vf-wide-pad) * -1); }
+    [data-read-wide="on"] .vf-article-hero-media { max-height: 78vh; }
+    [data-read-wide="on"] .vf-article-figure figcaption { padding-inline: var(--vf-wide-pad); }
+    [data-read-wide="on"] .vf-article-title { font-size: 3.3rem; }
 }
 @media (max-width: 1199.98px) {
     .vf-read-col { position: absolute; }
+    .vf-read__tab, .vf-article-quick__wide, .vf-read .vf-read__switch--wide { display: none !important; }
     .vf-read { position: fixed; inset: auto 0 0; z-index: 1050; max-width: 480px; margin-inline: auto; padding: 8px 22px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 20px 20px 0 0; background: var(--surface); box-shadow: 0 0 0 1px var(--border), 0 -10px 40px #0003; font-size: 15px; transform: translateY(105%); visibility: hidden; transition: transform .4s var(--ease), visibility 0s .4s; }
     .vf-read.is-open { transform: none; visibility: visible; transition-delay: 0s; }
     .vf-read__head h2 { font-size: 16px; }
@@ -78,7 +131,7 @@
     .vf-read .vf-read__switch--motion { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .vf-key, .vf-read, .vf-read *, .vf-read *::before, .vf-read *::after { transition: none !important; }
+    .vf-key, .vf-mark *, .vf-saves > span, .vf-read, .vf-read *, .vf-read *::before, .vf-read *::after { transition: none !important; }
     .vf-read .vf-read__switch--motion { display: none; }
 }
 @media print { .vf-drum, .vf-read-col, .vf-article-quick { display: none; } }

@@ -3,6 +3,7 @@ import { initBronzeDrum } from './bronze-drum';
 import { initHighlightLookup } from './highlight-lookup';
 import { initRelatedStories } from './related-stories';
 import { initSharePanel } from './share-panel';
+import { showToast as clip } from './toast';
 
 const t = (key, params = {}) => {
     let str = (window.VF_I18N || {})[key] ?? key;
@@ -49,6 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initStudyLookup();
     initHighlightLookup();
     initSharePanel();
+    initFlashToast();
     initArticleReading();
     initBronzeDrum();
 
@@ -463,14 +465,38 @@ function initMediaFade(root = document) {
 // ── Bookmark Toggle (AJAX) ─────────────────────────────────────
 function initBookmarkToggle() {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
+    const saves = new Map(); // article id -> { saved: on the server, wanted: by the reader, busy }
 
-    document.addEventListener('click', async (e) => {
-        const btn = e.target.closest('.bookmark-btn');
-        if (!btn) return;
-        e.preventDefault();
-        const articleId = btn.dataset.articleId;
-        if (!articleId) return;
+    const paint = (id, added) => {
+        document.querySelectorAll(`.bookmark-btn[data-article-id="${id}"]`).forEach((btn) => {
+            btn.classList.toggle('active', added);
+            btn.setAttribute('aria-pressed', String(added));
+            btn.setAttribute('aria-label', added ? t('Bỏ lưu bài viết') : t('Lưu bài viết'));
+            if (btn.hasAttribute('title')) btn.title = added ? t('Bỏ lưu') : t('Lưu bài viết');
+            const icon = btn.querySelector('.bi');
+            if (icon) icon.className = added ? 'bi bi-bookmark-fill' : 'bi bi-bookmark';
+            const label = btn.querySelector('.bookmark-label');
+            if (label) {
+                label.textContent = added
+                    ? (btn.dataset.savedLabel || t('Đã lưu bài viết'))
+                    : (btn.dataset.unsavedLabel || t('Lưu bài viết'));
+            }
+            if (btn.classList.contains('vf-save')) {
+                btn.classList.remove('is-pop');
+                void btn.offsetWidth;
+                btn.classList.add('is-pop');
+                btn.addEventListener('animationend', () => btn.classList.remove('is-pop'), { once: true });
+            }
+        });
+        // The count turns with the button: it holds the number without this reader and the number with them.
+        document.querySelectorAll(`.vf-saves[data-article-id="${id}"]`).forEach((el) => {
+            [...el.children].forEach((n, i) => (Boolean(i) === added ? n.removeAttribute('aria-hidden') : n.setAttribute('aria-hidden', 'true')));
+        });
+    };
 
+    const send = async (id, save, btn) => {
+        const undo = () => { save.wanted = save.saved; paint(id, save.saved); };
+        save.busy = true;
         try {
             const res = await fetch('/bookmarks/toggle', {
                 method: 'POST',
@@ -479,55 +505,46 @@ function initBookmarkToggle() {
                     'X-CSRF-TOKEN': csrf,
                     'Accept': 'application/json',
                 },
-                body: JSON.stringify({ article_id: articleId }),
+                body: JSON.stringify({ article_id: btn.dataset.articleId }),
             });
 
-            if (res.status === 401) { window.location.href = '/login'; return; }
+            if (res.status === 401) { undo(); window.location.href = '/login'; return; }
 
             const data = await res.json().catch(() => ({}));
+            if (res.status === 403 && data.verify_required) { undo(); showVerifyToast(); return; }
+            if (!res.ok) { undo(); showToast(data.message || t('Có lỗi xảy ra, vui lòng thử lại'), 'error'); return; }
 
-            if (res.status === 403 && data.verify_required) {
-                showVerifyToast();
-                return;
-            }
-
-            if (!res.ok) {
-                showToast(data.message || t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
-                return;
-            }
-
-            const added = data.action === 'added';
-            document.querySelectorAll(`.bookmark-btn[data-article-id="${CSS.escape(String(articleId))}"]`).forEach((targetBtn) => {
-                const icon = targetBtn.querySelector('.bi');
-                targetBtn.classList.toggle('active', added);
-                targetBtn.setAttribute('aria-pressed', added ? 'true' : 'false');
-                targetBtn.setAttribute('aria-label', added ? t('Bỏ lưu bài viết') : t('Lưu bài viết'));
-                if (targetBtn.hasAttribute('title')) {
-                    targetBtn.title = added ? t('Bỏ lưu') : t('Lưu bài viết');
-                }
-                if (icon) {
-                    icon.className = added ? 'bi bi-bookmark-fill' : 'bi bi-bookmark';
-                }
-                const labelEl = targetBtn.querySelector('.bookmark-label');
-                if (labelEl) {
-                    labelEl.textContent = added
-                        ? (targetBtn.dataset.savedLabel || t('Đã lưu bài viết'))
-                        : (targetBtn.dataset.unsavedLabel || t('Lưu bài viết'));
-                }
-                if (targetBtn.classList.contains('vf-save')) {
-                    targetBtn.classList.remove('is-pop');
-                    void targetBtn.offsetWidth;
-                    targetBtn.classList.add('is-pop');
-                    targetBtn.addEventListener('animationend', () => targetBtn.classList.remove('is-pop'), { once: true });
-                }
-                const countEl = targetBtn.querySelector('.bookmark-count');
-                if (countEl && data.count !== undefined) countEl.textContent = data.count;
-            });
-
-            showToast(added ? t('Đã lưu bài viết') : t('Đã bỏ lưu bài viết'), added ? 'success' : 'info');
+            save.saved = data.action === 'added';
         } catch {
-            showToast(t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
+            const wanted = save.wanted;
+            undo();
+            const photo = btn.closest('article')?.querySelector('.vf-media img, img');
+            showToast(wanted ? t('Chưa lưu được bài này.') : t('Chưa bỏ lưu được bài này.'), 'error', {
+                image: photo?.currentSrc || photo?.src || null,
+                action: { label: t('Thử lại'), run: () => { if (save.saved !== wanted) want(btn, wanted); } },
+            });
+        } finally {
+            save.busy = false;
         }
+        // Pressed again while the first request was on its way.
+        if (save.wanted !== save.saved) send(id, save, btn);
+    };
+
+    const want = (btn, wanted) => {
+        const id = CSS.escape(String(btn.dataset.articleId));
+        if (!saves.has(id)) saves.set(id, { saved: btn.classList.contains('active'), wanted: null, busy: false });
+        const save = saves.get(id);
+        save.wanted = wanted;
+        paint(id, wanted);
+        if (!save.busy) send(id, save, btn);
+    };
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.bookmark-btn');
+        if (!btn) return;
+        e.preventDefault();
+        // The button answers at once and is put back if the server refuses.
+        if (btn.dataset.articleId) want(btn, !btn.classList.contains('active'));
     });
 }
 
@@ -849,28 +866,14 @@ function initCommentReplyToggle() {
 }
 
 // ── Toast System ───────────────────────────────────────────────
-/** One quiet line under the navbar. `action` adds a link-style button: { label, run }. */
-function showToast(message, type = 'success', { action = null, duration = 3000 } = {}) {
-    const container = document.getElementById('toast-container');
-    if (!container) return;
-    const icons = { success: 'bi-check-lg', error: 'bi-exclamation-circle', info: 'bi-info-circle' };
-    const el = document.createElement('div');
-    el.className = `vf-toast ${type}`;
-    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
-    el.innerHTML = `<i class="bi ${icons[type] || icons.info}" aria-hidden="true"></i><span>${escHtml(message)}</span>`;
-    const close = () => {
-        el.classList.add('is-out');
-        setTimeout(() => el.remove(), 200);
-    };
-    if (action) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = action.label;
-        button.addEventListener('click', () => { action.run(); close(); });
-        el.append(button);
-    }
-    container.replaceChildren(el); // the newest message is the one that matters
-    setTimeout(close, duration);
+/** Only for what the page cannot answer itself: results after a reload, failures, a step the reader must take. */
+function showToast(message, type = 'success', { action = null, image = null, duration = type === 'error' ? 8000 : 5000 } = {}) {
+    clip(message, { type, action, image, duration, closeLabel: t('Đóng') });
+}
+
+function initFlashToast() {
+    const flash = document.getElementById('vf-flash');
+    if (flash) showToast(flash.textContent.trim());
 }
 
 window.showToast = showToast;

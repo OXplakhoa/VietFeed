@@ -78,7 +78,10 @@ class CommentsMongoTest extends TestCase
     {
         $article = $this->article();
         $author = $this->user();
-        $this->actingAs($author)->post(route('comments.store', $article->slug), ['body' => 'Bình luận gốc'])->assertSessionHas('success');
+        $page = route('articles.show', $article->slug);
+        $this->actingAs($author)->from($page)->post(route('comments.store', $article->slug), ['body' => 'Bình luận gốc'])
+            ->assertRedirect($page.'#binh-luan')->assertSessionHas('success');
+        $this->get($page)->assertSee('id="binh-luan"', false)->assertSee('<p id="vf-flash" hidden>Bình luận đã được đăng.</p>', false);
         $root = Comment::sole();
         $this->actingAs($author)->post(route('comments.store', $article->slug), ['body' => 'Trả lời', 'parent_id' => $root->id])->assertSessionHas('success');
         $reply = Comment::where('body', 'Trả lời')->sole();

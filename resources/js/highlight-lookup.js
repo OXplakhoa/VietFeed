@@ -485,6 +485,7 @@ export function initHighlightLookup() {
         document[listen]('keydown', keys);
         window[listen]('scroll', cover, { passive: true });
         window[listen]('resize', resize);
+        window[listen]('vf:reflow', resize);
     };
     button.addEventListener('click', () => toggle(!on));
 }

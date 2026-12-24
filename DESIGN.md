@@ -43,7 +43,8 @@ look like a typical Vietnamese news portal.
 ## Typography
 - Use only Playfair Display and Be Vietnam Pro, plus Faustina for the text of an article and
   nothing else. Playfair is for display text and headlines
-  at 20px and up; anything smaller is Be Vietnam Pro. *Why: owner found mixed or small fonts
+  at 20px and up; anything smaller is Be Vietnam Pro. One exception, chosen by the owner on
+  2026-12-24: toasts are newspaper clippings set in bold Playfair at 16–17px. *Why: owner found mixed or small fonts
   "thô"; Playfair hairlines plus Vietnamese diacritics look rough when small.* *Check:
   stylelint `font-family` allowlist; Figtree is banned.*
 
@@ -56,6 +57,9 @@ look like a typical Vietnamese news portal.
   transform-based, and fills completely at the end of the article text.
 - The USD/SJC ticker always uses the sparkline sweep (2.5s linear) and the pulsing dot, at
   every breakpoint including 390px. The heartbeat is used nowhere else.
+- A control answers for itself. A toast is only for what the page cannot show: the result of a
+  form after a reload, a failure, or a step the reader must take. *Why: owner, saving an
+  article needs a good button, not a message about it.*
 
 ## Motion and production
 - Verify every UI change at 390px and 1440px. iPhone Safari is a primary target.

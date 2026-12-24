@@ -86,9 +86,11 @@ export function initBronzeDrum() {
     canvas.setAttribute('aria-hidden', 'true');
     const x = canvas.getContext('2d');
     // Text that stands on the drum gets a soft clear patch.
-    const clear = [...document.querySelectorAll('.vf-read, .vf-article-side > *')];
+    const clear = [...document.querySelectorAll('.vf-article-side > *')];
 
     let w = 0; let h = 0; let ink = ''; let light = false; let drum = null; let R = 0;
+    // The drums keep the place they have beside the normal column; focus mode spreads the article over them.
+    let left = 0; let right = 0; let edgeL = 0; let edgeR = 0; let resting = true;
     let frame = 0; let last = 0; let start = 0; let time = 0;
     const moving = () => !calm.matches && root.getAttribute('data-read-motion') !== 'off';
 
@@ -116,8 +118,10 @@ export function initBronzeDrum() {
     const draw = () => {
         x.clearRect(0, 0, w, h);
         const box = main.getBoundingClientRect();
-        const left = box.left - 26;
-        const right = box.right + 26;
+        const ease = calm.matches || !edgeL ? 1 : 0.2;
+        edgeL += (box.left - 26 - edgeL) * ease;
+        edgeR += (box.right + 26 - edgeR) * ease;
+        resting = Math.abs(box.left - 26 - edgeL) + Math.abs(box.right + 26 - edgeR) < 0.5;
         const size = Math.max(210, Math.min(470, (left + 40) * 0.98));
         if (!drum || size !== R) { R = size; drum = engrave(R, ink); }
 
@@ -140,8 +144,8 @@ export function initBronzeDrum() {
         }
 
         x.globalCompositeOperation = 'destination-out';
-        erase(left - 90, left + 10, (left + right) / 2 + 1);
-        erase(right + 90, right - 10, (left + right) / 2 - 1);
+        erase(edgeL - 90, edgeL + 10, (edgeL + edgeR) / 2 + 1);
+        erase(edgeR + 90, edgeR - 10, (edgeL + edgeR) / 2 - 1);
         erase(left - SIDE + 170, left - SIDE, -1);
         erase(right + SIDE - 170, right + SIDE, w + 1);
         x.globalAlpha = 0.9;
@@ -164,7 +168,7 @@ export function initBronzeDrum() {
         if (moving()) time += last ? Math.min(64, t - last) : 0;
         last = t;
         draw();
-        if (moving()) frame = requestAnimationFrame(loop); else last = 0;
+        if (moving() || !resting) frame = requestAnimationFrame(loop); else last = 0;
     };
     const wake = () => { if (!frame) frame = requestAnimationFrame(loop); };
     const fit = () => {
@@ -174,6 +178,13 @@ export function initBronzeDrum() {
         canvas.width = w * scale;
         canvas.height = h * scale;
         x.setTransform(scale, 0, 0, scale, 0, 0);
+        const focus = root.getAttribute('data-read-wide');
+        root.removeAttribute('data-read-wide');
+        const box = main.getBoundingClientRect();
+        if (focus) root.setAttribute('data-read-wide', focus);
+        left = box.left - 26;
+        right = box.right + 26;
+        edgeL = 0;
         wake();
     };
     const tone = () => {
@@ -190,7 +201,7 @@ export function initBronzeDrum() {
     wide.addEventListener('change', fit);
     calm.addEventListener('change', wake);
     new MutationObserver((changes) => (changes.some((c) => c.attributeName === 'data-theme') ? tone() : wake()))
-        .observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-read-motion', 'data-read-size', 'data-read-gap', 'data-read-font'] });
+        .observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-read-motion', 'data-read-wide', 'data-read-size', 'data-read-gap', 'data-read-font'] });
     tone();
     fit();
 }
