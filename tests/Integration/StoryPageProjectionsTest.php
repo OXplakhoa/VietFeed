@@ -137,7 +137,7 @@ class StoryPageProjectionsTest extends TestCase
             $dead = array_key_first($pipeline->stream('graph')->deadLetters());
             $this->assertNotNull($dead);
             $this->actingAs(User::factory()->create(['role' => 'admin', 'permissions' => [Permissions::OPERATIONS]]));
-            $this->get('/admin/processing')->assertOk()->assertSee($dead)->assertSee('failed')->assertSee($story->id);
+            $this->get('/admin/processing')->assertOk()->assertSee($dead)->assertSee('is-bad">Lỗi', false)->assertSee($story->id);
             $this->post('/admin/processing/retry', ['section' => 'graph', 'id' => $dead])->assertRedirect('/admin/processing')->assertSessionHas('success');
             // Requeue has not run a projection, and repeat submission has no effect.
             $this->getJson('/stories/'.$story->id.'/sections')->assertJsonPath('sections.graph.state', 'failed');
