@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\CategoryController as AdminCategory;
 use App\Http\Controllers\Admin\CommentController as AdminComment;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboard;
 use App\Http\Controllers\Admin\DataController as AdminData;
+use App\Http\Controllers\Admin\FindController as AdminFind;
 use App\Http\Controllers\Admin\ProcessingController;
 use App\Http\Controllers\Admin\ReportController as AdminReport;
 use App\Http\Controllers\Admin\SanctionController as AdminSanction;
@@ -163,6 +164,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 // ── Admin routes ───────────────────────────────────────────────
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboard::class, 'index'])->middleware(AdminRoutes::middleware('dashboard'))->name('dashboard');
+    Route::get('/figures', [AdminDashboard::class, 'figures'])->middleware(AdminRoutes::middleware('figures'))->name('figures');
+    Route::get('/find', AdminFind::class)->middleware(AdminRoutes::middleware('find'))->name('find');
     Route::get('/processing', [ProcessingController::class, 'index'])->middleware(AdminRoutes::middleware('processing.index'))->name('processing.index');
     Route::post('/processing/retry', [ProcessingController::class, 'retry'])->middleware(AdminRoutes::middleware('processing.retry'))->name('processing.retry');
 
@@ -185,11 +188,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     AdminRoutes::resource('sources', AdminSource::class, ['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
     AdminRoutes::resource('categories', AdminCategory::class, ['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
     AdminRoutes::resource('articles', AdminArticle::class, ['index', 'show', 'edit', 'update', 'destroy']);
+    Route::post('comments/visibility', [AdminComment::class, 'visibility'])->middleware(AdminRoutes::middleware('comments.visibility'))->name('comments.visibility');
     AdminRoutes::resource('comments', AdminComment::class, ['index', 'destroy']);
     AdminRoutes::resource('users', AdminUser::class, ['index', 'edit', 'update', 'destroy']);
     Route::post('users/{user}/recover', [AdminUser::class, 'recover'])->middleware(AdminRoutes::middleware('users.recover'))->name('users.recover');
 
     // Cases are dismissed and sanctions revoked.
+    Route::post('reports/{report}/undo', [AdminReport::class, 'undo'])->middleware(AdminRoutes::middleware('reports.undo'))->name('reports.undo');
     AdminRoutes::resource('reports', AdminReport::class, ['index', 'show', 'update']);
     Route::post('sanctions/{sanction}/revoke', [AdminSanction::class, 'revoke'])->middleware(AdminRoutes::middleware('sanctions.revoke'))->name('sanctions.revoke');
     AdminRoutes::resource('sanctions', AdminSanction::class, ['index', 'store', 'show', 'update']);

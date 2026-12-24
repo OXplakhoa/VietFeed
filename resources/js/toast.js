@@ -109,6 +109,7 @@ function listen() {
 
 /**
  * `action` is what a press on the clipping does: { label, run }. Without one a press closes it.
+ * Returns a function that takes the clipping away.
  * `image` is printed on the clipping in halftone. `duration: Infinity` keeps it until it is closed.
  */
 export function showToast(message, { type = 'success', action = null, image = null, duration = 5000, closeLabel = 'Đóng' } = {}) {
@@ -151,4 +152,5 @@ export function showToast(message, { type = 'success', action = null, image = nu
     while (toasts.length > VISIBLE + 1) remove(toasts.at(-1));
     layout();
     start(toast);
+    return () => remove(toast);
 }

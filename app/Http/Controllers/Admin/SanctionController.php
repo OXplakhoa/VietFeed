@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Log;
 
 class SanctionController extends Controller
 {
+    use Answers;
+
     public function index(Request $request, ModerationQueries $queries)
     {
         $request->validate([
@@ -78,10 +80,10 @@ class SanctionController extends Controller
         try {
             $moderation->decideAppeal($request->user(), $sanction, $data['appeal_status'], $data['note'] ?? null);
         } catch (ModerationException $e) {
-            return back()->with('error', $e->getMessage());
+            return $this->refused($request, $e->getMessage());
         }
 
-        return back()->with('success', 'Kháng cáo đã được '.($data['appeal_status'] === 'approved' ? 'chấp nhận' : 'từ chối').'.');
+        return $this->done($request, 'Kháng cáo đã được '.($data['appeal_status'] === 'approved' ? 'chấp nhận' : 'từ chối').'.');
     }
 
     public function revoke(Request $request, string $sanction, ModerationService $moderation, ModerationQueries $queries)

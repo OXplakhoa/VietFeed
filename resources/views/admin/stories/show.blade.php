@@ -1,96 +1,62 @@
-<x-app-layout>
-    <x-slot name="title">{{ $story->title }} — Duyệt tóm tắt Story</x-slot>
-    <main class="container-xl py-4">
-        @include('admin.partials.nav')
-        <a href="{{ route('admin.stories.index') }}">Danh sách Story</a>
-        <h1 class="h3 serif mt-3">{{ $story->title }}</h1>
-        <p>Phiên bản {{ $story->version ?? 0 }} · <a href="{{ route('stories.show', $story->id) }}">Xem Story công khai</a></p>
-        @foreach(['success' => 'success', 'error' => 'danger'] as $key => $class)
-            @if(session($key))<p class="alert alert-{{ $class }}" role="status">{{ session($key) }}</p>@endif
-        @endforeach
-        @if($errors->any())
-            <ul class="alert alert-danger">
-                @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
-            </ul>
-        @endif
+<x-admin-layout>
+    <x-slot name="title">{{ $story->title }} — Duyệt tóm tắt</x-slot>
+    @php
+        $statuses = ['queued' => 'Đang chờ', 'generating' => 'Đang tạo', 'ready' => 'Chờ duyệt', 'candidate' => 'Chờ duyệt', 'accepted' => 'Đã duyệt', 'rejected' => 'Đã từ chối', 'published' => 'Đang hiện', 'superseded' => 'Đã có bản mới hơn', 'failed' => 'Tạo thất bại'];
+        $kinds = ['ai' => 'AI viết', 'extractive' => 'Trích từ nguồn'];
+    @endphp
 
-        <section class="mb-4" aria-labelledby="candidate-title">
-            <h2 id="candidate-title" class="h4">Bản nháp AI</h2>
-            <p>Trạng thái: {{ $stateLabel }}.
-                @if($points || $state === 'ready') Đã qua kiểm tra cấu trúc và ID nguồn.
-                @elseif($expired) Quá hạn xử lý. Có thể tạo lại.
-                @elseif($state === 'failed') Tạo tóm tắt thất bại ({{ $brief['error_category'] ?? 'worker_failed' }}{{ isset($brief['validation_reason']) ? ' · '.$brief['validation_reason'] : '' }}).
-                @else Chưa có kết quả kiểm tra.
+    <a class="ad-back" href="{{ route('admin.stories.index') }}">‹ Duyệt tóm tắt</a>
+    <header class="ad-head"><h1>{{ $story->title }}</h1><p>Phiên bản {{ $story->version ?? 0 }}, <a href="{{ route('stories.show', $story->id) }}">xem trang cho độc giả</a></p></header>
+
+    <div class="ad-case">
+        <div>
+            <section aria-labelledby="candidate-title">
+                <h2 id="candidate-title">Bản nháp AI</h2>
+                <p class="ad-mut">{{ $stateLabel }}.
+                    @if($points || $state === 'ready') Mọi ý đều dẫn đúng bài nguồn.
+                    @elseif($expired) Quá hạn xử lý, có thể tạo lại.
+                    @elseif($state === 'failed') Không tạo được bản tóm tắt, có thể tạo lại.<small class="d-block">Mã lỗi: {{ $brief['error_category'] ?? 'worker_failed' }}{{ isset($brief['validation_reason']) ? ', '.$brief['validation_reason'] : '' }}</small>
+                    @endif</p>
+                @if($points)
+                <ol class="ad-points">@foreach($points as $point)<li>{{ $point['text'] }}<small>@foreach($point['evidence'] as $citation)<a href="#article-{{ $citation['id'] }}">{{ $citation['title'] }}</a>{{ $loop->last ? '' : ', ' }}@endforeach</small></li>@endforeach</ol>
                 @endif
-            </p>
+            </section>
+            <section aria-labelledby="evidence-title">
+                <h2 id="evidence-title">Bài viết từ các nguồn</h2>
+                <ul class="ad-lines">@forelse($evidence as $article)
+                    <li id="article-{{ $article['id'] }}"><b>{{ $article['title'] }}</b><small>{{ $article['source']['name'] ?? 'Chưa rõ nguồn' }}@if($article['published_at']), {{ \Carbon\CarbonImmutable::parse($article['published_at'])->timezone('Asia/Ho_Chi_Minh')->format('H:i, d/m/Y') }}@endif</small>{{ $article['excerpt'] }}</li>
+                @empty<li class="ad-mut">Chưa có bài viết cho sự kiện này.</li>@endforelse</ul>
+            </section>
+        </div>
+        <aside>
             @if($points)
-                <ol>
-                    @foreach($points as $point)
-                        <li>{{ $point['text'] }}
-                            <ul>
-                                @foreach($point['evidence'] as $citation)
-                                    <li><a href="#article-{{ $citation['id'] }}">{{ $citation['title'] }}</a></li>
-                                @endforeach
-                            </ul>
-                        </li>
-                    @endforeach
-                </ol>
-                <form method="POST" action="{{ route('admin.stories.accept', $story->id) }}" class="mb-3">
+            <section><h2>Quyết định</h2>
+                <form method="POST" action="{{ route('admin.stories.accept', $story->id) }}" class="ad-form">
                     @csrf
-                    <input type="hidden" name="candidate_id" value="{{ $candidate['_id'] }}">
-                    <input type="hidden" name="story_version" value="{{ $candidate['story_version'] }}">
-                    <label class="form-label" for="review-note">Ghi chú duyệt (không bắt buộc)</label>
-                    <textarea id="review-note" name="note" class="form-control mb-2" rows="2" maxlength="500">{{ old('note') }}</textarea>
-                    <button type="submit" class="btn btn-success">Duyệt</button>
-                    <button type="submit" class="btn btn-outline-danger" formaction="{{ route('admin.stories.reject', $story->id) }}">Từ chối</button>
+                    <input type="hidden" name="candidate_id" value="{{ $candidate['_id'] }}"><input type="hidden" name="story_version" value="{{ $candidate['story_version'] }}">
+                    <label class="ad-field">Ghi chú (không bắt buộc)<textarea name="note" class="ad-input" rows="2" maxlength="500">{{ old('note') }}</textarea></label>
+                    <div class="ad-row"><button class="ad-btn ad-go">Duyệt</button><button class="ad-btn" formaction="{{ route('admin.stories.reject', $story->id) }}">Từ chối</button></div>
                 </form>
+            </section>
             @endif
-            <form method="POST" action="{{ route('admin.stories.retry', $story->id) }}">
-                @csrf
-                <button type="submit" class="btn btn-outline-secondary">Tạo lại</button>
-            </form>
-        </section>
+            <section><form method="POST" action="{{ route('admin.stories.retry', $story->id) }}">@csrf<button class="{{ $points ? 'ad-txt' : 'ad-btn' }}">Tạo bản khác</button></form></section>
+        </aside>
+    </div>
 
-        <section class="mb-4" aria-labelledby="evidence-title">
-            <h2 id="evidence-title" class="h4">Bài viết từ các nguồn</h2>
-            @forelse($evidence as $article)
-                <article id="article-{{ $article['id'] }}" class="mb-3">
-                    <h3 class="h6">{{ $article['title'] }}</h3>
-                    <p class="mb-1">{{ $article['source']['name'] ?? 'Nguồn chưa xác định' }} · <time datetime="{{ $article['published_at'] }}">{{ $article['published_at'] }}</time></p>
-                    <p>{{ $article['excerpt'] }}</p>
-                </article>
-            @empty
-                <p>Chưa có bài viết cho sự kiện này.</p>
-            @endforelse
-        </section>
-
-        <section class="table-responsive" aria-labelledby="history-title">
-            <h2 id="history-title" class="h4">Lịch sử tóm tắt</h2>
-            <table class="table align-middle">
-                <caption>50 bản tóm tắt và lần tạo gần đây</caption>
-                <thead><tr><th scope="col">Phiên bản Story</th><th scope="col">Loại</th><th scope="col">Mô hình</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm tạo (UTC)</th><th scope="col">Duyệt</th></tr></thead>
-                <tbody>
-                    @forelse($history as $output)
-                        <tr>
-                            <td>{{ $output['story_version'] }}</td><td>{{ $output['kind'] }}</td>
-                            <td>{{ $output['provider'] ?? '—' }} {{ $output['model'] }}</td>
-                            <td>{{ $output['status'] }} {{ $output['error_category'] ?? '' }} {{ $output['validation_reason'] ?? '' }}</td>
-                            <td>{{ $output['created_at']->toDateTimeImmutable()->format('d/m/Y H:i:s') }}</td>
-                            <td>
-                                @if($output['reviewed_at'])
-                                    {{ $output['review_decision'] }} · {{ $output['reviewed_by'] }}
-                                    · {{ $output['reviewed_at']->toDateTimeImmutable()->format('d/m/Y H:i:s') }} UTC
-                                    @if($output['review_note'])<p class="mb-0">{{ $output['review_note'] }}</p>@endif
-                                @else
-                                    —
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="6">Chưa có lịch sử tóm tắt.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </section>
-    </main>
-</x-app-layout>
+    <section aria-labelledby="history-title">
+        <h2 id="history-title" class="mb-2">Các bản tóm tắt trước đây</h2>
+        <table class="ad-list">
+            <thead><tr><th>Bản tóm tắt</th><th>Tình trạng</th><th>Tạo lúc</th><th>Người duyệt</th></tr></thead>
+            <tbody>
+            @forelse($history as $output)
+                <tr>
+                    <td class="ad-main-cell">{{ $kinds[$output['kind']] ?? $output['kind'] }}, phiên bản {{ $output['story_version'] }}<small>{{ $output['provider'] ?? '' }} {{ $output['model'] }}</small></td>
+                    <td data-l="Tình trạng"><span>{{ $statuses[$output['status']] ?? $output['status'] }}@if($output['error_category'] ?? null)<small>{{ $output['error_category'] }} {{ $output['validation_reason'] ?? '' }}</small>@endif</span></td>
+                    <td data-l="Tạo lúc">{{ \Carbon\CarbonImmutable::instance($output['created_at']->toDateTimeImmutable())->timezone('Asia/Ho_Chi_Minh')->format('H:i, d/m/Y') }}</td>
+                    <td data-l="Người duyệt">@if($output['reviewed_at'])<span>{{ \App\Models\User::find($output['reviewed_by'])?->name ?? 'Người dùng đã xóa' }}<small>{{ \Carbon\CarbonImmutable::instance($output['reviewed_at']->toDateTimeImmutable())->timezone('Asia/Ho_Chi_Minh')->format('H:i, d/m/Y') }}@if($output['review_note']): {{ $output['review_note'] }}@endif</small></span>@else Chưa duyệt @endif</td>
+                </tr>
+            @empty<tr><td colspan="4" class="ad-none">Chưa có bản nào.</td></tr>@endforelse
+            </tbody>
+        </table>
+    </section>
+</x-admin-layout>

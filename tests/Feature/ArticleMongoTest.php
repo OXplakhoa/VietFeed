@@ -71,7 +71,7 @@ class ArticleMongoTest extends TestCase
         Boost::create(['user_id' => $u1->getKey(), 'article_id' => $a1->getKey()]);
         Boost::create(['user_id' => $u1->getKey(), 'article_id' => $old->getKey()]);
 
-        $response = $this->actingAs($admin)->get(route('admin.dashboard'));
+        $response = $this->actingAs($admin)->get(route('admin.figures'));
         $response->assertOk();
 
         $perCategory = $response->viewData('perCategory')->pluck('articles_count', 'id');

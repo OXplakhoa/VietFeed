@@ -147,7 +147,7 @@ class ModerationEnforcementTest extends TestCase
         $this->actingAs($this->admin())->get($url)->assertOk()->assertSee('Nội dung đã bị ẩn kín')->assertSee('Bình luận đang bị ẩn');
     }
 
-    public function test_comment_hiding_only_through_moderation_path(): void
+    public function test_the_hidden_flag_is_never_mass_assigned(): void
     {
         $comment = $this->comment($this->user(), $this->article());
         $comment->update(['is_hidden' => true]);

@@ -39,7 +39,7 @@ so a retry or `moderation:repair` converges. SQL locks of 9a map as follows.
 | Appeal submit (rule 4, R3) | `{_id, user_id, appeal_status:'none', is_active, revoked_at:null, not expired}` → pending, `version+1`, `APPEAL_SUBMITTED` | Single write; 0 matched = refused, first message kept |
 | Appeal decide (rule 11; `lockForUpdate`) | `findOneAndUpdate {appeal_status:'pending'}` pipeline: outcome; on approve and not yet revoked also revocation fields + `unhide_pending:true`; `APPEAL_*` (+`SANCTION_REVOKED`) | Revoked but comment still hidden → `unhide_pending` → unhide `where hidden_by_sanction_id=S`, `COMMENT_UNHIDDEN`, unset flag; `repair` redoes it |
 | Revoke (rule 12) | `findOneAndUpdate {revoked_at:null, is_active:true}` → revocation, `unhide_pending:true`, `SANCTION_REVOKED` | Same as above |
-| Hide / unhide (owner decision 1, R4) | SQL conditional updates on `comments` (`is_hidden=false` / `hidden_by_sanction_id=S`), marker on the Mongo doc after | Idempotent SQL; the marker is re-derived by reading the comment |
+| Hide / unhide (owner decision 1, R4; direct hiding allowed since 2026-12-24, see below) | SQL conditional updates on `comments` (`is_hidden=false` / `hidden_by_sanction_id=S`), marker on the Mongo doc after | Idempotent SQL; the marker is re-derived by reading the comment |
 
 API-token hooks: creation still goes through Eloquent `saving/saved` (pre-bump aborts before insert; post-bump + cleanup after).
 Conditional updates that lift a ban (revoke, approved appeal) call the same `Sanction::afterBanTransition()` after the Mongo write.
@@ -99,7 +99,7 @@ All tests are in `tests/Feature/ModerationNosqlTest.php` unless named otherwise.
 | Dismiss / false report once (7, 9) | `{status:pending, version:v, no claim}` → decision + event | decided but reports unsettled → settled by case page GET / `repair` | `test_double_resolve_of_the_same_case_produces_exactly_one_outcome`, `test_repair_…` (c), 9a `test_dismiss_*`, `test_only_pending_cases_can_be_decided_*` |
 | Sanction from case vs other decision (8, R5) | claim → insert S → confirm → settle → hide | claim refused for a concurrent decision (`BUSY`); stale claim: released if S absent, confirmed if S exists | `test_resolve_while_a_sanction_claim_is_in_flight_is_refused_and_one_outcome_wins`, `test_repair_…` (a)(b), 9a `test_second_action_on_another_report_of_the_same_comment_is_refused_cleanly` |
 | Insert failure leaves no decision (ApiTokens fail-safe) | release the claim (round counters restored from snapshot, reports that arrived meanwhile merged) | release is idempotent | `test_failed_sanction_insert_releases_the_claim_and_reports_arriving_meanwhile_are_kept`, `test_real_insert_failure_during_sanction_from_case_releases_claim_with_no_sanction`, `ApiTokensTest::test_admin_ban_mongo_failure_aborts_*`, `test_admin_ban_sql_failure_*` |
-| Hide only by moderation path, no takeover (owner 1, R4) | SQL `where is_hidden=false`, read back, marker `hide_state` first-writer-wins, re-check revoke | `hide_state:requested` finished by `repair` | `test_repair_…` (b), 9a `test_hiding_does_not_take_over_*`, `test_comment_hiding_only_through_moderation_path` |
+| Hide only by moderation path, no takeover (owner 1, R4) | SQL `where is_hidden=false`, read back, marker `hide_state` first-writer-wins, re-check revoke | `hide_state:requested` finished by `repair` | `test_repair_…` (b), 9a `test_hiding_does_not_take_over_*`, `test_the_hidden_flag_is_never_mass_assigned` |
 | One appeal (4, R3) | `{appeal_status:none, active, not revoked}` + version | single write | 9a `test_second_appeal_submit_with_stale_model_*`, `test_appeal_decisions_and_revoke_apply_exactly_once` |
 | Appeal decided once / revoke once (11, 12) | optimistic `{appeal_status:pending|revoked_at:null, version:v}`; events + `unhide_pending` in the same write | `unhide_pending` → `repair` unhides | `test_appeal_decisions_and_revoke_apply_exactly_once`, `test_repair_…` (d), 9a `test_approved_appeal_*`, `test_revoke_*` |
 | Token hooks (12, outcome 4) | Eloquent `saving/saved` on create; `afterBanTransition(-1)` after the Mongo write on revoke/approve | refused revoke does not bump | `ApiTokensTest` (70, token/epoch assertions unchanged), `test_ban_from_case_revoke_and_appeal_keep_token_hooks_and_order` |
@@ -267,3 +267,10 @@ only started PIDs killed, throwaway files deleted, git status identical, 0 secre
 
 Operational notes: the audit consumer is manual (`php artisan moderation:audit consume`), like StoryLens — Gate 10 runbook wires it.
 Cutover order: maintenance mode → migrate → `moderation:import-sql` → `moderation:rebuild-queue` → up.
+
+## Change of owner decision 1 (2026-12-24)
+
+An admin with `comments.manage` or `moderation.manage` may now hide or restore a comment without a sanction.
+Every change goes through `ModerationService`, which writes the flag and a `hide_log` entry on the comment in one
+update, then moves the entry to the moderation case; `repair()` finishes entries left behind. A comment hidden by a
+sanction still belongs to that sanction and only comes back when the sanction is lifted.

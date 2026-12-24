@@ -108,6 +108,80 @@ class ModerationService
     }
 
     /**
+     * Close a pending case by hiding the comment, without touching the author's account.
+     *
+     * @throws ModerationException
+     */
+    public function hideReported(User $admin, Report $report, ?string $note): void
+    {
+        $report = $this->prepare($report);
+        if ($report->status !== 'pending') {
+            throw new ModerationException(ModerationCases::DECIDED);
+        }
+        $caseId = (string) $report->case_id;
+        [$opId] = $this->cases->decide($caseId, 'actioned', (string) $admin->id, $note, ['sanction_id' => null, 'hide' => true]);
+        $this->finishDecision($caseId, $opId);
+    }
+
+    /**
+     * Take back the latest decision of a case: lift the sanction it created (which shows the comment
+     * again), or show the comment it hid, then put the reports back in the queue. Both steps are
+     * recorded; nothing is erased. A sanction the user already appealed is decided there instead.
+     *
+     * @throws ModerationException
+     */
+    public function undoDecision(User $admin, Report $report, ?string $note): void
+    {
+        $report = $this->prepare($report);
+        $caseId = (string) $report->case_id;
+        $case = $this->cases->find($caseId);
+        $decision = collect($case['decisions'] ?? [])->last();
+        if ($report->status === 'pending' || $case['status'] === 'pending' || $decision === null) {
+            throw new ModerationException('Báo cáo này đang chờ xử lý nên không có gì để hoàn tác.');
+        }
+        if ($decision['sanction_id'] !== null) {
+            $sanction = Sanction::find($decision['sanction_id']);
+            if ($sanction !== null && $sanction->appeal_status !== 'none') {
+                throw new ModerationException('Người dùng đã gửi kháng cáo. Hãy xử lý ở phần kháng cáo.');
+            }
+            if ($sanction !== null && $sanction->revoked_at === null && $sanction->is_active) {
+                $this->revokeSanction($admin, $sanction, $note);
+            }
+        }
+        $this->cases->reopen($caseId, $decision['op_id'], (string) $admin->id, $note);
+        if ($decision['sanction_id'] === null && $decision['hide_state'] === 'applied') {
+            $this->setHidden((string) $case['comment_id'], false, (string) $admin->id, null);
+        }
+    }
+
+    /**
+     * Hide one comment directly, without a report or a sanction (owner decision of 2026-12-24).
+     *
+     * @throws ModerationException
+     */
+    public function hideComment(User $admin, Comment $comment, ?string $note): void
+    {
+        if (! $this->setHidden((string) $comment->id, true, (string) $admin->id, $note)) {
+            throw new ModerationException('Bình luận này đã được ẩn hoặc không còn tồn tại.');
+        }
+    }
+
+    /**
+     * Show a comment again. One hidden by a sanction belongs to that sanction and returns when it is lifted.
+     *
+     * @throws ModerationException
+     */
+    public function restoreComment(User $admin, Comment $comment, ?string $note): void
+    {
+        if ($comment->hidden_by_sanction_id !== null) {
+            throw new ModerationException('Bình luận này bị ẩn cùng một biện pháp xử lý. Hãy thu hồi biện pháp đó để hiện lại.');
+        }
+        if (! $this->setHidden((string) $comment->id, false, (string) $admin->id, $note)) {
+            throw new ModerationException('Bình luận này đang hiển thị hoặc không còn tồn tại.');
+        }
+    }
+
+    /**
      * Issue a sanction, optionally from a case and optionally hiding the reported comment.
      *
      * @throws ModerationException
@@ -310,6 +384,9 @@ class ModerationService
             $this->finishUnhide((string) $sanction->id);
             $done['unhidden']++;
         }
+        foreach ($this->collection('comments')->find(['hide_log.0' => ['$exists' => true]], ['projection' => ['_id' => 1]]) as $comment) {
+            $this->flushHideLog((string) $comment['_id']);
+        }
         $done['unhidden_revoked'] = $this->sweepCommentsOfLiftedSanctions();
         $done['orphaned_new'] = $this->flagOrphanedSanctions();
         $done['orphaned_total'] = Sanction::whereNotNull('orphaned_from_case')->count();
@@ -434,12 +511,54 @@ class ModerationService
         return $sanction;
     }
 
-    /** The only code path that sets is_hidden = true (owner decision 1, R4). */
+    /**
+     * Direct hide/restore. The log entry is written on the comment in the same update as the flag, then
+     * moved to the case of the comment, so a crash in between never loses it ({@see repair()}).
+     * Only a visible comment is hidden, and one owned by a sanction is never touched.
+     */
+    private function setHidden(string $commentId, bool $hidden, string $adminId, ?string $note): bool
+    {
+        $entry = [
+            'event_id' => (string) Str::uuid7(), 'type' => $hidden ? 'COMMENT_HIDDEN' : 'COMMENT_UNHIDDEN',
+            'actor_id' => $adminId, 'note' => ModerationEvents::note($note), 'occurred_at' => ModerationEvents::now(),
+        ];
+        $changed = $this->collection('comments')->updateOne(
+            ['_id' => $commentId, 'is_hidden' => $hidden ? ['$ne' => true] : true, 'hidden_by_sanction_id' => null],
+            ['$set' => ['is_hidden' => $hidden, 'updated_at' => new UTCDateTime(now())], '$push' => ['hide_log' => $entry]],
+        )->getModifiedCount() === 1;
+        if ($changed) {
+            $this->flushHideLog($commentId);
+        }
+
+        return $changed;
+    }
+
+    private function flushHideLog(string $commentId): void
+    {
+        $comment = $this->collection('comments')->findOne(['_id' => $commentId], ['projection' => ['user_id' => 1, 'article_id' => 1, 'hide_log' => 1]]);
+        if (empty($comment['hide_log'])) {
+            return;
+        }
+        $caseId = $this->cases->ensureForComment($commentId, $comment['user_id'] ?? null, $comment['article_id'] ?? null);
+        foreach ($comment['hide_log'] as $entry) {
+            $this->cases->appendEvent($caseId, $entry);
+            $this->collection('comments')->updateOne(['_id' => $commentId], ['$pull' => ['hide_log' => ['event_id' => $entry['event_id']]]]);
+        }
+        $this->collection('comments')->updateOne(['_id' => $commentId, 'hide_log' => []], ['$unset' => ['hide_log' => '']]);
+    }
+
+    /** Hide the comment for a confirmed decision; besides {@see setHidden()} the only path that sets is_hidden = true. */
     private function applyHide(string $caseId, string $opId): void
     {
         $case = $this->cases->find($caseId);
         $decision = collect($case['decisions'] ?? [])->firstWhere('op_id', $opId);
         if ($decision === null || $decision['state'] !== 'confirmed' || $decision['hide_state'] !== 'requested') {
+            return;
+        }
+        if ($decision['sanction_id'] === null) {
+            $applied = $this->setHidden((string) $case['comment_id'], true, $decision['admin_id'], null);
+            $this->cases->markHide($caseId, $opId, $applied ? 'applied' : 'skipped');
+
             return;
         }
         $sanctionId = (string) $decision['sanction_id'];

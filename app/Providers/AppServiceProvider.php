@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Admin\Desk;
 use App\Authorization\Permissions;
 use App\Billing\StripeClient;
 use App\Billing\StripeSdkClient;
@@ -44,6 +45,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // One read of the waiting work per request: the menu and the page share it.
+        $this->app->scoped(Desk::class);
         // Gate 9.5 slice 5: the SQL runtime is gone. Laravel merges its own default `database` connections
         // (sqlite, mysql, ...), cache store and queue connection into ours, so drop them: MongoDB is the only
         // database connection and nothing can fall back to a SQL driver.

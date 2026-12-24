@@ -1,37 +1,7 @@
 @php $cat = $category ?? null; @endphp
-
-<div class="mb-3">
-    <label class="form-label" style="font-size:.85rem;color:var(--text-muted);font-weight:500">Tên chủ đề <span style="color:var(--accent)">*</span></label>
-    <input type="text" name="name" id="cat-name" value="{{ old('name', $cat?->name) }}"
-           class="form-control @error('name') is-invalid @enderror"
-           placeholder="vd: Công nghệ"
-           style="background:var(--surface-alt);border-color:var(--border);color:var(--text)">
-    @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
-</div>
-
-<div class="mb-3">
-    <label class="form-label" style="font-size:.85rem;color:var(--text-muted);font-weight:500">Slug <span style="color:var(--accent)">*</span></label>
-    <input type="text" name="slug" id="cat-slug" value="{{ old('slug', $cat?->slug) }}"
-           class="form-control @error('slug') is-invalid @enderror"
-           placeholder="vd: cong-nghe"
-           style="background:var(--surface-alt);border-color:var(--border);color:var(--text)">
-    <div style="font-size:.75rem;color:var(--text-muted);margin-top:.3rem">
-        Chỉ dùng chữ thường tiếng Anh, số và dấu gạch ngang (không dấu tiếng Việt).
-    </div>
-    @error('slug') <div class="invalid-feedback">{{ $message }}</div> @enderror
-</div>
-
-<div class="form-check">
-    <input type="hidden" name="is_active" value="0">
-    <input class="form-check-input" type="checkbox" name="is_active" id="cat-is-active" value="1"
-           {{ old('is_active', $cat?->is_active ?? true) ? 'checked' : '' }}>
-    <label class="form-check-label" for="cat-is-active" style="font-size:.875rem;color:var(--text)">
-        Hiển thị chủ đề cho người dùng
-    </label>
-    <div style="font-size:.75rem;color:var(--text-muted);margin-top:.2rem">
-        Nếu tắt, người dùng sẽ không thấy chủ đề và các tin thuộc chủ đề này trên trang public.
-    </div>
-</div>
+<label class="ad-field">Tên chủ đề<input name="name" id="cat-name" value="{{ old('name', $cat?->name) }}" class="ad-input" placeholder="Công nghệ" required>@error('name')<small class="ad-err">{{ $message }}</small>@enderror</label>
+<label class="ad-field">Tên trên địa chỉ web<input name="slug" id="cat-slug" value="{{ old('slug', $cat?->slug) }}" class="ad-input" placeholder="cong-nghe" required @if($cat) data-manual="1" @endif><small>Chữ thường không dấu, số và dấu gạch ngang.</small>@error('slug')<small class="ad-err">{{ $message }}</small>@enderror</label>
+<div><input type="hidden" name="is_active" value="0"><label class="ad-check"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $cat?->is_active ?? true))>Hiện chủ đề và các bài trong đó cho độc giả</label></div>
 
 @push('scripts')
 <script>

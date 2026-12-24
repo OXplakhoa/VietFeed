@@ -96,7 +96,7 @@ class SourceFetchHistoryTest extends TestCase
             $response = $this->get(route($route, $parameters))->assertOk()
                 ->assertSee('Lịch sử lấy tin tạm thời không khả dụng.')
                 ->assertSee('Publisher')
-                ->assertSee('Retry fetch');
+                ->assertSee('Lấy tin ngay');
             $this->assertFalse($response->viewData('historyAvailable'));
             $this->assertCount(0, $response->viewData('recentLogs'));
         }
@@ -116,7 +116,7 @@ class SourceFetchHistoryTest extends TestCase
         $this->artisan('sources:history-manage', ['action' => 'consume'])->expectsOutput('Processed: 2')->assertSuccessful();
         $response = $this->get(route('admin.sources.show', $source))->assertOk()
             ->assertDontSee('Lịch sử lấy tin tạm thời không khả dụng.')
-            ->assertSee('scheduled_fetch');
+            ->assertSee('Theo lịch');
         $this->assertSame('success', $response->viewData('recentLogs')->sole()->status);
     }
 

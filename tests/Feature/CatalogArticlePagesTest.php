@@ -43,7 +43,7 @@ class CatalogArticlePagesTest extends TestCase
     public function test_admin_can_read_ingested_article_without_sql_relations(): void
     {
         $article = Article::firstOrFail();
-        foreach (['/admin/dashboard', '/admin/articles', '/admin/articles/'.$article->id] as $url) {
+        foreach (['/admin/articles', '/admin/articles/'.$article->id] as $url) {
             $this->get($url)->assertOk()->assertSee('VnExpress')->assertSee('Thế giới');
         }
     }

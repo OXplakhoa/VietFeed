@@ -1,187 +1,82 @@
-<x-app-layout>
-    <x-slot name="title">Sửa người dùng — Quản trị VietFeed</x-slot>
+<x-admin-layout>
+    <x-slot name="title">Sửa tài khoản — Quản trị VietFeed</x-slot>
 
-    <div class="container-xl py-4">
-        @include('admin.partials.nav')
+    <a class="ad-back" href="{{ route('admin.users.index') }}">‹ Tài khoản</a>
+    <header class="ad-head"><h1>{{ $user->name }}</h1><p>{{ $user->email }}</p></header>
 
-        <div class="d-flex align-items-center gap-3 mb-4">
-            <a href="{{ route('admin.users.index') }}" style="color:var(--text-muted);text-decoration:none;font-size:.9rem">
-                <i class="bi bi-arrow-left me-1"></i>Người dùng
-            </a>
-            <span style="color:var(--text-muted)">/</span>
-            <h3 class="mb-0" style="font-family:'Playfair Display',serif;font-size:1.3rem">{{ $user->name }}</h3>
-        </div>
+    <div class="ad-case">
+        <form action="{{ route('admin.users.update', $user) }}" method="POST" class="ad-form ad-plain">
+            @csrf @method('PUT')
+            <label class="ad-field">Tên<input name="name" value="{{ old('name', $user->name) }}" class="ad-input" required>@error('name')<small class="ad-err">{{ $message }}</small>@enderror</label>
+            <label class="ad-field">Email<input type="email" name="email" value="{{ old('email', $user->email) }}" class="ad-input" required>@error('email')<small class="ad-err">{{ $message }}</small>@enderror</label>
+            @can('super-admin')
+            <input type="hidden" name="permissions_form" value="1">
+            <label class="ad-field">Vai trò<select id="user-role" name="role" class="form-select">@foreach(['user' => 'Người đọc', 'admin' => 'Quản trị', 'super_admin' => 'Quản trị toàn quyền'] as $value => $label)<option value="{{ $value }}" @selected(old('role', $user->role) === $value)>{{ $label }}</option>@endforeach</select>@error('role')<small class="ad-err">{{ $message }}</small>@enderror</label>
+            <fieldset id="admin-permissions">
+                <legend>Được làm gì</legend>
+                @foreach(\App\Authorization\Permissions::LABELS as $permission => $label)
+                    <label class="ad-check"><input type="checkbox" name="permissions[]" value="{{ $permission }}" @checked(in_array($permission, (array) old('permissions', old('permissions_form') ? [] : $user->permissions), true))>{{ $label }}</label>
+                @endforeach
+            </fieldset>
+            @if($errors->has('permissions') || $errors->has('permissions.*'))<p class="ad-err">{{ $errors->first('permissions') ?: $errors->first('permissions.*') }}</p>@endif
+            @push('scripts')
+            <script>
+            (() => {
+                const role = document.getElementById('user-role'), permissions = document.getElementById('admin-permissions');
+                const sync = () => { permissions.disabled = permissions.hidden = role.value !== 'admin'; };
+                role.addEventListener('change', sync); sync();
+            })();
+            </script>
+            @endpush
+            @endcan
+            <div class="ad-row"><button class="ad-btn ad-go">Lưu thay đổi</button><a class="ad-more" href="{{ route('admin.users.index') }}">Hủy</a></div>
+        </form>
 
-        <div class="row justify-content-center">
-            <div class="col-lg-5">
-                <div class="p-4" style="background:var(--surface);border:1px solid var(--border);border-radius:12px">
-                    <form action="{{ route('admin.users.update', $user) }}" method="POST">
-                        @csrf @method('PUT')
-
-                        <div class="mb-3">
-                            <label class="form-label" style="font-size:.85rem;color:var(--text-muted);font-weight:500">Tên <span style="color:var(--accent)">*</span></label>
-                            <input type="text" name="name" value="{{ old('name', $user->name) }}"
-                                   class="form-control @error('name') is-invalid @enderror"
-                                   style="background:var(--surface-alt);border-color:var(--border);color:var(--text)">
-                            @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label" style="font-size:.85rem;color:var(--text-muted);font-weight:500">Email <span style="color:var(--accent)">*</span></label>
-                            <input type="email" name="email" value="{{ old('email', $user->email) }}"
-                                   class="form-control @error('email') is-invalid @enderror"
-                                   style="background:var(--surface-alt);border-color:var(--border);color:var(--text)">
-                            @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-
-                        @can('super-admin')
-                            <input type="hidden" name="permissions_form" value="1">
-                            <div class="mb-3">
-                                <label class="form-label" for="user-role">Vai trò</label>
-                                <select id="user-role" name="role" class="form-select @error('role') is-invalid @enderror"
-                                        style="background:var(--surface-alt);border-color:var(--border);color:var(--text)">
-                                    <option value="user" @selected(old('role', $user->role) === 'user')>User — Người dùng thường</option>
-                                    <option value="admin" @selected(old('role', $user->role) === 'admin')>Admin — Quản trị viên</option>
-                                    <option value="super_admin" @selected(old('role', $user->role) === 'super_admin')>Super Admin</option>
-                                </select>
-                                @error('role') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                            </div>
-
-                            <fieldset class="mb-3" id="admin-permissions">
-                                <legend class="fs-6">Quyền của Admin</legend>
-                                @foreach(\App\Authorization\Permissions::ALL as $permission)
-                                    <label class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="permissions[]" value="{{ $permission }}"
-                                               @checked(in_array($permission, (array) old('permissions', old('permissions_form') ? [] : $user->permissions), true))>
-                                        {{ $permission }}
-                                    </label>
-                                @endforeach
-                            </fieldset>
-                            @error('permissions') <p class="text-danger">{{ $message }}</p> @enderror
-                            @if($errors->has('permissions.*'))
-                                <p class="text-danger">{{ $errors->first('permissions.*') }}</p>
-                            @endif
-
-                            <script>
-                                const roleSelect = document.getElementById('user-role');
-                                const permissions = document.getElementById('admin-permissions');
-                                function updatePermissions() {
-                                    permissions.disabled = roleSelect.value !== 'admin';
-                                }
-                                roleSelect.addEventListener('change', updatePermissions);
-                                updatePermissions();
-                            </script>
-                        @endcan
-
-                        <div class="p-2 mb-3" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;font-size:.8rem;color:var(--text-muted)">
-                            <i class="bi bi-shield-lock me-1"></i>Mật khẩu không thể thay đổi tại đây vì lý do bảo mật.
-                        </div>
-
-                        <div class="d-flex gap-2 mt-4">
-                            <button type="submit" class="btn-accent" style="padding:.5rem 1.25rem;border-radius:8px;font-size:.875rem;border:none;cursor:pointer">
-                                <i class="bi bi-check-lg me-1"></i>Lưu thay đổi
-                            </button>
-                            <a href="{{ route('admin.users.index') }}" class="btn btn-sm" style="background:var(--surface-alt);color:var(--text-muted);border:1px solid var(--border);border-radius:8px">Hủy</a>
-                        </div>
-                    </form>
-                </div>
-
-                @can(\App\Authorization\Permissions::MODERATION)
-                {{-- Sanction without a case --}}
-                <div class="mt-3 p-3" style="background:var(--surface);border:1px solid var(--border);border-radius:12px">
-                    <div class="sidebar-title mb-2">Áp dụng biện pháp xử lý</div>
-                    <form action="{{ route('admin.sanctions.store') }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="user_id" value="{{ $user->id }}">
-                        <select name="type" class="form-select form-select-sm mb-2" required style="background:var(--surface-alt);border-color:var(--border);color:var(--text)">
-                            <option value="warning">Cảnh cáo</option>
-                            <option value="mute">Cấm bình luận</option>
-                            <option value="temporary_ban">Cấm tạm thời</option>
-                            <option value="permanent_ban">Cấm vĩnh viễn</option>
-                        </select>
-                        <select name="duration_days" class="form-select form-select-sm mb-2" style="background:var(--surface-alt);border-color:var(--border);color:var(--text)">
-                            <option value="3">3 ngày</option>
-                            <option value="7" selected>7 ngày</option>
-                            <option value="14">14 ngày</option>
-                            <option value="30">30 ngày</option>
-                        </select>
-                        <textarea name="reason" class="vf-textarea mb-2" rows="2" required maxlength="2000" placeholder="Lý do xử lý..."></textarea>
-                        <button type="submit" class="btn btn-sm" style="background:var(--accent);color:#fff;border:none;border-radius:6px">
-                            <i class="bi bi-hammer me-1"></i>Áp dụng
-                        </button>
-                    </form>
-                </div>
-
-                @endcan
-
-                {{-- Billing observation --}}
-                <div class="mt-3 p-3" style="background:var(--surface);border:1px solid var(--border);border-radius:12px">
-                    <div class="sidebar-title mb-2">VietFeed Pro</div>
-                    <div class="d-flex justify-content-between py-1" style="border-bottom:1px solid var(--border);font-size:.82rem">
-                        <span style="color:var(--text-muted)">Trạng thái</span>
-                        <span style="color:{{ $user->isPro() ? 'var(--accent)' : 'var(--text)' }};font-weight:600">{{ $user->isPro() ? 'Pro active' : 'Không Pro' }}</span>
-                    </div>
-                    @if($user->stripeCustomerUrl())
-                    <a href="{{ $user->stripeCustomerUrl() }}" target="_blank" rel="noopener" style="display:inline-flex;margin-top:.6rem;color:#60a5fa;font-size:.8rem;text-decoration:none">
-                        Mở Stripe customer <i class="bi bi-box-arrow-up-right ms-1"></i>
-                    </a>
-                    @else
-                    <div class="mt-2" style="font-size:.78rem;color:var(--text-muted)">Chưa có Stripe customer.</div>
-                    @endif
-                    <div class="mt-2" style="font-size:.75rem;color:var(--text-muted)">
-                        Admin chỉ quan sát trạng thái, không chỉnh/hủy subscription trong VietFeed.
-                    </div>
-                </div>
-
-                {{-- User stats sidebar --}}
-                <div class="mt-3 p-3" style="background:var(--surface);border:1px solid var(--border);border-radius:12px">
-                    <div class="sidebar-title mb-2">Thống kê</div>
-                    @foreach([
-                        ['Tham gia', $user->created_at->format('d/m/Y')],
-                        ['Xác minh email', $user->email_verified_at ? $user->email_verified_at->format('d/m/Y') : 'Chưa xác minh'],
-                        ['Bình luận', $user->comments()->count()],
-                        ['Bài đã lưu', $user->bookmarks()->count()],
-                    ] as [$k, $v])
-                    <div class="d-flex justify-content-between py-1" style="border-bottom:1px solid var(--border);font-size:.82rem">
-                        <span style="color:var(--text-muted)">{{ $k }}</span>
-                        <span style="color:var(--text)">{{ $v }}</span>
-                    </div>
+        <aside>
+            <section><h2>Hoạt động</h2>
+                <dl class="ad-facts">
+                    @foreach(['Gói đọc' => $user->isPro() ? 'Pro' : 'Miễn phí', 'Tham gia' => $user->created_at->format('d/m/Y'), 'Xác minh email' => $user->email_verified_at?->format('d/m/Y') ?? 'Chưa xác minh', 'Bình luận' => $user->comments()->count(), 'Bài đã lưu' => $user->bookmarks()->count()] as $label => $value)
+                        <div><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>
                     @endforeach
-                </div>
+                </dl>
+                @if($user->stripeCustomerUrl())<a class="ad-more" href="{{ $user->stripeCustomerUrl() }}" target="_blank" rel="noopener">Xem thanh toán trên Stripe</a>@endif
+            </section>
 
-                @can(\App\Authorization\Permissions::MANAGE_USER, $user)
-                @php($deletion = app(\App\Accounts\AccountLifecycle::class)->stateOf($user))
-                <div class="mt-3 p-3" style="background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.25);border-radius:12px">
-                    <div style="font-size:.85rem;font-weight:500;color:#ef4444;margin-bottom:.5rem">Vùng nguy hiểm</div>
-                    @if($deletion)
-                        <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:.5rem">
-                            @if($deletion['state'] === 'purging')
-                                Tài khoản đang được xóa vĩnh viễn, không thể khôi phục.
-                            @else
-                                Đã lên lịch xóa ({{ $deletion['origin'] === 'admin' ? 'bởi quản trị viên' : 'do người dùng yêu cầu' }}).
-                                Xóa vĩnh viễn sau {{ $deletion['purge_after']->timezone(config('app.timezone'))->format('d/m/Y H:i') }}.
-                            @endif
-                        </div>
-                        @if($deletion['state'] === 'pending' && $deletion['origin'] === 'admin')
-                        <form action="{{ route('admin.users.recover', $user) }}" method="POST">
-                            @csrf
-                            <button type="submit" style="font-size:.8rem;color:var(--text);background:var(--surface-alt);border:1px solid var(--border);border-radius:6px;padding:.3rem .75rem;cursor:pointer">
-                                <i class="bi bi-arrow-counterclockwise me-1"></i>Khôi phục
-                            </button>
-                        </form>
-                        @endif
-                    @else
-                    <form action="{{ route('admin.users.destroy', $user) }}" method="POST"
-                          onsubmit="vfConfirmForm(event, this, 'Tài khoản {{ $user->name }} sẽ bị khóa ngay và xóa vĩnh viễn sau '+{{ \App\Accounts\AccountLifecycle::recoveryDays() }}+' ngày. Chỉ quản trị viên mới khôi phục được trong thời gian này.')">
-                        @csrf @method('DELETE')
-                        <button type="submit" style="font-size:.8rem;color:#ef4444;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:6px;padding:.3rem .75rem;cursor:pointer">
-                            <i class="bi bi-trash me-1"></i>Lên lịch xóa
-                        </button>
-                    </form>
+            @can(\App\Authorization\Permissions::MODERATION)
+            <section><h2>Xử phạt</h2>
+                <form action="{{ route('admin.sanctions.store') }}" method="POST" class="ad-form">
+                    @csrf <input type="hidden" name="user_id" value="{{ $user->id }}">
+                    <label class="ad-field">Mức phạt<select name="type" class="form-select" required>@foreach(['warning' => 'Cảnh cáo', 'mute' => 'Cấm bình luận', 'temporary_ban' => 'Cấm tạm thời', 'permanent_ban' => 'Cấm vĩnh viễn'] as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></label>
+                    <label class="ad-field" id="sanction-days">Trong bao lâu<select name="duration_days" class="form-select">@foreach([3, 7, 14, 30] as $days)<option value="{{ $days }}" @selected($days === 7)>{{ $days }} ngày</option>@endforeach</select></label>
+                    <label class="ad-field">Lý do gửi cho người này<textarea name="reason" class="ad-input" rows="2" required maxlength="2000"></textarea></label>
+                    <div><button class="ad-btn">Áp dụng</button></div>
+                </form>
+                @push('scripts')
+                <script>
+                (() => {
+                    const type = document.querySelector('select[name="type"]'), days = document.getElementById('sanction-days');
+                    const sync = () => { days.hidden = ! ['mute', 'temporary_ban'].includes(type.value); };
+                    type.addEventListener('change', sync); sync();
+                })();
+                </script>
+                @endpush
+            </section>
+            @endcan
+
+            @can(\App\Authorization\Permissions::MANAGE_USER, $user)
+            @php $deletion = app(\App\Accounts\AccountLifecycle::class)->stateOf($user); @endphp
+            <section><h2>Xóa tài khoản</h2>
+                @if($deletion)
+                    <p>{{ $deletion['state'] === 'purging' ? 'Tài khoản đang được xóa vĩnh viễn, không thể khôi phục.' : 'Đã lên lịch xóa ('.($deletion['origin'] === 'admin' ? 'quản trị viên yêu cầu' : 'chủ tài khoản yêu cầu').'). Xóa vĩnh viễn sau '.$deletion['purge_after']->timezone('Asia/Ho_Chi_Minh')->format('H:i, d/m/Y').'.' }}</p>
+                    @if($deletion['state'] === 'pending' && $deletion['origin'] === 'admin')
+                    <form action="{{ route('admin.users.recover', $user) }}" method="POST">@csrf<button class="ad-btn">Khôi phục</button></form>
                     @endif
-                </div>
-                @endcan
-            </div>
-        </div>
+                @else
+                    <p class="ad-mut">Khóa ngay, xóa vĩnh viễn sau {{ \App\Accounts\AccountLifecycle::recoveryDays() }} ngày.</p>
+                    <form action="{{ route('admin.users.destroy', $user) }}" method="POST" onsubmit="vfConfirmForm(event, this, @js('Tài khoản '.$user->name.' sẽ bị khóa ngay và xóa vĩnh viễn sau '.\App\Accounts\AccountLifecycle::recoveryDays().' ngày. Trong thời gian đó chỉ quản trị viên khôi phục được.'))">@csrf @method('DELETE')<button class="ad-btn">Lên lịch xóa</button></form>
+                @endif
+            </section>
+            @endcan
+        </aside>
     </div>
-</x-app-layout>
+</x-admin-layout>

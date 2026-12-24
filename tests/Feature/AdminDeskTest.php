@@ -1,0 +1,137 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Authorization\Permissions;
+use App\Models\Comment;
+use App\Models\Report;
+use App\Models\Sanction;
+use App\Moderation\ModerationQueries;
+use App\Moderation\ModerationService;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\ModerationFixtures;
+use Tests\TestCase;
+
+/** The admin desk: hide and restore a comment directly, take a decision back, and see only one's own work. */
+class AdminDeskTest extends TestCase
+{
+    use ModerationFixtures;
+
+    private function events(string $commentId): array
+    {
+        $case = DB::connection('mongodb')->table('moderation_cases')->where('comment_id', $commentId)->first();
+
+        return array_column(json_decode(json_encode($case->events), true), 'type');
+    }
+
+    public function test_comments_are_hidden_and_restored_directly_and_every_time_is_logged(): void
+    {
+        $admin = $this->admin();
+        [$one, $two] = [$this->comment($author = $this->user(), $article = $this->article(), 'Một'), $this->comment($author, $article, 'Hai')];
+
+        $hidden = $this->actingAs($admin)->postJson(route('admin.comments.visibility'), ['ids' => [$one->id, $two->id], 'hidden' => 1])
+            ->assertOk()->assertJsonPath('message', 'Đã ẩn 2 bình luận.');
+        $this->assertTrue($one->fresh()->is_hidden && $two->fresh()->is_hidden);
+        $this->assertSame(0, Sanction::count());
+        $this->postJson(route('admin.comments.visibility'), ['ids' => [$one->id], 'hidden' => 1])->assertUnprocessable();
+
+        $this->postJson($hidden->json('undo.url'), $hidden->json('undo.data'))->assertOk();
+        $this->assertFalse($one->fresh()->is_hidden || $two->fresh()->is_hidden);
+        $this->assertSame(['COMMENT_HIDDEN', 'COMMENT_UNHIDDEN'], $this->events($one->id));
+        $this->assertNull(DB::connection('mongodb')->table('comments')->where('_id', $one->id)->first()->hide_log ?? null);
+        // Nobody reported it, so the review queue stays empty.
+        $this->assertSame(0, app(ModerationQueries::class)->pendingCaseCount());
+    }
+
+    public function test_a_comment_hidden_by_a_sanction_returns_only_with_that_sanction(): void
+    {
+        $admin = $this->admin();
+        $comment = $this->comment($author = $this->user(), $this->article());
+        $report = $this->report($this->user(), $comment);
+        $this->actingAs($admin)->putJson(route('admin.reports.update', $report), ['status' => 'warning', 'reason' => 'Xúc phạm', 'hide_comment' => 1])->assertOk();
+
+        $this->postJson(route('admin.comments.visibility'), ['ids' => [$comment->id], 'hidden' => 0])->assertUnprocessable();
+        $this->assertTrue($comment->fresh()->is_hidden);
+    }
+
+    public function test_a_log_entry_lost_between_the_two_writes_is_finished_by_repair(): void
+    {
+        $comment = $this->comment($this->user(), $this->article());
+        DB::connection('mongodb')->getCollection('comments')->updateOne(['_id' => $comment->id], ['$set' => ['is_hidden' => true, 'hide_log' => [[
+            'event_id' => '019b0000-0000-7000-8000-000000000001', 'type' => 'COMMENT_HIDDEN', 'actor_id' => (string) $this->admin()->id,
+            'note' => null, 'occurred_at' => '2026-12-24T01:00:00.000Z',
+        ]]]]);
+
+        app(ModerationService::class)->repair();
+        app(ModerationService::class)->repair();
+
+        $this->assertSame(['COMMENT_HIDDEN'], $this->events($comment->id));
+    }
+
+    public function test_every_decision_can_be_taken_back_and_decided_again(): void
+    {
+        $admin = $this->admin();
+        $article = $this->article();
+        foreach (['dismissed' => 'CASE_DISMISSED', 'hide' => 'CASE_ACTIONED', 'mute' => null] as $status => $event) {
+            $comment = $this->comment($author = $this->user(), $article);
+            $first = $this->report($this->user(), $comment);
+            $second = $this->report($this->user(), $comment);
+
+            $done = $this->actingAs($admin)->putJson(route('admin.reports.update', $first), ['status' => $status, 'reason' => 'Lý do', 'duration_days' => 3, 'hide_comment' => 1])->assertOk();
+            $this->assertNotSame('pending', $second->fresh()->status, $status);
+            $this->assertSame($status !== 'dismissed', $comment->fresh()->is_hidden, $status);
+
+            $this->postJson($done->json('undo.url'))->assertOk();
+            $this->assertFalse($comment->fresh()->is_hidden, $status);
+            $this->assertSame(['pending', 'pending'], [$first->fresh()->status, $second->fresh()->status], $status);
+            $this->assertNull($first->fresh()->decided_at, $status);
+            $this->assertFalse($author->fresh()->isMuted(), $status);
+            $this->assertSame(1, app(ModerationQueries::class)->pendingCaseCount(), $status);
+            $this->postJson($done->json('undo.url'))->assertUnprocessable();
+
+            // The next decision covers both reports again and the log keeps every step.
+            $this->putJson(route('admin.reports.update', $second), ['status' => 'false_report'])->assertOk();
+            $this->assertSame(['false_report', 'false_report'], [$first->fresh()->status, $second->fresh()->status], $status);
+            $events = $this->events($comment->id);
+            $this->assertContains('CASE_REOPENED', $events, $status);
+            $this->assertSame('CASE_FALSE_REPORT', end($events), $status);
+            if ($event) {
+                $this->assertContains($event, $events);
+            }
+        }
+    }
+
+    public function test_an_appealed_sanction_is_not_taken_back_from_the_report(): void
+    {
+        $admin = $this->admin();
+        $report = $this->report($this->user(), $this->comment($author = $this->user(), $this->article()));
+        $done = $this->actingAs($admin)->putJson(route('admin.reports.update', $report), ['status' => 'mute', 'reason' => 'Lý do'])->assertOk();
+        app(ModerationService::class)->submitAppeal($author, Sanction::first(), 'Mình không có ý đó');
+
+        $this->postJson($done->json('undo.url'))->assertUnprocessable();
+        $this->assertNull(Sanction::first()->revoked_at);
+        $this->assertSame('actioned', Report::find($report->id)->status);
+    }
+
+    public function test_today_shows_only_the_work_the_admin_may_do(): void
+    {
+        $report = $this->report($this->user(), $this->comment($this->user(), $this->article(), 'Bình luận đang chờ xử lý'));
+
+        $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('Bình luận đang chờ xử lý')->assertSee(route('admin.reports.update', $report), false);
+        $writer = $this->user(['role' => 'admin', 'permissions' => [Permissions::CONTENT]]);
+        $this->actingAs($writer)->get(route('admin.dashboard'))->assertOk()
+            ->assertDontSee('Bình luận đang chờ xử lý')->assertDontSee(route('admin.reports.index'), false);
+    }
+
+    public function test_quick_find_returns_only_what_the_admin_may_open(): void
+    {
+        $this->article();
+        $this->user(['name' => 'Bài Văn Test']);
+        $writer = $this->user(['role' => 'admin', 'permissions' => [Permissions::CONTENT]]);
+
+        $this->actingAs($writer)->getJson(route('admin.find', ['q' => 'bài']))->assertOk()
+            ->assertJsonPath('0.kind', 'Bài viết')->assertJsonCount(1);
+        $this->actingAs($this->admin())->getJson(route('admin.find', ['q' => 'bài']))->assertJsonCount(2);
+    }
+}

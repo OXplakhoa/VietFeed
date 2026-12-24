@@ -142,7 +142,7 @@ class ProSubscriptionTest extends TestCase
             ->assertSee('name="synthetic" value="1"', false)
             ->assertViewHas('users', fn ($users) => $users->total() === 1);
         $this->get('/admin/users/'.$pro->id.'/edit')->assertOk()->assertSee('Pro');
-        $this->get('/admin/dashboard')->assertOk()->assertViewHas('stats', fn ($stats) => $stats['users'] === 3 && $stats['pro_users'] === 1);
+        $this->get('/admin/figures')->assertOk()->assertViewHas('stats', fn ($stats) => $stats['users'] === 3 && $stats['pro_users'] === 1);
         $gateway = app(BillingGateway::class);
         $users = collect([$pro, $free]);
         $gateway->primeEntitlements($users);

@@ -367,14 +367,14 @@ class InteractionsMongoTest extends TestCase
         $mongo = DB::connection('mongodb');
         $mongo->enableQueryLog();
         try {
-            foreach (['/', '/bookmarks', '/articles/'.$article->slug, '/admin/dashboard', '/admin/articles?sort=boosts', '/admin/users'] as $path) {
+            foreach (['/', '/bookmarks', '/articles/'.$article->slug, '/admin/figures', '/admin/articles?sort=boosts', '/admin/users'] as $path) {
                 $mongo->flushQueryLog();
                 $response = $this->get($path)->assertOk();
                 $counts = collect($mongo->getQueryLog())->pluck('query');
                 $this->assertCount(1, $counts->filter(fn ($q) => str_contains($q, 'aggregate') && str_contains($q, 'bookmarks')), $path);
                 $this->assertCount($path === '/admin/users' ? 0 : 1,
                     $counts->filter(fn ($q) => str_contains($q, 'aggregate') && str_contains($q, 'boosts')), $path);
-                if ($path === '/admin/dashboard') {
+                if ($path === '/admin/figures') {
                     $response->assertViewHas('stats', fn ($stats) => $stats['bookmarks'] === 1 && $stats['boosts'] === 1);
                 } elseif ($path === '/admin/users') {
                     $users = $response->viewData('users')->keyBy('id');

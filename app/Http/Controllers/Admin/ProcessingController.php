@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Moderation\ModerationAudit;
 use App\StoryProcessing\StoryPipeline;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -14,6 +15,8 @@ use MongoDB\Driver\Exception\ConnectionException;
 
 class ProcessingController extends Controller
 {
+    use Answers;
+
     public function index(StoryPipeline $pipeline, ModerationAudit $audit): View
     {
         // Gate 9b: the moderation section is independent of the Story overview (REVIEW-1 NIT-5).
@@ -46,29 +49,30 @@ class ProcessingController extends Controller
         }
     }
 
-    public function retry(Request $request, StoryPipeline $pipeline, ModerationAudit $audit): RedirectResponse
+    public function retry(Request $request, StoryPipeline $pipeline, ModerationAudit $audit): JsonResponse|RedirectResponse
     {
         $input = $request->only('section', 'id');
+        $page = redirect()->route('admin.processing.index');
         $validator = Validator::make($input, [
             'section' => 'required|string|in:timeline,graph,moderation',
             'id' => ['required', 'string', 'max:50', 'regex:/^\d+-\d+$/D'],
         ]);
         if ($validator->fails()) {
-            return redirect()->route('admin.processing.index')->with('error', 'Mục hoặc mã yêu cầu không hợp lệ.');
+            return $this->refused($request, 'Mục hoặc mã yêu cầu không hợp lệ.', $page);
         }
         try {
             $stream = $input['section'] === 'moderation' ? $audit->stream() : $pipeline->stream($input['section']);
             $stream->replay($input['id']);
         } catch (\InvalidArgumentException) {
             // replay() uses this for missing entries, including an already replayed ID.
-            return redirect()->route('admin.processing.index')->with('error', 'Yêu cầu không còn trong danh sách.');
+            return $this->refused($request, 'Yêu cầu không còn trong danh sách.', $page);
         } catch (\Throwable $error) {
             $this->reportUnexpected($error, 'retry');
 
-            return redirect()->route('admin.processing.index')->with('error', 'Không thể đưa yêu cầu vào hàng đợi. Hãy kiểm tra lại danh sách.');
+            return $this->refused($request, 'Không thể đưa yêu cầu vào hàng đợi. Hãy kiểm tra lại danh sách.', $page);
         }
 
-        return redirect()->route('admin.processing.index')->with('success', 'Đã đưa yêu cầu vào hàng đợi. Đang chờ bộ xử lý.');
+        return $this->done($request, 'Đã đưa yêu cầu vào hàng đợi. Đang chờ bộ xử lý.', to: $page);
     }
 
     private function reportUnexpected(\Throwable $error, string $operation): void

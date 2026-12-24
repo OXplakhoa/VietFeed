@@ -13,6 +13,8 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class CategoryController extends Controller
 {
+    use Answers;
+
     public function index(Request $request)
     {
         $query = Category::query();
@@ -76,11 +78,12 @@ class CategoryController extends Controller
             ->with('success', 'Đã cập nhật chủ đề.');
     }
 
-    public function toggleActive(Category $category)
+    public function toggleActive(Request $request, Category $category)
     {
         $category->update(['is_active' => ! $category->is_active]);
 
-        return back()->with('success', $category->is_active ? 'Đã bật lại chủ đề. Người dùng sẽ thấy tin thuộc chủ đề này.' : 'Đã tắt chủ đề. Người dùng sẽ không thấy tin thuộc chủ đề này.');
+        return $this->done($request, ($category->is_active ? 'Đã bật ' : 'Đã tắt ').$category->name.'.',
+            ['url' => route('admin.categories.toggle-active', $category), 'method' => 'PATCH']);
     }
 
     public function destroy(Category $category)

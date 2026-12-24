@@ -46,6 +46,18 @@ final class Permissions
         self::DATA_BACKUP,
     ];
 
+    /** What each permission lets an admin do, in the words of the account page. */
+    public const LABELS = [
+        self::CONTENT => 'Sửa bài viết, nguồn tin, chủ đề',
+        self::COMMENTS => 'Ẩn và xóa bình luận',
+        self::MODERATION => 'Xử lý báo cáo, xử phạt, kháng cáo',
+        self::OPERATIONS => 'Theo dõi nguồn tin và tiến trình',
+        self::STORIES => 'Duyệt tóm tắt Story',
+        self::USERS => 'Quản lý tài khoản độc giả',
+        self::DATA_EXPORT => 'Xuất dữ liệu',
+        self::DATA_BACKUP => 'Tạo và tải bản sao lưu',
+    ];
+
     public const MANAGE_USER = 'manage-user-account';
 
     public static function register(): void

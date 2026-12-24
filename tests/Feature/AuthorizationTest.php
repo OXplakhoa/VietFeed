@@ -340,7 +340,7 @@ class AuthorizationTest extends TestCase
         $this->assertSame(['role' => 'admin', 'permissions' => [Permissions::STORIES]], json_decode($event['after_state'], true));
         $this->get(route('admin.authorization.audit'))->assertOk()->assertSee($super->name)->assertSee($target->name)
             ->assertSee('Vai trò: Người dùng → Quản trị viên')->assertSee('Quyền: — → stories.review')
-            ->assertSee('table-responsive')->assertDontSee($event['after_state']);
+            ->assertDontSee($event['after_state']);
         $target->delete();
         $this->get(route('admin.authorization.audit'))->assertOk()->assertSee('Người dùng đã xóa')->assertSee($target->id);
     }

@@ -33,7 +33,7 @@ class SourceHealthMonitorTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.sources.health'))
             ->assertOk()
-            ->assertSee('Source Health Monitor')
+            ->assertSee('Tình trạng nguồn tin')
             ->assertSee('Test Feed');
     }
 
