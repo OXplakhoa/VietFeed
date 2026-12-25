@@ -21,7 +21,7 @@
         </form>
     </div>
 
-    <table class="ad-list">
+    <table class="ad-list ad-tight">
         <thead><tr>
             <th><input type="checkbox" class="ad-pick" data-all aria-label="Chọn mọi bình luận trên trang này"></th>
             <th>Bình luận</th><th>Người viết</th><th>Bài viết</th><th>Tình trạng</th><th><span class="visually-hidden">Hành động</span></th>
@@ -29,10 +29,10 @@
         <tbody>
         @forelse($comments as $c)
             <tr>
-                <td><input type="checkbox" class="ad-pick" name="ids[]" value="{{ $c->id }}" form="ad-many" aria-label="Chọn bình luận của {{ $c->user?->name ?? 'người dùng đã xóa' }}"></td>
-                <td class="ad-main-cell"><span class="ad-clamp {{ $c->is_hidden ? 'ad-off' : '' }}">{{ $c->body }}</span><small>{{ $c->parent_id ? 'Trả lời, ' : '' }}{{ $c->created_at->locale('vi')->diffForHumans() }}</small></td>
+                <td><label class="ad-tap"><input type="checkbox" class="ad-pick" name="ids[]" value="{{ $c->id }}" form="ad-many" aria-label="Chọn bình luận của {{ $c->user?->name ?? 'người dùng đã xóa' }}"></label></td>
+                <td class="ad-main-cell"><span class="ad-clamp {{ $c->is_hidden ? 'ad-off' : '' }}">{{ $c->body }}</span><small><span class="ad-phone">{{ $c->user?->name ?? 'Người dùng đã xóa' }}, </span>{{ $c->parent_id ? 'trả lời ' : '' }}{{ $c->created_at->locale('vi')->diffForHumans() }}@if($c->is_hidden)<span class="ad-phone">, {{ $c->hidden_by_sanction_id ? 'ẩn do xử phạt' : 'đang ẩn' }}</span>@endif</small></td>
                 <td data-l="Người viết">{{ $c->user?->name ?? 'Người dùng đã xóa' }}</td>
-                <td data-l="Bài viết" style="max-width:240px">@if($c->article)<a class="ad-clamp" href="{{ route('articles.show', $c->article->slug) }}" target="_blank">{{ $c->article->title }}</a>@else Đã bị xóa @endif</td>
+                <td data-l="Bài viết" class="ad-where" style="max-width:240px">@if($c->article)<a class="ad-clamp" href="{{ route('articles.show', $c->article->slug) }}" target="_blank">{{ $c->article->title }}</a>@else Đã bị xóa @endif</td>
                 <td data-l="Tình trạng"><span class="ad-st {{ $c->is_hidden ? 'is-off' : 'is-ok' }}">{{ $c->is_hidden ? ($c->hidden_by_sanction_id ? 'Ẩn do xử phạt' : 'Đang ẩn') : 'Đang hiện' }}</span></td>
                 <td class="ad-acts">
                     @if($c->hidden_by_sanction_id)

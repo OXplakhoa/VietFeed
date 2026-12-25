@@ -1,7 +1,7 @@
 <x-admin-layout>
-    <x-slot name="title">Duyệt tóm tắt — Quản trị VietFeed</x-slot>
+    <x-slot name="title">Tóm tắt Story — Quản trị VietFeed</x-slot>
 
-    <header class="ad-head"><h1>Duyệt tóm tắt</h1><p>50 Story mới nhất</p></header>
+    <header class="ad-head"><h1>Tóm tắt Story</h1><p>50 Story mới nhất</p></header>
 
     <table class="ad-list">
         <thead><tr><th>Story</th><th>Bài viết</th><th>Bản tóm tắt</th><th>Đang hiện cho độc giả</th></tr></thead>

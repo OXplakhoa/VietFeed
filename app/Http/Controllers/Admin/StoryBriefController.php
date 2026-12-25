@@ -83,8 +83,8 @@ final class StoryBriefController extends Controller
         $page = redirect()->route('admin.stories.show', $story->id);
 
         return $queued
-            ? $this->done($request, 'Đã đưa yêu cầu tạo tóm tắt vào hàng đợi.', to: $page)
-            : $this->refused($request, 'Chưa thể đưa yêu cầu vào hàng đợi. Vui lòng tải lại và thử lại.', $page);
+            ? $this->done($request, 'AI đang viết lại bản tóm tắt.', to: $page)
+            : $this->refused($request, 'Chưa viết lại được. Vui lòng tải lại trang và thử lại.', $page);
     }
 
     private function review(Request $request, string $story, BriefStore $store, bool $accept): JsonResponse|RedirectResponse
@@ -97,7 +97,7 @@ final class StoryBriefController extends Controller
         $page = redirect()->route('admin.stories.show', $story);
 
         return $reviewed
-            ? $this->done($request, $accept ? 'Đã duyệt tóm tắt AI.' : 'Đã từ chối tóm tắt AI.', to: $page)
+            ? $this->done($request, $accept ? 'Đã đăng tóm tắt.' : 'Đã từ chối bản tóm tắt.', to: $page)
             : $this->refused($request, 'Bản nháp không còn là bản hiện tại của Story. Vui lòng tải lại trang.', $page);
     }
 }

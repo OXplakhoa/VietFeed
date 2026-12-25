@@ -33,6 +33,9 @@ class DashboardController extends Controller
             'facts' => $desk->facts(Gate::allows(Permissions::USERS) ? $this->proCount() : null),
             'articlesPerDay' => $days->mapWithKeys(fn ($day) => [$day => (int) $perDay->get($day, 0)]),
             'sources' => Desk::showsSources() ? $desk->sources() : null,
+            'duty' => Desk::duty(),
+            // With no area at all the page says whom to ask for one.
+            'askWhom' => Gate::any(Permissions::ALL) ? null : User::where('role', Permissions::SUPER_ADMIN)->orderBy('name')->limit(3)->pluck('name'),
         ]);
     }
 

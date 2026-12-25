@@ -17,7 +17,7 @@
             <a href="{{ route('admin.sources.edit', $source) }}" class="ad-btn">Sửa</a>
         </div>
     </header>
-    @if($source->last_error_type)<p class="ad-alert">Lần lỗi gần nhất: {{ $source->last_error_message }} ({{ $source->last_error_type }})</p>@endif
+    @if($source->last_error_type)<p class="ad-alert"><span title="{{ $source->last_error_message }}">Lần lấy tin gần nhất bị lỗi: {{ Str::lcfirst(\App\Admin\Words::feedError($source->last_error_type, $source->last_error_message)) }}.</span></p>@endif
 
     <div class="ad-case">
         <div>
@@ -39,7 +39,7 @@
                         <tr><td class="ad-main-cell"><span class="ad-st is-{{ $state($log->status)[1] }}">{{ $state($log->status)[0] }}</span></td>
                             <td data-l="Số bài">{{ $log->items_found === null ? 'Không rõ' : $log->items_found.' đọc được, '.($log->items_created ?? 0).' mới' }}</td>
                             <td data-l="Lúc"><span>{{ $log->started_at?->timezone('Asia/Ho_Chi_Minh')->format('H:i, d/m') ?? 'Chưa chạy' }}<small>{{ ['scheduled_fetch' => 'Theo lịch', 'manual_retry' => 'Lấy tay', 'rss_test' => 'Thử đọc'][$log->type] ?? $log->type }}</small></span></td>
-                            <td data-l="Lỗi">{{ $log->error_type ? Str::limit($log->error_message, 80) : 'Không' }}</td></tr>
+                            <td data-l="Lỗi">@if($log->error_type)<span title="{{ $log->error_message }}">{{ \App\Admin\Words::feedError($log->error_type, $log->error_message) }}</span>@else Không @endif</td></tr>
                     @empty<tr><td colspan="4" class="ad-none">Chưa lấy lần nào.</td></tr>@endforelse</tbody>
                 </table>
                 @endunless

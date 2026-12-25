@@ -8,8 +8,8 @@
 
     <header class="ad-head">
         <h1>Hôm nay</h1>
-        <p>{{ $weekday }}, {{ now('Asia/Ho_Chi_Minh')->format('d/m/Y') }}. <span data-waiting>{{ $waiting ? $waiting.' việc đang chờ.' : 'Không có việc nào chờ.' }}</span></p>
-        <p class="ad-hint"><kbd>J</kbd> <kbd>K</kbd> chuyển việc, <kbd>Z</kbd> hoàn tác</p>
+        <p>{{ $weekday }}, {{ now('Asia/Ho_Chi_Minh')->format('d/m/Y') }}. @if($duty)<span data-waiting>{{ $waiting ? $waiting.' việc đang chờ.' : 'Không có việc nào chờ.' }}</span>@endif</p>
+        <p class="ad-hint" @if(! $waiting) hidden @endif><kbd>J</kbd> <kbd>K</kbd> chuyển việc, <kbd>Z</kbd> hoàn tác</p>
     </header>
 
     <div class="ad-desk">
@@ -35,7 +35,7 @@
                                     @forelse($case->past->take(3) as $past)<li>{{ $past->typeLabel() }}, {{ $past->created_at->format('d/m/Y') }}: {{ $past->reason }}</li>@empty<li class="ad-mut">Chưa từng bị phạt</li>@endforelse
                                 </ul></div>
                             </div>
-                            @include('admin.partials.decide', ['report' => $report, 'gone' => $case->comment_state === 'deleted', 'why' => $report->reasonLabel().($case->article ? ': bình luận trong bài “'.$case->article->title.'”.' : '.')])
+                            @include('admin.partials.decide', ['report' => $report, 'gone' => $case->comment_state === 'deleted', 'article' => $case->article])
                             <a class="ad-more" href="{{ route('admin.reports.show', $report) }}">Xem cả lịch sử của vụ này</a>
                         </div>
                     </details></li>
@@ -59,7 +59,7 @@
                             <form class="ad-form" method="POST" action="{{ route('admin.sanctions.update', $sanction) }}" data-decide>
                                 @csrf @method('PUT')
                                 <fieldset class="ad-opts"><legend>Quyết định</legend>
-                                    <label><input type="radio" name="appeal_status" value="approved" data-press="Gỡ phạt" data-sure="Bấm lần nữa để gỡ phạt" required><span>Gỡ phạt</span><kbd>1</kbd></label>
+                                    <label><input type="radio" name="appeal_status" value="approved" data-press="Gỡ mức phạt" data-sure="Bấm lần nữa để gỡ mức phạt" required><span>Gỡ mức phạt</span><kbd>1</kbd></label>
                                     <label><input type="radio" name="appeal_status" value="denied" data-press="Giữ mức phạt" data-sure="Bấm lần nữa để giữ mức phạt"><span>Giữ mức phạt</span><kbd>2</kbd></label>
                                 </fieldset>
                                 <label class="ad-field">Lời nhắn (không bắt buộc)<textarea class="ad-input" name="note" rows="2" maxlength="2000" placeholder="Giải thích ngắn cho người kháng cáo"></textarea></label>
@@ -112,7 +112,7 @@
                             <p class="ad-ctx">@if($source->consecutive_failures) Đã lỗi {{ $source->consecutive_failures }} lần liên tiếp. @endif Người đọc vẫn thấy các bài đã có.</p>
                             <form class="ad-row" method="POST" action="{{ route('admin.sources.retry', $source) }}" data-decide>
                                 @csrf <input type="hidden" name="active" value="0">
-                                <button class="ad-btn ad-go" data-main>Thử lại ngay</button>
+                                <button class="ad-btn ad-go" data-main>Lấy tin ngay</button>
                                 @can(\App\Authorization\Permissions::CONTENT)<button class="ad-btn" formaction="{{ route('admin.sources.toggle-active', $source) }}" name="_method" value="PATCH">Tạm tắt nguồn này</button>@endcan
                                 <a class="ad-more" href="{{ route('admin.sources.health', ['q' => $source->name]) }}">Xem các lần lấy tin</a>
                             </form>
@@ -135,7 +135,9 @@
             </section>
             @endif
 
-            <div class="ad-none" data-empty @if($waiting) hidden @endif><b>Xong hết việc rồi</b>Khi có báo cáo, kháng cáo hoặc nguồn tin lỗi, chúng sẽ hiện ở đây.</div>
+            @if($duty)<div class="ad-none" data-empty @if($waiting) hidden @endif><b>Xong hết việc rồi</b>Khi có {{ collect($duty)->join(', ', ' hoặc ') }}, việc sẽ hiện ở đây.</div>
+            @elseif($askWhom === null)<div class="ad-none"><b>Phần của bạn không có việc chờ duyệt</b>Mở các trang bạn phụ trách ở menu.</div>
+            @else<div class="ad-none"><b>Bạn chưa được giao phần nào</b>Nhờ {{ $askWhom->join(', ', ' hoặc ') ?: 'quản trị viên toàn quyền' }} giao việc cho bạn ở trang Tài khoản.</div>@endif
         </div>
 
         <aside class="ad-side" aria-label="Số liệu hôm nay">

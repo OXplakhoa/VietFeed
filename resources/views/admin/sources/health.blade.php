@@ -16,7 +16,7 @@
         <section class="ad-panel p-3 mb-4">
             <h2>Kết quả thử {{ $test['source'] }}</h2>
             @if($test['error_type'])
-                <p class="mb-0">Không đọc được: {{ $test['error_message'] }} ({{ $test['error_type'] }}, mã {{ $test['http_status'] ?? 'không có' }})</p>
+                <p class="mb-0"><span title="{{ $test['error_message'] }}">{{ \App\Admin\Words::feedError($test['error_type'], $test['error_message'], $test['http_status']) }}.</span></p>
             @else
                 <p>Đọc được {{ $test['valid_items'] }} trên {{ $test['items_found'] }} bài trong {{ $test['duration_ms'] }} ms. Thiếu ảnh {{ $test['missing_image_count'] }}, sai ngày {{ $test['date_parse_error_count'] }}.</p>
                 <ul class="ad-lines">@foreach($test['sample_items'] ?? [] as $item)<li><a href="{{ $item['link'] }}" target="_blank" rel="noopener">{{ $item['title'] }}</a></li>@endforeach</ul>
@@ -48,7 +48,7 @@
                 <td class="ad-main-cell">@can(\App\Authorization\Permissions::CONTENT)<a href="{{ route('admin.sources.show', $source) }}">{{ $source->name }}</a>@else{{ $source->name }}@endcan<small>{{ $source->category->name ?? 'Chưa có chủ đề' }}, {{ number_format($source->articles_count, 0, ',', '.') }} bài</small></td>
                 <td data-l="Tình trạng"><span class="ad-st is-{{ $state($source->health_status)[1] }}">{{ $state($source->health_status)[0] }}</span>@if($source->consecutive_failures)<small>{{ $source->consecutive_failures }} lần liên tiếp</small>@endif</td>
                 <td data-l="Lấy được">{{ $when($source->last_successful_fetch_at) }}</td>
-                <td data-l="Lần cuối" style="max-width:300px">@if($source->last_error_type){{ Str::limit($source->last_error_message, 110) }}<small>{{ $source->last_error_type }}</small>@else{{ $source->last_valid_items ?? 0 }} bài đọc được<small>{{ $source->last_duplicate_count ?? 0 }} bài đã có sẵn</small>@endif</td>
+                <td data-l="Lần cuối" style="max-width:300px">@if($source->last_error_type)<span title="{{ $source->last_error_message }}">{{ \App\Admin\Words::feedError($source->last_error_type, $source->last_error_message) }}</span>@else{{ $source->last_valid_items ?? 0 }} bài đọc được<small>{{ $source->last_duplicate_count ?? 0 }} bài đã có sẵn</small>@endif</td>
                 <td class="ad-acts">
                     <form action="{{ route('admin.sources.retry', $source) }}" method="POST">@csrf<button class="ad-txt">Lấy tin ngay</button></form>
                     <form action="{{ route('admin.sources.test', $source) }}" method="POST">@csrf<button class="ad-txt">Thử đọc</button></form>
@@ -69,7 +69,7 @@
             <tbody>@foreach($recentLogs as $log)
                 <tr><td class="ad-main-cell">{{ $log->source->name }}</td><td data-l="Kết quả"><span class="ad-st is-{{ $state($log->status)[1] }}">{{ $state($log->status)[0] }}</span></td>
                     <td data-l="Số bài">{{ $log->items_found ?? 'Không rõ' }}</td><td data-l="Lúc">{{ $log->started_at?->timezone('Asia/Ho_Chi_Minh')->format('H:i, d/m') ?? 'Chưa chạy' }}</td>
-                    <td data-l="Lỗi" style="max-width:300px">{{ $log->error_type ? Str::limit($log->error_message, 80) : 'Không' }}</td></tr>
+                    <td data-l="Lỗi" style="max-width:300px">@if($log->error_type)<span title="{{ $log->error_message }}">{{ \App\Admin\Words::feedError($log->error_type, $log->error_message) }}</span>@else Không @endif</td></tr>
             @endforeach</tbody>
         </table>
     </section>

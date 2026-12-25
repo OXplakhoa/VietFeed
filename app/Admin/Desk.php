@@ -81,6 +81,16 @@ final class Desk
         return self::STREAMS;
     }
 
+    /** @return list<string> the kinds of work that can reach this admin's queue */
+    public static function duty(): array
+    {
+        return array_keys(array_filter([
+            'báo cáo, kháng cáo' => Gate::allows(Permissions::MODERATION),
+            'tóm tắt cần duyệt' => Gate::allows(Permissions::STORIES),
+            'nguồn tin lỗi' => Gate::allows(Permissions::OPERATIONS),
+        ]));
+    }
+
     /** Source names and states are for the admins who look after the news or its fetching. */
     public static function showsSources(): bool
     {

@@ -67,6 +67,8 @@ function count(name, by) {
     if (line) line.textContent = left ? `${left} việc đang chờ.` : 'Không có việc nào chờ.';
     const empty = $('[data-empty]');
     if (empty) empty.hidden = left > 0;
+    const hint = $('.ad-hint');
+    if (hint) hint.hidden = left === 0;
 }
 
 /** Rows below a finished one glide into place. */
@@ -169,6 +171,8 @@ document.addEventListener('change', (e) => {
     if (e.target.matches('.ad-pick')) picks(e.target);
 });
 $$('[data-decide]').forEach(label);
+// On a phone the tabs are one row that scrolls: start at the chosen one.
+$$('.ad-tabs [aria-current]').forEach((tab) => { tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 16; });
 
 // ── Several comments at once ──────────────────────────────────
 function picks(box) {
@@ -182,7 +186,7 @@ function picks(box) {
 // ── Quick find ────────────────────────────────────────────────
 const finder = $('#ad-finder');
 const field = $('input', finder);
-const pages = $$('body > .ad-nav a:not(.ad-logo)').map((a) => ({ name: ($('span', a) ?? a).textContent.trim(), kind: 'Trang', url: a.href }));
+const pages = $$('body > .ad-nav a:not(.ad-logo)').map((a) => ({ name: $('span', a)?.textContent.trim() ?? a.getAttribute('aria-label'), kind: 'Trang', url: a.href }));
 let at = 0;
 let asked = 0;
 let timer = 0;

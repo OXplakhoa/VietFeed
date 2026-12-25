@@ -220,7 +220,7 @@ class StoryBriefTest extends TestCase
         }
         $this->actingAs(User::factory()->create(['role' => 'admin', 'permissions' => [Permissions::STORIES]]));
         $this->get('/admin/stories')->assertOk()->assertSee($story->title)->assertSee('Đang chờ xử lý');
-        $this->get($uri)->assertOk()->assertSee('Tạo bản khác');
+        $this->get($uri)->assertOk()->assertSee('Viết lại');
         $this->app->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
         {
             protected function runningUnitTests(): bool
@@ -386,7 +386,7 @@ class StoryBriefTest extends TestCase
         $base = '/admin/stories/'.$story->id;
         $this->get($base)->assertOk()->assertSee('Đang tạo');
         DB::connection('mongodb')->getCollection('stories')->updateOne(['_id' => $story->id], ['$set' => ['brief.lease_until' => new UTCDateTime(0)]]);
-        $this->get($base)->assertOk()->assertSee('Thất bại')->assertSee('Quá hạn xử lý, có thể tạo lại.')->assertSee('Tạo bản khác');
+        $this->get($base)->assertOk()->assertSee('Thất bại')->assertSee('Quá hạn xử lý, có thể viết lại.')->assertSee('Viết lại');
         $this->get('/admin/stories')->assertOk()->assertSee('>Thất bại<', false);
         $this->post($base.'/retry')->assertSessionHas('success');
         $this->assertSame('queued', $story->fresh()->brief['state']);

@@ -18,7 +18,7 @@
         <table class="ad-list">
             <thead><tr><th>Story</th><th>Việc</th><th>Đã thử</th><th><span class="visually-hidden">Hành động</span></th></tr></thead>
             <tbody>@foreach($section['dead'] as $entry)
-                <tr><td class="ad-main-cell">@if($entry['story'] && Str::isUuid($entry['story']))<a href="{{ route('stories.show', $entry['story']) }}">{{ $entry['story_title'] }}</a>@else Không xác định @endif</td><td data-l="Việc">{{ $entry['type'] }}<small>Phiên bản {{ $entry['version'] }}{{ $entry['has_error'] ? ', có ghi lỗi' : '' }}</small></td><td data-l="Đã thử">{{ $entry['attempts'] ? $entry['attempts'].' lần' : 'Không rõ' }}</td>
+                <tr><td class="ad-main-cell">@if($entry['story'] && Str::isUuid($entry['story']))<a href="{{ route('stories.show', $entry['story']) }}">{{ $entry['story_title'] }}</a>@else Không xác định @endif</td><td data-l="Việc" title="{{ $entry['type'] }}">{{ \App\Admin\Words::job($entry['type']) }}<small>Phiên bản {{ $entry['version'] }}{{ $entry['has_error'] ? ', có ghi lỗi' : '' }}</small></td><td data-l="Đã thử">{{ $entry['attempts'] ? $entry['attempts'].' lần' : 'Không rõ' }}</td>
                     <td class="ad-acts"><form method="POST" action="{{ route('admin.processing.retry') }}">@csrf<input type="hidden" name="section" value="{{ $name }}"><input type="hidden" name="id" value="{{ $entry['id'] }}"><button class="ad-btn">Thử lại</button></form></td></tr>
             @endforeach</tbody>
         </table>
@@ -42,7 +42,7 @@
         <table class="ad-list">
             <thead><tr><th>Vụ việc</th><th>Việc</th><th>Đã thử</th><th><span class="visually-hidden">Hành động</span></th></tr></thead>
             <tbody>@foreach($section['dead'] as $entry)
-                <tr><td class="ad-main-cell">{{ $entry['case'] ?? 'Không xác định' }}</td><td data-l="Việc">{{ $entry['type'] }}<small>Phiên bản {{ $entry['version'] }}{{ $entry['has_error'] ? ', có ghi lỗi' : '' }}</small></td><td data-l="Đã thử">{{ $entry['attempts'] ? $entry['attempts'].' lần' : 'Không rõ' }}</td>
+                <tr><td class="ad-main-cell">{{ $entry['case'] ?? 'Không xác định' }}</td><td data-l="Việc" title="{{ $entry['type'] }}">{{ \App\Admin\Words::job($entry['type']) }}<small>Phiên bản {{ $entry['version'] }}{{ $entry['has_error'] ? ', có ghi lỗi' : '' }}</small></td><td data-l="Đã thử">{{ $entry['attempts'] ? $entry['attempts'].' lần' : 'Không rõ' }}</td>
                     <td class="ad-acts"><form method="POST" action="{{ route('admin.processing.retry') }}">@csrf<input type="hidden" name="section" value="moderation"><input type="hidden" name="id" value="{{ $entry['id'] }}"><button class="ad-btn">Thử lại</button></form></td></tr>
             @endforeach</tbody>
         </table>

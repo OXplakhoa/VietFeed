@@ -265,8 +265,11 @@ class Sanction extends Model
 
     public function durationLabel(): string
     {
-        if ($this->type === 'warning' || $this->type === 'permanent_ban') {
-            return $this->type === 'warning' ? 'Vĩnh viễn' : 'Vĩnh viễn';
+        if ($this->type === 'warning') {
+            return ''; // said once, it does not last
+        }
+        if ($this->type === 'permanent_ban') {
+            return 'Vĩnh viễn';
         }
 
         if ($this->expires_at === null) {
