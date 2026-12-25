@@ -35,7 +35,7 @@
                                     @forelse($case->past->take(3) as $past)<li>{{ $past->typeLabel() }}, {{ $past->created_at->format('d/m/Y') }}: {{ $past->reason }}</li>@empty<li class="ad-mut">Chưa từng bị phạt</li>@endforelse
                                 </ul></div>
                             </div>
-                            @include('admin.partials.decide', ['report' => $report, 'why' => $report->reasonLabel().($case->article ? ': bình luận trong bài “'.$case->article->title.'”.' : '.')])
+                            @include('admin.partials.decide', ['report' => $report, 'gone' => $case->comment_state === 'deleted', 'why' => $report->reasonLabel().($case->article ? ': bình luận trong bài “'.$case->article->title.'”.' : '.')])
                             <a class="ad-more" href="{{ route('admin.reports.show', $report) }}">Xem cả lịch sử của vụ này</a>
                         </div>
                     </details></li>

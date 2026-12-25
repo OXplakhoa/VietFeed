@@ -154,7 +154,7 @@ class ModerationService
                 throw new ModerationException(self::APPEALED);
             }
             if ($sanction !== null && $sanction->revoked_at === null && $sanction->is_active) {
-                $this->revokeSanction($admin, $sanction, $note, unlessAppealed: true);
+                $this->revokeSanction($admin, $sanction, $note, undo: true);
             }
         }
         $this->cases->reopen($caseId, $opId, (string) $admin->id, $note);
@@ -369,18 +369,19 @@ class ModerationService
     /**
      * Revoke (replaces delete): the sanction stays in history with who/when/why.
      * Undoing the sanction also unhides every comment this very sanction hid.
-     * With `$unlessAppealed` the write itself refuses an appealed sanction, so an appeal sent at the
-     * same moment is never left waiting on a sanction that is already lifted.
+     * With `$undo` a comment that was hidden before the sanction goes back to being hidden, and the write
+     * itself refuses an appealed sanction, so an appeal sent at the same moment is never left waiting on
+     * a sanction that is already lifted.
      *
      * @throws ModerationException
      */
-    public function revokeSanction(User $admin, Sanction $sanction, ?string $note, bool $unlessAppealed = false): Sanction
+    public function revokeSanction(User $admin, Sanction $sanction, ?string $note, bool $undo = false): Sanction
     {
         $id = (string) $sanction->id;
-        $before = $this->sanctionWrite($id, ['revoked_at' => null, 'is_active' => true] + ($unlessAppealed ? ['appeal_status' => 'none'] : []), $this->revocation($admin, $note, 'admin'),
-            $this->revokeEvents($id, $admin, $note));
+        $before = $this->sanctionWrite($id, ['revoked_at' => null, 'is_active' => true] + ($undo ? ['appeal_status' => 'none'] : []), $this->revocation($admin, $note, $undo ? 'undo' : 'admin'),
+            $this->revokeEvents($id, $admin, $note, $undo));
         if ($before === null) {
-            if ($unlessAppealed && Sanction::find($id)?->appeal_status !== 'none') {
+            if ($undo && Sanction::find($id)?->appeal_status !== 'none') {
                 throw new ModerationException(self::APPEALED);
             }
             throw new ModerationException('Biện pháp xử lý này đã được thu hồi hoặc không còn hiệu lực.');
@@ -614,11 +615,12 @@ class ModerationService
         }
         // Single-document conditional update: a visible comment is hidden, and one an admin hid directly or
         // through a report now belongs to this sanction (owner decision of 2026-12-25). One already hidden
-        // by another sanction keeps its owner (owner decision 1, R4).
+        // by another sanction keeps its owner (owner decision 1, R4). hidden_before_sanction remembers which
+        // of the two it was, so that undoing the sanction does not publish a comment that was already hidden.
         $commentId = (string) $case['comment_id'];
         $this->collection('comments')->updateOne(
             ['_id' => $commentId, '$or' => [['is_hidden' => ['$ne' => true]], ['hidden_by_sanction_id' => null]]],
-            ['$set' => ['is_hidden' => true, 'hidden_by_sanction_id' => $sanctionId, 'hidden_by_decision_id' => null, 'updated_at' => new UTCDateTime(now())]]);
+            [['$set' => ['hidden_before_sanction' => ['$eq' => ['$is_hidden', true]], 'is_hidden' => true, 'hidden_by_sanction_id' => $sanctionId, 'updated_at' => new UTCDateTime(now())]]]);
         $comment = $this->collection('comments')->findOne(['_id' => $commentId], ['projection' => ['is_hidden' => 1, 'hidden_by_sanction_id' => 1]]);
         $applied = $comment !== null && ($comment['is_hidden'] ?? false) === true && (string) ($comment['hidden_by_sanction_id'] ?? '') === $sanctionId;
         // Re-check BEFORE recording the outcome: a revoke that ran between our check and the hide must win.
@@ -648,14 +650,25 @@ class ModerationService
     /** Apply the recorded unhide decision (idempotent: only comments still hidden by this sanction) and clear the marker. */
     private function finishUnhide(string $sanctionId): void
     {
+        $this->returnEarlierHides($sanctionId);
         $this->collection('comments')->updateMany(['hidden_by_sanction_id' => $sanctionId], $this->unhideUpdate());
         $this->collection()->updateOne(['_id' => $sanctionId], ['$unset' => ['unhide_pending' => '']]);
+    }
+
+    /** An undone sanction gives back, still hidden, the comments that were hidden before it. */
+    private function returnEarlierHides(string $sanctionId): void
+    {
+        if (Sanction::find($sanctionId)?->revoked_via === 'undo') {
+            $this->collection('comments')->updateMany(['hidden_by_sanction_id' => $sanctionId, 'hidden_before_sanction' => true],
+                ['$set' => ['hidden_by_sanction_id' => null, 'updated_at' => new UTCDateTime(now())], '$unset' => ['hidden_before_sanction' => '']]);
+        }
     }
 
     /** Unhide every comment hidden by this sanction; one COMMENT_UNHIDDEN per comment actually changed. */
     private function unhideComments(string $sanctionId, ?string $actorId): int
     {
         $count = 0;
+        $this->returnEarlierHides($sanctionId);
         foreach ($this->commentsHiddenBy($sanctionId) as $commentId) {
             // Conditional on this very sanction: a comment re-hidden by another sanction is never unhidden.
             $changed = $this->collection('comments')->updateOne(['_id' => $commentId, 'hidden_by_sanction_id' => $sanctionId], $this->unhideUpdate())->getModifiedCount();
@@ -669,10 +682,10 @@ class ModerationService
     }
 
     /** COMMENT_UNHIDDEN decisions recorded in the same write as the revoke (applied to the comments right after). */
-    private function revokeEvents(string $sanctionId, User $admin, ?string $note): array
+    private function revokeEvents(string $sanctionId, User $admin, ?string $note, bool $undo = false): array
     {
         $events = [['SANCTION_REVOKED', (string) $admin->id, $note, []]];
-        foreach ($this->commentsHiddenBy($sanctionId) as $commentId) {
+        foreach ($this->commentsHiddenBy($sanctionId, $undo ? ['hidden_before_sanction' => ['$ne' => true]] : []) as $commentId) {
             $events[] = ['COMMENT_UNHIDDEN', (string) $admin->id, null, ['comment_id' => $commentId]];
         }
 
@@ -680,15 +693,16 @@ class ModerationService
     }
 
     /** @return list<string> ids of the comments currently hidden by this sanction */
-    private function commentsHiddenBy(string $sanctionId): array
+    private function commentsHiddenBy(string $sanctionId, array $only = []): array
     {
         return array_map(fn ($doc) => (string) $doc['_id'],
-            $this->collection('comments')->find(['hidden_by_sanction_id' => $sanctionId], ['projection' => ['_id' => 1]])->toArray());
+            $this->collection('comments')->find(['hidden_by_sanction_id' => $sanctionId] + $only, ['projection' => ['_id' => 1]])->toArray());
     }
 
     private function unhideUpdate(): array
     {
-        return ['$set' => ['is_hidden' => false, 'hidden_by_sanction_id' => null, 'updated_at' => new UTCDateTime(now())]];
+        return ['$set' => ['is_hidden' => false, 'hidden_by_sanction_id' => null, 'hidden_by_decision_id' => null, 'updated_at' => new UTCDateTime(now())],
+            '$unset' => ['hidden_before_sanction' => '']];
     }
 
     private function revocation(User $admin, ?string $note, string $via): array

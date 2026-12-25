@@ -86,12 +86,37 @@ class AdminDeskTest extends TestCase
         }
     }
 
+    public function test_undoing_a_sanction_never_publishes_a_comment_that_was_already_hidden(): void
+    {
+        [$admin, $service] = [$this->admin(), app(ModerationService::class)];
+        $report = $this->report($this->user(), $comment = $this->comment($this->user(), $this->article()));
+        $service->hideComment($admin, $comment, null);
+        $url = route('admin.reports.update', $report);
+        $mute = ['status' => 'mute', 'reason' => 'Lý do', 'hide_comment' => 1];
+
+        $undo = $this->actingAs($this->admin())->putJson($url, $mute)->assertOk();
+        $this->postJson($undo->json('undo.url'), $undo->json('undo.data'))->assertOk();
+        $service->repair();
+        $this->assertTrue($comment->fresh()->is_hidden);
+        $this->assertNull($comment->fresh()->hidden_by_sanction_id);
+        $this->assertNotContains('COMMENT_UNHIDDEN', array_column(json_decode(json_encode(Sanction::first()->events), true), 'type'));
+
+        // It is an ordinary direct hide again: shown by hand, then hidden by a new sanction whose undo shows it.
+        $service->restoreComment($admin, $comment->fresh(), null);
+        $undo = $this->putJson($url, $mute)->assertOk();
+        $this->assertTrue($comment->fresh()->is_hidden);
+        $this->postJson($undo->json('undo.url'), $undo->json('undo.data'))->assertOk();
+        $this->assertFalse($comment->fresh()->is_hidden);
+    }
+
     public function test_only_hiding_a_deleted_comment_is_refused_and_the_report_keeps_waiting(): void
     {
         $report = $this->report($this->user(), $comment = $this->comment($this->user(), $this->article()));
         $comment->delete();
 
-        $this->actingAs($this->admin())->putJson(route('admin.reports.update', $report), ['status' => 'hide'])->assertUnprocessable();
+        $this->actingAs($this->admin())->get(route('admin.reports.show', $report))->assertOk()
+            ->assertSee('value="dismissed"', false)->assertDontSee('value="hide"', false);
+        $this->putJson(route('admin.reports.update', $report), ['status' => 'hide'])->assertUnprocessable();
         $this->assertSame('pending', $report->fresh()->status);
     }
 
@@ -218,7 +243,7 @@ class AdminDeskTest extends TestCase
         $service->submitAppeal($author, Sanction::find($read->id), 'Mình không có ý đó');
 
         try {
-            $service->revokeSanction($admin, $read, null, unlessAppealed: true);
+            $service->revokeSanction($admin, $read, null, undo: true);
             $this->fail('The appealed sanction was lifted.');
         } catch (ModerationException) {
             $this->assertNull(Sanction::find($read->id)->revoked_at);

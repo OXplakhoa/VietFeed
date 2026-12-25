@@ -276,5 +276,6 @@ update, then moves the entry to the moderation case; `repair()` finishes entries
 sanction still belongs to that sanction and only comes back when the sanction is lifted.
 
 Since 2026-12-25 a sanction with "hide comment" also takes over a comment an admin had already hidden directly or
-through a report: it stays hidden while the sanction is active and returns when the sanction is lifted. A comment
-already hidden by another sanction keeps that owner.
+through a report: it stays hidden while the sanction is active and returns when the sanction is lifted. Undoing the
+decision instead gives the comment back as it was: hidden if it was hidden before (`hidden_before_sanction`).
+A comment already hidden by another sanction keeps that owner.
