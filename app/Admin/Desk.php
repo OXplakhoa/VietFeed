@@ -81,6 +81,12 @@ final class Desk
         return self::STREAMS;
     }
 
+    /** Source names and states are for the admins who look after the news or its fetching. */
+    public static function showsSources(): bool
+    {
+        return Gate::any([Permissions::CONTENT, Permissions::OPERATIONS]);
+    }
+
     /** @return Collection<int, Source> */
     public function sources(): Collection
     {
@@ -161,8 +167,12 @@ final class Desk
         ];
     }
 
-    /** New today against the same hours of yesterday. @return list<array{label: string, now: int, before: ?int}> */
-    public function facts(int $pro): array
+    /**
+     * New today against the same hours of yesterday. Readers and Pro (`$pro`) only for admins who manage accounts.
+     *
+     * @return list<array{label: string, now: int, before: ?int}>
+     */
+    public function facts(?int $pro): array
     {
         $now = now();
         $day = $now->copy()->timezone('Asia/Ho_Chi_Minh')->startOfDay()->utc();
@@ -174,13 +184,17 @@ final class Desk
             'Bài mới' => $between(fn () => Article::query(), 'created_at'),
             'Bình luận' => $between(fn () => Comment::query(), 'created_at'),
             'Lượt mở bài' => $between(fn () => ArticleUnlock::where('synthetic', '!=', true)->where('state', UnlockLedger::GRANTED), 'unlocked_at'),
-            'Người đọc mới' => $between(fn () => User::where('synthetic', '!=', true), 'created_at'),
         ];
+        if ($pro !== null) {
+            $rows['Người đọc mới'] = $between(fn () => User::where('synthetic', '!=', true), 'created_at');
+        }
         $facts = [];
         foreach ($rows as $label => [$today, $before]) {
             $facts[] = ['label' => $label, 'now' => $today, 'before' => $before];
         }
-        $facts[] = ['label' => 'Đang dùng Pro', 'now' => $pro, 'before' => null];
+        if ($pro !== null) {
+            $facts[] = ['label' => 'Đang dùng Pro', 'now' => $pro, 'before' => null];
+        }
 
         return $facts;
     }

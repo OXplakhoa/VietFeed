@@ -38,7 +38,7 @@
             </section>
             @endif
             @if($pendingReport)
-                @include('admin.partials.decide', ['report' => $pendingReport, 'why' => $pendingReport->reasonLabel().($article ? ': bình luận trong bài “'.$article->title.'”.' : '.')])
+                @include('admin.partials.decide', ['report' => $pendingReport, 'gone' => $commentState === 'deleted', 'why' => $pendingReport->reasonLabel().($article ? ': bình luận trong bài “'.$article->title.'”.' : '.')])
             @else
                 <section><h2>Kết quả</h2>
                     <p>{{ $resolution ? $resolution->typeLabel().': '.$resolution->reason : ($report->status === 'actioned' ? 'Đã ẩn bình luận, không phạt người viết.' : $labels[$report->status].'.') }}</p>

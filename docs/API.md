@@ -665,8 +665,8 @@ Mọi route `/admin/*` đều yêu cầu phiên đăng nhập (`auth`), vai trò
 
 | Method | Đường dẫn | Route name | Ý nghĩa |
 |---|---|---|---|
-| `GET` | `/admin/dashboard` | `admin.dashboard` | Trang HTML "Hôm nay": báo cáo, kháng cáo, bản tóm tắt chờ duyệt, nguồn tin lỗi và tiến trình bị kẹt (mỗi phần theo quyền của người xem), kèm số liệu trong ngày |
-| `GET` | `/admin/figures` | `admin.figures` | Trang HTML "Số liệu": tổng số, biểu đồ 30 ngày, chủ đề, nguồn tin, bài được lưu và Boost nhiều nhất |
+| `GET` | `/admin/dashboard` | `admin.dashboard` | Trang HTML "Hôm nay": báo cáo, kháng cáo, bản tóm tắt chờ duyệt, nguồn tin lỗi và tiến trình bị kẹt (mỗi phần theo quyền của người xem), kèm số liệu trong ngày. Người đọc mới và số Pro cần `users.manage`; tên và tình trạng nguồn tin cần `content.manage` hoặc `operations.manage` |
+| `GET` | `/admin/figures` | `admin.figures` | Trang HTML "Số liệu": tổng số, biểu đồ 30 ngày, chủ đề, nguồn tin, bài được lưu và Boost nhiều nhất. Số liệu tài khoản và nguồn tin theo quyền như `/admin/dashboard` |
 | `GET` | `/admin/find` | `admin.find` | JSON cho ô tìm nhanh. Query: `q` (từ 2 ký tự). Trả tài khoản, nguồn tin, bài viết theo quyền của người gọi |
 
 ### 7.2. Quyền `content.manage`

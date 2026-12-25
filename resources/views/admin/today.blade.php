@@ -35,7 +35,7 @@
                                     @forelse($case->past->take(3) as $past)<li>{{ $past->typeLabel() }}, {{ $past->created_at->format('d/m/Y') }}: {{ $past->reason }}</li>@empty<li class="ad-mut">Chưa từng bị phạt</li>@endforelse
                                 </ul></div>
                             </div>
-                            @include('admin.partials.decide', ['report' => $report, 'why' => $report->reasonLabel().($case->article ? ': bình luận trong bài “'.$case->article->title.'”.' : '.')])
+                            @include('admin.partials.decide', ['report' => $report, 'gone' => $case->comment_state === 'deleted', 'why' => $report->reasonLabel().($case->article ? ': bình luận trong bài “'.$case->article->title.'”.' : '.')])
                             <a class="ad-more" href="{{ route('admin.reports.show', $report) }}">Xem cả lịch sử của vụ này</a>
                         </div>
                     </details></li>
@@ -156,6 +156,7 @@
                 </div>
                 <p class="ad-axis"><span>{{ \Carbon\Carbon::parse($articlesPerDay->keys()->first())->format('d/m') }}</span><span>Hôm nay: {{ $articlesPerDay->last() }}</span></p>
             </section>
+            @if($sources !== null)
             <section>
                 <h2>{{ $sources->count() }} nguồn tin</h2>
                 @php
@@ -171,6 +172,7 @@
                 </div>
                 <p class="ad-key">@foreach($say as $key => $word)@if($tones->get($key))<span class="is-{{ $key }}">{{ $tones[$key] }} {{ $word }}</span>@endif @endforeach</p>
             </section>
+            @endif
         </aside>
     </div>
 </x-admin-layout>

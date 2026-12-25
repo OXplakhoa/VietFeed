@@ -1006,8 +1006,8 @@ final slice; only the two import classes (`App\Content\CommentSqlImport`,
 | `comments` | `user_id`, `article_id`, `parent_id` (string or null), `body`, `is_hidden` (bool, default false), `hidden_by_sanction_id` (sanction UUID or null), timestamps, `legacy_sql_id` (imported rows only) | `{article_id, created_at:-1}`, `{parent_id}`, `{user_id}`, partial `{hidden_by_sanction_id}` (filter `$gt: ""`: real sanction ids only, used by `{hidden_by_sanction_id: S}`), `{created_at:-1}`, unique partial `{legacy_sql_id}` |
 
 - `is_hidden` / `hidden_by_sanction_id` are not fillable. The moderation module hides with
-  `updateOne({_id, is_hidden ≠ true}, {$set: {is_hidden: true, hidden_by_sanction_id: S}})`
-  (no takeover of a hide owned by another sanction) and unhides with
+  `updateOne({_id, is_hidden ≠ true or hidden_by_sanction_id: null}, {$set: {is_hidden: true, hidden_by_sanction_id: S}})`
+  (it takes over a comment an admin hid without a sanction, but no takeover of a hide owned by another sanction) and unhides with
   `updateOne({_id, hidden_by_sanction_id: S}, …)`; the 9b protocol is otherwise unchanged.
 - Deleting a comment deletes its replies at any depth (replaces the SQL FK cascade; replies
   first, so an interrupted delete never orphans a reply). Reports and snapshots are kept.

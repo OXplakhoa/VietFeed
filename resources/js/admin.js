@@ -270,7 +270,7 @@ document.addEventListener('keydown', (e) => {
         return;
     }
     if (/^[1-9]$/.test(key) && form) {
-        const choice = $$('input[data-press]', form)[key - 1];
+        const choice = $$('input[data-press]', form).find((input) => $('kbd', input.parentElement).textContent === key);
         if (choice) { choice.checked = true; label(form); }
     }
 }, true);
