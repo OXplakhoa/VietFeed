@@ -48,7 +48,7 @@ class ArticleMongoTest extends TestCase
 
     public function test_dashboard_numbers(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
         $u1 = User::factory()->create();
         $u2 = User::factory()->create();
 

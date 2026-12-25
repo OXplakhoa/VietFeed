@@ -17,13 +17,14 @@
             <h2>Toàn trang</h2>
             <dl class="ad-facts">
                 @foreach($rows as [$label, $value, $route, $parameters])
+                    @continue($value === null)
                     <div><dt>@if($route && \App\Authorization\AdminRoutes::allows($route))<a href="{{ route($route, $parameters) }}">{{ $label }}</a>@else{{ $label }}@endif</dt><dd>{{ $n($value) }}</dd></div>
                 @endforeach
             </dl>
         </section>
         <section><h2>Bài mới trong 30 ngày</h2><div class="ad-chart"><canvas id="chartArticles" role="img" aria-label="Bài mới mỗi ngày trong 30 ngày"></canvas></div></section>
-        <section><h2>Tài khoản mới trong 30 ngày</h2><div class="ad-chart"><canvas id="chartUsers" role="img" aria-label="Tài khoản mới mỗi ngày trong 30 ngày"></canvas></div></section>
-        @foreach(['Bài viết theo chủ đề' => $perCategory->sortByDesc('articles_count'), 'Mười nguồn tin nhiều bài nhất' => $perSource] as $title => $list)
+        @if($chartUsers !== null)<section><h2>Tài khoản mới trong 30 ngày</h2><div class="ad-chart"><canvas id="chartUsers" role="img" aria-label="Tài khoản mới mỗi ngày trong 30 ngày"></canvas></div></section>@endif
+        @foreach(array_filter(['Bài viết theo chủ đề' => $perCategory->sortByDesc('articles_count'), 'Mười nguồn tin nhiều bài nhất' => $perSource], fn ($list) => $list !== null) as $title => $list)
         <section>
             <h2>{{ $title }}</h2>
             @php $top = max(1, $list->max('articles_count')); @endphp
@@ -50,6 +51,7 @@
             Chart.defaults.font.family = "'Be Vietnam Pro', sans-serif";
             drawn.splice(0).forEach((chart) => chart.destroy());
             for (const [id, label, data] of [['chartArticles', 'bài', @json($chartArticles)], ['chartUsers', 'tài khoản', @json($chartUsers)]]) {
+                if (!data) continue;
                 drawn.push(new Chart(document.getElementById(id), {
                     type: 'bar',
                     data: { labels: days, datasets: [{ label, data, backgroundColor: data.map((_, i) => at(i === data.length - 1 ? '--red' : '--mut') + (i === data.length - 1 ? '' : '80')), borderRadius: 2 }] },

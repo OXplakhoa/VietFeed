@@ -57,6 +57,44 @@ class AdminDeskTest extends TestCase
         $this->assertTrue($comment->fresh()->is_hidden);
     }
 
+    public function test_a_sanction_takes_over_a_comment_an_admin_had_already_hidden(): void
+    {
+        [$admin, $service] = [$this->admin(), app(ModerationService::class)];
+        [$direct, $reported] = [$this->comment($author = $this->user(), $article = $this->article()), $this->comment($author, $article)];
+        $first = $this->report($this->user(), $direct);
+        $service->hideComment($admin, $direct, null);
+
+        // Hidden through a report while another reader's report was being written.
+        $old = $this->report($this->user(), $reported);
+        $undo = $this->actingAs($admin)->putJson(route('admin.reports.update', $old), ['status' => 'hide'])->assertOk();
+        $second = Report::create(['reporter_id' => (string) $this->user()->id, 'comment_id' => (string) $reported->id, 'reason' => 'spam', 'status' => 'pending',
+            'comment_body' => $reported->body, 'comment_user_id' => (string) $author->id, 'comment_article_id' => (string) $article->id]);
+
+        foreach ([[$direct, $first], [$reported, $second]] as [$comment, $report]) {
+            $sanction = $service->issueSanction($admin, $author, 'mute', 'Lý do', 3, (string) $report->id, true);
+            $this->assertSame((string) $sanction->id, $comment->fresh()->hidden_by_sanction_id);
+
+            $this->postJson(route('admin.comments.visibility'), ['ids' => [$comment->id], 'hidden' => 0])->assertUnprocessable();
+            if ($comment->is($reported)) {
+                $this->postJson($undo->json('undo.url'), $undo->json('undo.data'))->assertUnprocessable();
+            }
+            $service->repair();
+            $this->assertTrue($comment->fresh()->is_hidden);
+
+            $service->revokeSanction($admin, $sanction, null);
+            $this->assertFalse($comment->fresh()->is_hidden);
+        }
+    }
+
+    public function test_only_hiding_a_deleted_comment_is_refused_and_the_report_keeps_waiting(): void
+    {
+        $report = $this->report($this->user(), $comment = $this->comment($this->user(), $this->article()));
+        $comment->delete();
+
+        $this->actingAs($this->admin())->putJson(route('admin.reports.update', $report), ['status' => 'hide'])->assertUnprocessable();
+        $this->assertSame('pending', $report->fresh()->status);
+    }
+
     public function test_a_log_entry_lost_between_the_two_writes_is_finished_by_repair(): void
     {
         $comment = $this->comment($this->user(), $this->article());
@@ -209,6 +247,27 @@ class AdminDeskTest extends TestCase
         $writer = $this->user(['role' => 'admin', 'permissions' => [Permissions::CONTENT]]);
         $this->actingAs($writer)->get(route('admin.dashboard'))->assertOk()
             ->assertDontSee('Bình luận đang chờ xử lý')->assertDontSee(route('admin.reports.index'), false);
+    }
+
+    public function test_figures_follow_the_permissions_of_the_admin(): void
+    {
+        $this->article();
+        Source::query()->update(['name' => 'Báo Mẫu']);
+        $accounts = ['admin.dashboard' => ['Người đọc mới', 'Đang dùng Pro'], 'admin.figures' => ['Tài khoản mới trong 30 ngày', 'Đang dùng Pro']];
+        $everyone = ['admin.dashboard' => ['Bài mới', 'Bình luận', 'Lượt mở bài'], 'admin.figures' => ['Bài viết', 'Bình luận', 'Lượt mở bài hôm nay']];
+        // permission => [sees accounts, sees sources]
+        $cases = [Permissions::USERS => [true, false], Permissions::CONTENT => [false, true], Permissions::OPERATIONS => [false, true], Permissions::COMMENTS => [false, false], 'super' => [true, true]];
+
+        foreach ($cases as $permission => [$seesAccounts, $seesSources]) {
+            $this->actingAs($this->user($permission === 'super' ? ['role' => 'super_admin'] : ['role' => 'admin', 'permissions' => [$permission]]));
+            foreach (['admin.dashboard', 'admin.figures'] as $page) {
+                $response = $this->get(route($page))->assertOk()->assertSee($everyone[$page]);
+                foreach ($accounts[$page] as $text) {
+                    $seesAccounts ? $response->assertSee($text) : $response->assertDontSee($text);
+                }
+                $seesSources ? $response->assertSee('Báo Mẫu') : $response->assertDontSee('Báo Mẫu');
+            }
+        }
     }
 
     public function test_quick_find_returns_only_what_the_admin_may_open(): void

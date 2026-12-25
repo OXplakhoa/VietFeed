@@ -120,6 +120,9 @@ class ModerationService
         if ($report->status !== 'pending') {
             throw new ModerationException(ModerationCases::DECIDED);
         }
+        if (Comment::find($report->comment_id) === null) {
+            throw new ModerationException('Bình luận này đã bị xóa nên không còn gì để ẩn. Hãy chọn quyết định khác.');
+        }
         $caseId = (string) $report->case_id;
         [$opId] = $this->cases->decide($caseId, 'actioned', (string) $admin->id, $note, ['sanction_id' => null, 'hide' => true]);
         $this->finishDecision($caseId, $opId);
@@ -609,11 +612,13 @@ class ModerationService
 
             return;
         }
-        // Single-document conditional update: only a currently visible comment is taken over; one already
-        // hidden by another sanction keeps its owner (owner decision 1, R4).
+        // Single-document conditional update: a visible comment is hidden, and one an admin hid directly or
+        // through a report now belongs to this sanction (owner decision of 2026-12-25). One already hidden
+        // by another sanction keeps its owner (owner decision 1, R4).
         $commentId = (string) $case['comment_id'];
-        $this->collection('comments')->updateOne(['_id' => $commentId, 'is_hidden' => ['$ne' => true]],
-            ['$set' => ['is_hidden' => true, 'hidden_by_sanction_id' => $sanctionId, 'updated_at' => new UTCDateTime(now())]]);
+        $this->collection('comments')->updateOne(
+            ['_id' => $commentId, '$or' => [['is_hidden' => ['$ne' => true]], ['hidden_by_sanction_id' => null]]],
+            ['$set' => ['is_hidden' => true, 'hidden_by_sanction_id' => $sanctionId, 'hidden_by_decision_id' => null, 'updated_at' => new UTCDateTime(now())]]);
         $comment = $this->collection('comments')->findOne(['_id' => $commentId], ['projection' => ['is_hidden' => 1, 'hidden_by_sanction_id' => 1]]);
         $applied = $comment !== null && ($comment['is_hidden'] ?? false) === true && (string) ($comment['hidden_by_sanction_id'] ?? '') === $sanctionId;
         // Re-check BEFORE recording the outcome: a revoke that ran between our check and the hide must win.

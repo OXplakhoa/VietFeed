@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Admin\Desk;
+use App\Authorization\Permissions;
 use App\Billing\BillingGateway;
 use App\Http\Controllers\Controller;
 use App\Models\Article;
@@ -15,6 +16,7 @@ use App\Models\Source;
 use App\Models\User;
 use App\ReadingPass\UnlockLedger;
 use App\Support\MongoCounts;
+use Illuminate\Support\Facades\Gate;
 
 class DashboardController extends Controller
 {
@@ -28,28 +30,35 @@ class DashboardController extends Controller
         return view('admin.today', [
             'queue' => $desk->queue(),
             'counts' => $desk->counts(),
-            'facts' => $desk->facts(User::whereIn('_id', app(BillingGateway::class)->proUserIds())->count()),
+            'facts' => $desk->facts(Gate::allows(Permissions::USERS) ? $this->proCount() : null),
             'articlesPerDay' => $days->mapWithKeys(fn ($day) => [$day => (int) $perDay->get($day, 0)]),
-            'sources' => $desk->sources(),
+            'sources' => Desk::showsSources() ? $desk->sources() : null,
         ]);
     }
 
-    /** Totals, 30-day charts and the most saved or boosted articles. */
+    private function proCount(): int
+    {
+        return User::whereIn('_id', app(BillingGateway::class)->proUserIds())->count();
+    }
+
+    /** Totals, 30-day charts and the most saved or boosted articles. A figure the admin may not see is null. */
     public function figures()
     {
+        $seesUsers = Gate::allows(Permissions::USERS);
+        $seesSources = Desk::showsSources();
         $bookmarkCounts = MongoCounts::group(Bookmark::class, 'article_id');
         $boostCounts = MongoCounts::group(Boost::class, 'article_id');
 
         $stats = [
             'articles' => Article::count(),
-            'users' => User::where('synthetic', '!=', true)->count(),
+            'users' => $seesUsers ? User::where('synthetic', '!=', true)->count() : null,
             'comments' => Comment::count(),
-            'sources' => Source::where('is_active', true)->count(),
+            'sources' => $seesSources ? Source::where('is_active', true)->count() : null,
             'bookmarks' => $bookmarkCounts->sum(),
             'boosts' => $boostCounts->sum(),
             'unlocks_today' => ArticleUnlock::where('synthetic', '!=', true)->where('state', UnlockLedger::GRANTED)->where('unlocked_at', '>=', now('Asia/Ho_Chi_Minh')->startOfDay())->count(),
             'unlocks_5h' => ArticleUnlock::where('synthetic', '!=', true)->where('state', UnlockLedger::GRANTED)->where('unlocked_at', '>=', now()->subHours(5))->count(),
-            'pro_users' => User::whereIn('_id', app(BillingGateway::class)->proUserIds())->count(),
+            'pro_users' => $seesUsers ? $this->proCount() : null,
         ];
 
         // Articles per day — last 30 days (Gate 3 spillover: DATE() is SQL-only;
@@ -59,28 +68,33 @@ class DashboardController extends Controller
             ->map(fn ($date) => $date->format('Y-m-d'))->countBy();
 
         // Users per day — last 30 days (same spillover).
-        $usersPerDayRaw = User::where('synthetic', '!=', true)->where('created_at', '>=', $dayStart)->pluck('created_at')
-            ->map(fn ($date) => $date->format('Y-m-d'))->countBy();
+        $usersPerDayRaw = $seesUsers ? User::where('synthetic', '!=', true)->where('created_at', '>=', $dayStart)->pluck('created_at')
+            ->map(fn ($date) => $date->format('Y-m-d'))->countBy() : null;
 
         $chartDates = [];
         $chartArticles = [];
-        $chartUsers = [];
+        $chartUsers = $seesUsers ? [] : null;
 
         for ($i = 29; $i >= 0; $i--) {
             $date = now()->subDays($i)->format('Y-m-d');
             $chartDates[] = now()->subDays($i)->format('d/m');
             $chartArticles[] = (int) ($articlesPerDayRaw->get($date, 0));
-            $chartUsers[] = (int) ($usersPerDayRaw->get($date, 0));
+            if ($seesUsers) {
+                $chartUsers[] = (int) ($usersPerDayRaw->get($date, 0));
+            }
         }
 
         // Gate 3: articles live on Mongo — cross-store withCount can't join, so count
         // on each store natively and stitch. Same view attributes, identical numbers.
         $articlesByCategory = MongoCounts::byField('category_id');
         $perCategory = Category::get()->each(fn ($category) => $category->articles_count = (int) ($articlesByCategory[$category->id] ?? 0));
-        $articlesBySource = MongoCounts::byField('source_id');
-        $perSource = Source::get()
-            ->each(fn ($source) => $source->articles_count = (int) ($articlesBySource[$source->id] ?? 0))
-            ->sortByDesc('articles_count')->take(10)->values();
+        $perSource = null;
+        if ($seesSources) {
+            $articlesBySource = MongoCounts::byField('source_id');
+            $perSource = Source::get()
+                ->each(fn ($source) => $source->articles_count = (int) ($articlesBySource[$source->id] ?? 0))
+                ->sortByDesc('articles_count')->take(10)->values();
+        }
         $bookmarksByArticle = $bookmarkCounts->sortDesc()->take(10);
         $mostBookmarked = Article::whereIn('_id', $bookmarksByArticle->keys())->get()
             ->each(fn ($article) => $article->bookmarks_count = (int) $bookmarksByArticle[$article->getKey()])

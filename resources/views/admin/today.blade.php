@@ -156,6 +156,7 @@
                 </div>
                 <p class="ad-axis"><span>{{ \Carbon\Carbon::parse($articlesPerDay->keys()->first())->format('d/m') }}</span><span>Hôm nay: {{ $articlesPerDay->last() }}</span></p>
             </section>
+            @if($sources !== null)
             <section>
                 <h2>{{ $sources->count() }} nguồn tin</h2>
                 @php
@@ -171,6 +172,7 @@
                 </div>
                 <p class="ad-key">@foreach($say as $key => $word)@if($tones->get($key))<span class="is-{{ $key }}">{{ $tones[$key] }} {{ $word }}</span>@endif @endforeach</p>
             </section>
+            @endif
         </aside>
     </div>
 </x-admin-layout>
