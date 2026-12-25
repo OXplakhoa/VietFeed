@@ -9,7 +9,7 @@
     @endforeach
 @endforeach
 <div class="ad-foot">
-    <button type="button" class="ad-txt" data-theme-toggle>Đổi sáng, tối</button>
-    <a class="ad-txt" href="{{ route('home') }}">Về trang báo</a>
-    <button type="button" class="ad-txt ad-help" data-ad="help">Phím tắt <kbd>?</kbd></button>
+    <button type="button" class="ad-ic" data-theme-toggle aria-label="Đổi sáng, tối"><x-admin-icon name="sun" /><x-admin-icon name="moon" /></button>
+    <a class="ad-ic" href="{{ route('home') }}" aria-label="Về trang báo" title="Về trang báo"><x-admin-icon name="back" /></a>
+    <button type="button" class="ad-ic ad-help" data-ad="help" aria-label="Phím tắt" aria-keyshortcuts="?" title="Phím tắt (?)"><x-admin-icon name="keys" /></button>
 </div>

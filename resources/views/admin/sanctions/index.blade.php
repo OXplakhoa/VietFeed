@@ -16,7 +16,7 @@
         @forelse($sanctions as $sanction)
             <tr>
                 <td class="ad-main-cell"><a href="{{ route('admin.sanctions.show', $sanction) }}">{{ $sanction->user?->name ?? 'Người dùng đã xóa' }}</a><small>{{ $sanction->user?->email }}</small></td>
-                <td data-l="Mức phạt"><span>{{ $sanction->typeLabel() }}<small>{{ $sanction->durationLabel() }}@if($sanction->expires_at), tới {{ $sanction->expires_at->format('d/m/Y') }}@endif</small></span></td>
+                <td data-l="Mức phạt"><span>{{ $sanction->typeLabel() }}@if($sanction->type !== 'warning')<small>{{ $sanction->durationLabel() }}@if($sanction->expires_at), tới {{ $sanction->expires_at->format('d/m/Y') }}@endif</small>@endif</span></td>
                 <td data-l="Lý do" style="max-width:340px"><span class="ad-clamp">{{ $sanction->reason }}</span></td>
                 <td data-l="Tình trạng"><span class="ad-st {{ $sanction->isCurrentlyActive() ? 'is-bad' : 'is-off' }}">{{ $sanction->isCurrentlyActive() ? 'Đang hiệu lực' : $sanction->statusLabel() }}</span></td>
                 <td data-l="Kháng cáo">{{ $appeals[$sanction->appeal_status] ?? 'Không có' }}</td>

@@ -8,8 +8,7 @@
         <select name="category" class="form-select" aria-label="Chủ đề"><option value="">Mọi chủ đề</option>@foreach($categories as $cat)<option value="{{ $cat->slug }}" @selected(request('category') == $cat->slug)>{{ $cat->name }}</option>@endforeach</select>
         <select name="source" class="form-select" aria-label="Nguồn tin"><option value="">Mọi nguồn tin</option>@foreach($sources as $src)<option value="{{ $src->id }}" @selected(request('source') == $src->id)>{{ $src->name }}</option>@endforeach</select>
         <select name="sort" class="form-select" aria-label="Sắp xếp">@foreach(['' => 'Mới nhất', 'boosts' => 'Boost nhiều nhất', 'bookmarks' => 'Lưu nhiều nhất'] as $value => $name)<option value="{{ $value }}" @selected((string) request('sort') === $value)>{{ $name }}</option>@endforeach</select>
-        <label class="ad-row">Từ <input type="date" name="date_from" value="{{ request('date_from') }}" class="form-control" style="width:auto"></label>
-        <label class="ad-row">đến <input type="date" name="date_to" value="{{ request('date_to') }}" class="form-control" style="width:auto"></label>
+        <div class="ad-dates"><label>Từ <input type="date" name="date_from" value="{{ request('date_from') }}" class="form-control"></label><label>đến <input type="date" name="date_to" value="{{ request('date_to') }}" class="form-control"></label></div>
         <button class="ad-btn">Lọc</button>
         @if(array_filter(request()->only(['q', 'category', 'source', 'date_from', 'date_to', 'sort'])))<a class="ad-txt" href="{{ route('admin.articles.index') }}">Xóa bộ lọc</a>@endif
     </form>
@@ -24,7 +23,7 @@
         <tbody>
         @forelse($articles as $a)
             <tr>
-                <td><input type="checkbox" class="ad-pick" name="ids[]" value="{{ $a->id }}" form="ad-many" aria-label="Chọn bài {{ $a->title }}"></td>
+                <td><label class="ad-tap"><input type="checkbox" class="ad-pick" name="ids[]" value="{{ $a->id }}" form="ad-many" aria-label="Chọn bài {{ $a->title }}"></label></td>
                 <td class="ad-main-cell"><a class="ad-clamp" href="{{ route('admin.articles.show', $a) }}">{{ $a->title }}</a></td>
                 <td data-l="Chủ đề">{{ $a->category_name }}</td>
                 <td data-l="Nguồn tin">{{ $a->source_name }}</td>

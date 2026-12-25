@@ -1,4 +1,8 @@
-{{-- Decision on a reported comment. $report: a pending Report; $why: prefilled reason for the author; $gone: the comment was deleted, so there is nothing to hide. --}}
+{{-- Decision on a reported comment. $report: a pending Report; $article: where the comment is, or null; $gone: the comment was deleted, so there is nothing to hide. --}}
+@php
+    // "Khác" says nothing to the author, so the admin writes the reason.
+    $why = $report->reason === 'other' ? '' : $report->reasonLabel().($article ? ': bình luận trong bài “'.$article->title.'”.' : '.');
+@endphp
 <form class="ad-form" method="POST" action="{{ route('admin.reports.update', $report) }}" data-decide>
     @csrf @method('PUT')
     <fieldset class="ad-opts">
@@ -18,7 +22,7 @@
         @endforeach
     </fieldset>
     <label class="ad-field" data-for="warning mute temporary_ban permanent_ban">Lý do gửi cho người viết
-        <textarea class="ad-input" name="reason" rows="2" maxlength="2000">{{ $why }}</textarea>
+        <textarea class="ad-input" name="reason" rows="2" maxlength="2000" required placeholder="Viết cho người đọc hiểu họ sai ở đâu">{{ $why }}</textarea>
     </label>
     @unless($gone)<label class="ad-check" data-for="warning mute temporary_ban permanent_ban"><input type="checkbox" name="hide_comment" value="1" checked>Ẩn bình luận này</label>@endunless
     <div class="ad-row"><button class="ad-btn ad-go" data-main>Xác nhận</button><kbd>Ctrl Enter</kbd></div>

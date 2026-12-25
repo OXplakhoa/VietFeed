@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Authorization\Permissions;
+use App\Models\Category;
 use App\Models\Comment;
 use App\Models\Report;
 use App\Models\Sanction;
@@ -304,5 +305,32 @@ class AdminDeskTest extends TestCase
         $this->actingAs($writer)->getJson(route('admin.find', ['q' => 'bài']))->assertOk()
             ->assertJsonPath('0.kind', 'Bài viết')->assertJsonCount(1);
         $this->actingAs($this->admin())->getJson(route('admin.find', ['q' => 'bài']))->assertJsonCount(2);
+    }
+
+    public function test_quick_find_ignores_accents_and_reads_symbols_as_text(): void
+    {
+        $category = Category::create(['name' => 'Fixture', 'slug' => 'fixture', 'is_active' => true]);
+        foreach (['Báo Lỗi', "Ba\u{301}o Lo\u{302}\u{303}i 2", 'Döner (Đức)'] as $name) { // the second one is written with separate accent marks
+            Source::create(['name' => $name, 'url' => 'https://example.test', 'feed_url' => 'https://example.test/'.md5($name), 'category_id' => $category->id, 'is_active' => true]);
+        }
+        $this->actingAs($this->admin());
+        foreach (['bao loi' => 2, 'BÁO LỖI' => 2, 'döner (duc' => 1, 'b.o' => 0] as $q => $found) {
+            $this->getJson(route('admin.find', ['q' => $q]))->assertOk()->assertJsonCount($found);
+        }
+    }
+
+    public function test_an_admin_without_any_area_is_told_whom_to_ask(): void
+    {
+        $this->user(['name' => 'Trưởng Nhóm', 'role' => 'super_admin']);
+        $this->actingAs($this->user(['role' => 'admin', 'permissions' => []]))->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('Bạn chưa được giao phần nào')->assertSee('Trưởng Nhóm')->assertDontSee('Xong hết việc rồi');
+    }
+
+    public function test_the_reason_for_other_is_left_for_the_admin_to_write(): void
+    {
+        $comment = $this->comment($this->user(), $this->article(), 'Lạc đề');
+        $report = $this->report($this->user(), $comment, ['reason' => 'other']);
+        $this->actingAs($this->admin())->get(route('admin.reports.show', $report))->assertOk()
+            ->assertSee('name="reason"', false)->assertDontSee('Khác: bình luận');
     }
 }

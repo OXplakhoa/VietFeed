@@ -20,16 +20,7 @@
                         <small>{{ $r->created_at->timezone('Asia/Ho_Chi_Minh')->format('H:i, d/m/Y') }}. {{ $labels[$r->status] }}@if($r->decided_at), {{ $r->admin?->name ?? 'người đã rời nhóm' }} quyết định lúc {{ $r->decided_at->timezone('Asia/Ho_Chi_Minh')->format('H:i, d/m/Y') }}@endif @if($r->decision_note)<br>Ghi chú: {{ $r->decision_note }}@endif</small></li>
                 @endforeach</ul>
             </section>
-
-            <section><h2>{{ $authorName }} từng bị phạt</h2>
-                <ul class="ad-lines">@forelse($history as $h)
-                    <li><a href="{{ route('admin.sanctions.show', $h) }}">{{ $h->typeLabel() }}</a>: {{ $h->reason }}<small>{{ $h->created_at->format('d/m/Y') }}, {{ Str::lcfirst($h->statusLabel()) }}</small></li>
-                @empty<li class="ad-mut">Chưa từng bị phạt</li>@endforelse</ul>
-            </section>
-
-            @include('admin.partials.moderation-timeline', ['timeline' => $timeline])
         </div>
-
         <aside>
             @if($orphaned->isNotEmpty())
             <section id="orphaned-sanctions" class="ad-alert" role="alert">
@@ -38,7 +29,7 @@
             </section>
             @endif
             @if($pendingReport)
-                @include('admin.partials.decide', ['report' => $pendingReport, 'gone' => $commentState === 'deleted', 'why' => $pendingReport->reasonLabel().($article ? ': bình luận trong bài “'.$article->title.'”.' : '.')])
+                @include('admin.partials.decide', ['report' => $pendingReport, 'gone' => $commentState === 'deleted', 'article' => $article])
             @else
                 <section><h2>Kết quả</h2>
                     <p>{{ $resolution ? $resolution->typeLabel().': '.$resolution->reason : ($report->status === 'actioned' ? 'Đã ẩn bình luận, không phạt người viết.' : $labels[$report->status].'.') }}</p>
@@ -49,5 +40,14 @@
                 </section>
             @endif
         </aside>
+        <div>
+            <section><h2>{{ $authorName }} từng bị phạt</h2>
+                <ul class="ad-lines">@forelse($history as $h)
+                    <li><a href="{{ route('admin.sanctions.show', $h) }}">{{ $h->typeLabel() }}</a>: {{ $h->reason }}<small>{{ $h->created_at->format('d/m/Y') }}, {{ Str::lcfirst($h->statusLabel()) }}</small></li>
+                @empty<li class="ad-mut">Chưa từng bị phạt</li>@endforelse</ul>
+            </section>
+
+            @include('admin.partials.moderation-timeline', ['timeline' => $timeline])
+        </div>
     </div>
 </x-admin-layout>

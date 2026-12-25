@@ -24,9 +24,7 @@
                     @if($sanction->report)<br><a href="{{ route('admin.reports.show', $sanction->report) }}">Xem báo cáo: {{ Str::lcfirst($sanction->report->reasonLabel()) }}</a>@endif</p>
             </section>
             @endif
-            @include('admin.partials.moderation-timeline', ['timeline' => $timeline])
         </div>
-
         <aside>
             <section><h2>Kháng cáo</h2>
                 <p class="ad-mut">{{ ['none' => 'Người này chưa gửi kháng cáo.', 'pending' => 'Chờ duyệt', 'approved' => 'Đã chấp nhận, mức phạt đã được thu hồi.', 'denied' => 'Bị từ chối'][$sanction->appeal_status] ?? '' }}</p>
@@ -50,5 +48,8 @@
             </section>
             @endif
         </aside>
+        <div>
+            @include('admin.partials.moderation-timeline', ['timeline' => $timeline])
+        </div>
     </div>
 </x-admin-layout>

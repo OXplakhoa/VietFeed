@@ -69,7 +69,7 @@ final class AuthorizationAuditController
             };
         }
         if (is_array($value)) {
-            $value = implode(', ', array_filter($value, 'is_scalar'));
+            $value = implode(', ', array_map(fn ($one) => Permissions::LABELS[$one] ?? $one, array_filter($value, 'is_scalar')));
         }
 
         return match (true) {
