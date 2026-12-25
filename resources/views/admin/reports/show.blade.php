@@ -43,8 +43,8 @@
                 <section><h2>Kết quả</h2>
                     <p>{{ $resolution ? $resolution->typeLabel().': '.$resolution->reason : ($report->status === 'actioned' ? 'Đã ẩn bình luận, không phạt người viết.' : $labels[$report->status].'.') }}</p>
                     @if($resolution)<p class="ad-mut">{{ $resolution->statusLabel() }}. {{ $resolution->appealStatusLabel() }}@if($resolution->appeal_decision_note). Ghi chú: {{ $resolution->appeal_decision_note }}@endif<br><a href="{{ route('admin.sanctions.show', $resolution) }}">Xem mức phạt</a></p>@endif
-                    @if(! $resolution || $resolution->appeal_status === 'none')
-                    <form method="POST" action="{{ route('admin.reports.undo', $report) }}">@csrf<button class="ad-btn">Hoàn tác, mở lại báo cáo</button></form>
+                    @if($lastDecision && (! $resolution || $resolution->appeal_status === 'none'))
+                    <form method="POST" action="{{ route('admin.reports.undo', $report) }}">@csrf<input type="hidden" name="decision" value="{{ $lastDecision }}"><button class="ad-btn">Hoàn tác, mở lại báo cáo</button></form>
                     @endif
                 </section>
             @endif

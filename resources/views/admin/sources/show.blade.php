@@ -13,7 +13,7 @@
             <form action="{{ route('admin.sources.retry', $source) }}" method="POST">@csrf<button class="ad-btn ad-go">Lấy tin ngay</button></form>
             <form action="{{ route('admin.sources.test', $source) }}" method="POST">@csrf<button class="ad-btn">Thử đọc</button></form>
             @endcan
-            <form action="{{ route('admin.sources.toggle-active', $source) }}" method="POST">@csrf @method('PATCH')<button class="ad-btn">{{ $source->is_active ? 'Tắt nguồn' : 'Bật nguồn' }}</button></form>
+            <form action="{{ route('admin.sources.toggle-active', $source) }}" method="POST">@csrf @method('PATCH')<input type="hidden" name="active" value="{{ $source->is_active ? 0 : 1 }}"><button class="ad-btn">{{ $source->is_active ? 'Tắt nguồn' : 'Bật nguồn' }}</button></form>
             <a href="{{ route('admin.sources.edit', $source) }}" class="ad-btn">Sửa</a>
         </div>
     </header>

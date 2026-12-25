@@ -10,7 +10,8 @@ use MongoDB\Laravel\Eloquent\Model;
  * Gate 9.5 slice 2: comments (incl. replies and the moderation hide fields) live on MongoDB with a
  * UUIDv7 string `_id`. `is_hidden` / `hidden_by_sanction_id` are not fillable: only the moderation
  * module writes them, with single-document conditional updates (see ModerationService::setHidden and
- * applyHide). A hidden comment without a sanction id was hidden directly by an admin.
+ * applyHide). A hidden comment without a sanction id was hidden directly by an admin;
+ * `hidden_by_decision_id` then names the report decision that hid it, if there was one.
  */
 class Comment extends Model
 {

@@ -10,6 +10,7 @@ const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/
 const say = (message, options = {}) => showToast(message, { closeLabel: 'Đóng', ...options });
 const oops = (message) => say(message, { type: 'error', duration: 8000 });
 
+/** `again` marks a failure that says nothing about the request itself, so the same one may be sent again. */
 async function send(url, body) {
     try {
         const response = await fetch(url, { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token() }, body });
@@ -17,9 +18,9 @@ async function send(url, body) {
         if (response.ok) return data;
         if (response.status === 419 || response.status === 401) return { error: 'Phiên đăng nhập đã hết hạn. Hãy tải lại trang.' };
         if (response.status === 403) return { error: 'Bạn không có quyền làm việc này.' };
-        return { error: (response.status === 422 && data.message) || 'Chưa làm được. Vui lòng thử lại.' };
+        return { error: (response.status === 422 && data.message) || 'Chưa làm được. Vui lòng thử lại.', again: response.status === 429 || response.status >= 500 };
     } catch {
-        return { error: 'Mất kết nối, chưa làm được. Vui lòng thử lại.' };
+        return { error: 'Mất kết nối, chưa làm được. Vui lòng thử lại.', again: true };
     }
 }
 
@@ -40,7 +41,13 @@ function offerUndo(message, undo, after) {
         if (undo.method) body.set('_method', undo.method);
         Object.entries(undo.data ?? {}).forEach(([key, value]) => (Array.isArray(value) ? value.forEach((v) => body.append(`${key}[]`, v)) : body.set(key, value)));
         const result = await send(undo.url, body);
-        if (result.error) { oops(result.error); return; }
+        if (result.error) {
+            if (!result.again) { oops(result.error); return; }
+            ran = false;
+            undos.push(run);
+            close = say(result.error, { type: 'error', duration: 9000, action: { label: 'Thử lại', run } });
+            return;
+        }
         if (after) { after(); say(result.message); } else reload(result);
     };
     undos.push(run);
@@ -83,7 +90,8 @@ function finish(row, message, undo) {
     row.insertAdjacentHTML('beforeend', STRIKE);
     row.inert = true;
     count(group.dataset.group, -1);
-    const timer = setTimeout(() => glide(() => { row.remove(); group.hidden = !list.children.length; }), 620);
+    // With more waiting than the page shows, the link to all of them stays when its rows are done.
+    const timer = setTimeout(() => glide(() => { row.remove(); group.hidden = !list.children.length && !Number($('h2 [data-count]', group).textContent); }), 620);
     offerUndo(message, undo, () => {
         clearTimeout(timer);
         glide(() => {
@@ -120,17 +128,18 @@ function label(form) {
 
 /** A press that cannot be taken back asks for a second press on the same button. */
 function sure(button, question) {
-    if (!question || button.dataset.armed) return true;
-    const text = button.textContent;
-    button.dataset.armed = '1';
+    if (!question) return true;
+    const calmDown = () => { button.textContent = button.dataset.armed; delete button.dataset.armed; };
+    clearTimeout(button.wait);
+    if (button.dataset.armed) { calmDown(); return true; }
+    button.dataset.armed = button.textContent;
     button.textContent = question;
-    setTimeout(() => { if (button.dataset.armed) { delete button.dataset.armed; button.textContent = text; } }, 4000);
+    button.wait = setTimeout(() => { if (button.dataset.armed) calmDown(); }, 4000);
     return false;
 }
 
 async function decide(form, button) {
     if (!sure(button, button.dataset.sure ?? $('input[data-sure]:checked', form)?.dataset.sure)) return;
-    delete button.dataset.armed;
     const text = button.textContent;
     const body = new FormData(form, button);
     const row = form.closest('.ad-queue li');
@@ -231,24 +240,33 @@ document.addEventListener('keydown', (e) => {
         return;
     }
     if ($('dialog[open]') || $('#vf-confirm-backdrop.open')) return;
-    const form = $('details[open] [data-decide]') ?? $('.ad-main > * [data-decide]:not(details *)');
+    const typing = e.target.matches('textarea, select, input:not([type=radio], [type=checkbox])') || e.target.isContentEditable;
+    // A key held down is one press: only moving through the queue repeats.
+    if (e.repeat && key !== 'j' && key !== 'k') {
+        if (key === 'enter' && (mod || !typing)) e.preventDefault();
+        return;
+    }
+    const row = document.activeElement.closest('.ad-queue li'); // keys act on the item in focus, not on another one left open
+    const form = $('details[open] [data-decide]', row ?? document) ?? $('.ad-main > * [data-decide]:not(details *)');
     if (mod && key === 'enter' && form) { e.preventDefault(); form.requestSubmit($('[data-main]', form)); return; }
+    if (typing) return;
     if (e.altKey && !mod && /^Digit[1-9]$/.test(e.code)) {
         const link = $(`body > .ad-nav [data-alt="${e.code[5]}"]`);
         if (link) { e.preventDefault(); location.assign(link.href); }
         return;
     }
-    if (mod || e.altKey || e.target.matches('textarea, select, input:not([type=radio], [type=checkbox])') || e.target.isContentEditable) return;
+    if (mod || e.altKey) return;
     if (key === '?') { DO.help(); return; }
     if (key === 'z') { undos.at(-1)?.(); return; }
     if (key === 'j' || key === 'k') {
         const rows = $$('.ad-queue li:not(.is-done) > :is(details > summary, a), .ad-queue li:not(.is-done) summary').filter((el) => el.getClientRects().length);
         if (!rows.length) return;
-        const now = rows.findIndex((row) => row.parentElement.open || row === document.activeElement);
-        const row = rows[Math.max(0, Math.min(rows.length - 1, now < 0 ? 0 : now + (key === 'j' ? 1 : -1)))];
-        if (row.matches('summary')) row.parentElement.open = true;
-        row.focus({ preventScroll: true });
-        row.scrollIntoView({ block: 'nearest' });
+        const now = rows.findIndex(row ? (el) => row.contains(el) : (el) => el.parentElement.open);
+        const next = rows[Math.max(0, Math.min(rows.length - 1, now < 0 ? 0 : now + (key === 'j' ? 1 : -1)))];
+        if (next.matches('summary')) next.parentElement.open = true;
+        else $$('.ad-queue details[open]').forEach((other) => { other.open = false; });
+        next.focus({ preventScroll: true });
+        next.scrollIntoView({ block: 'nearest' });
         return;
     }
     if (/^[1-9]$/.test(key) && form) {
@@ -259,7 +277,9 @@ document.addEventListener('keydown', (e) => {
 
 // ── What the previous page did ────────────────────────────────
 const flash = $('#ad-flash');
-if (flash) offerUndo(flash.textContent.trim(), flash.dataset.undo ? JSON.parse(flash.dataset.undo) : null);
+// The browser's Back shows the old page again, message included: that action is not news any more.
+const back = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+if (flash && !back) offerUndo(flash.textContent.trim(), flash.dataset.undo ? JSON.parse(flash.dataset.undo) : null);
 const done = sessionStorage.getItem('ad-done');
 if (done) {
     sessionStorage.removeItem('ad-done');

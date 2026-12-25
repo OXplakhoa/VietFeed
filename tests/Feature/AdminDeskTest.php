@@ -6,6 +6,9 @@ use App\Authorization\Permissions;
 use App\Models\Comment;
 use App\Models\Report;
 use App\Models\Sanction;
+use App\Models\Source;
+use App\Moderation\ModerationCases;
+use App\Moderation\ModerationException;
 use App\Moderation\ModerationQueries;
 use App\Moderation\ModerationService;
 use Illuminate\Support\Facades\DB;
@@ -81,13 +84,13 @@ class AdminDeskTest extends TestCase
             $this->assertNotSame('pending', $second->fresh()->status, $status);
             $this->assertSame($status !== 'dismissed', $comment->fresh()->is_hidden, $status);
 
-            $this->postJson($done->json('undo.url'))->assertOk();
+            $this->postJson($done->json('undo.url'), $done->json('undo.data'))->assertOk();
             $this->assertFalse($comment->fresh()->is_hidden, $status);
             $this->assertSame(['pending', 'pending'], [$first->fresh()->status, $second->fresh()->status], $status);
             $this->assertNull($first->fresh()->decided_at, $status);
             $this->assertFalse($author->fresh()->isMuted(), $status);
             $this->assertSame(1, app(ModerationQueries::class)->pendingCaseCount(), $status);
-            $this->postJson($done->json('undo.url'))->assertUnprocessable();
+            $this->postJson($done->json('undo.url'), $done->json('undo.data'))->assertUnprocessable();
 
             // The next decision covers both reports again and the log keeps every step.
             $this->putJson(route('admin.reports.update', $second), ['status' => 'false_report'])->assertOk();
@@ -108,9 +111,93 @@ class AdminDeskTest extends TestCase
         $done = $this->actingAs($admin)->putJson(route('admin.reports.update', $report), ['status' => 'mute', 'reason' => 'Lý do'])->assertOk();
         app(ModerationService::class)->submitAppeal($author, Sanction::first(), 'Mình không có ý đó');
 
-        $this->postJson($done->json('undo.url'))->assertUnprocessable();
+        $this->postJson($done->json('undo.url'), $done->json('undo.data'))->assertUnprocessable();
         $this->assertNull(Sanction::first()->revoked_at);
         $this->assertSame('actioned', Report::find($report->id)->status);
+    }
+
+    public function test_an_old_undo_never_takes_back_a_newer_decision_of_another_admin(): void
+    {
+        [$first, $second] = [$this->admin(), $this->admin()];
+        $report = $this->report($this->user(), $comment = $this->comment($author = $this->user(), $this->article()));
+        $url = route('admin.reports.update', $report);
+
+        $old = $this->actingAs($first)->putJson($url, ['status' => 'dismissed'])->assertOk();
+        $this->actingAs($second)->postJson($old->json('undo.url'), $old->json('undo.data'))->assertOk();
+        $this->putJson($url, ['status' => 'mute', 'reason' => 'Đe dọa', 'hide_comment' => 1])->assertOk();
+
+        $this->actingAs($first)->postJson($old->json('undo.url'), $old->json('undo.data'))->assertUnprocessable();
+        $this->assertTrue($author->fresh()->isMuted() && $comment->fresh()->is_hidden);
+    }
+
+    public function test_repair_finishes_a_hide_and_an_undo_that_were_interrupted(): void
+    {
+        [$admin, $service, $cases] = [$this->admin(), app(ModerationService::class), app(ModerationCases::class)];
+        $report = $this->report($this->user(), $comment = $this->comment($this->user(), $this->article()));
+        $service->hideReported($admin, $report, null);
+        $caseId = (string) $report->fresh()->case_id;
+        $opId = $service->ownDecision($admin, $report);
+
+        // Stopped after the comment was hidden and before the outcome was recorded.
+        $cases->collection()->updateOne(['_id' => $caseId], ['$set' => ['decisions.0.hide_state' => 'requested']]);
+        $service->repair();
+        $this->assertSame('applied', $cases->decision($caseId, $opId)['hide_state']);
+
+        // Stopped after the case was reopened and before the comment was shown.
+        $cases->reopen($caseId, $opId, (string) $admin->id, null);
+        $this->assertTrue($comment->fresh()->is_hidden);
+        $service->repair();
+        $this->assertFalse($comment->fresh()->is_hidden);
+        $this->assertSame(['CASE_ACTIONED', 'COMMENT_HIDDEN', 'CASE_REOPENED', 'COMMENT_UNHIDDEN'], array_slice($this->events($comment->id), 1));
+    }
+
+    public function test_an_undo_keeps_reports_filed_since_and_reports_a_late_write_closed_again(): void
+    {
+        [$admin, $service, $queries] = [$this->admin(), app(ModerationService::class), app(ModerationQueries::class)];
+        $first = $this->report($this->user(), $comment = $this->comment($author = $this->user(), $this->article()));
+        $service->issueSanction($admin, $author, 'mute', 'Lý do', 3, (string) $first->id);
+        $closed = $first->fresh();
+        $second = $this->report($this->user(), $comment);
+
+        $service->undoDecision($admin, $first, $service->ownDecision($admin, $first), null);
+        $this->assertFalse($author->fresh()->isMuted());
+        $this->assertSame([1, 2], [$queries->pendingCaseCount(), app(ModerationCases::class)->find((string) $closed->case_id)['pending_count']]);
+
+        // A request that was still writing the decision when it was taken back.
+        Report::where('_id', $first->id)->update(['status' => 'actioned', 'decided_at' => $closed->decided_at]);
+        $service->repair();
+        $this->assertSame('pending', $first->fresh()->status);
+
+        $this->assertSame(2, $service->resolveCase($admin, $second->fresh(), 'dismissed', null));
+        $this->assertSame(['dismissed', 'dismissed'], [$first->fresh()->status, $second->fresh()->status]);
+    }
+
+    public function test_an_appeal_sent_while_the_sanction_is_being_taken_back_wins(): void
+    {
+        [$admin, $service] = [$this->admin(), app(ModerationService::class)];
+        $report = $this->report($this->user(), $this->comment($author = $this->user(), $this->article()));
+        $read = $service->issueSanction($admin, $author, 'mute', 'Lý do', 3, (string) $report->id);
+        $service->submitAppeal($author, Sanction::find($read->id), 'Mình không có ý đó');
+
+        try {
+            $service->revokeSanction($admin, $read, null, unlessAppealed: true);
+            $this->fail('The appealed sanction was lifted.');
+        } catch (ModerationException) {
+            $this->assertNull(Sanction::find($read->id)->revoked_at);
+        }
+    }
+
+    public function test_switching_a_source_sets_the_state_asked_for(): void
+    {
+        $this->article();
+        $source = Source::first();
+        $url = route('admin.sources.toggle-active', $source);
+
+        $off = $this->actingAs($this->admin())->patchJson($url, ['active' => 0])->assertOk();
+        $this->assertFalse($source->fresh()->is_active);
+        $this->patchJson($url, ['active' => 1])->assertOk(); // another admin turned it on again
+        $this->patchJson($off->json('undo.url'), $off->json('undo.data'))->assertOk();
+        $this->assertTrue($source->fresh()->is_active);
     }
 
     public function test_today_shows_only_the_work_the_admin_may_do(): void

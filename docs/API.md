@@ -714,7 +714,7 @@ Request mẫu — `POST /admin/articles/bulk-destroy`:
 | `GET` | `/admin/categories/{category}/edit` | `admin.categories.edit` | Trang HTML: form chỉnh sửa chủ đề |
 | `PUT\|PATCH` | `/admin/categories/{category}` | `admin.categories.update` | Cập nhật chủ đề → `302` `admin.categories.index` (flash `success`) |
 | `DELETE` | `/admin/categories/{category}` | `admin.categories.destroy` | Xóa chủ đề (từ chối nếu còn bài viết/nguồn tin → `302` `back()` flash `error`; thành công → `302` `admin.categories.index` flash `success`) |
-| `PATCH` | `/admin/categories/{category}/toggle-active` | `admin.categories.toggle-active` | Đảo trạng thái `is_active` của chủ đề (body rỗng) → `302` `back()` (flash `success`) |
+| `PATCH` | `/admin/categories/{category}/toggle-active` | `admin.categories.toggle-active` | Bật hoặc tắt chủ đề theo `active` (`0`/`1`, bắt buộc) → `302` `back()` (flash `success`) |
 
 Request mẫu — `POST /admin/categories` & `PUT|PATCH /admin/categories/{category}` (`slug` chỉ gồm `a-z`, `0-9`, `-`):
 ```json
@@ -736,7 +736,7 @@ Request mẫu — `POST /admin/categories` & `PUT|PATCH /admin/categories/{categ
 | `GET` | `/admin/sources/{source}/edit` | `admin.sources.edit` | Trang HTML: form chỉnh sửa nguồn RSS |
 | `PUT\|PATCH` | `/admin/sources/{source}` | `admin.sources.update` | Cập nhật nguồn RSS → `302` `admin.sources.index` (flash `success`) |
 | `DELETE` | `/admin/sources/{source}` | `admin.sources.destroy` | Xóa nguồn RSS → `302` `admin.sources.index` (flash `success`) |
-| `PATCH` | `/admin/sources/{source}/toggle-active` | `admin.sources.toggle-active` | Bật/tắt nguồn RSS (body rỗng) → `302` `back()` (flash `success`) |
+| `PATCH` | `/admin/sources/{source}/toggle-active` | `admin.sources.toggle-active` | Bật hoặc tắt nguồn RSS theo `active` (`0`/`1`, bắt buộc) → `302` `back()` (flash `success`) |
 
 Request mẫu — `POST /admin/sources` & `PUT|PATCH /admin/sources/{source}` (`prestige` 1–5, mặc định `3`):
 ```json
@@ -768,7 +768,7 @@ Request mẫu — `POST /admin/sources` & `PUT|PATCH /admin/sources/{source}` (`
 | `GET` | `/admin/reports` | `admin.reports.index` | Trang HTML: hộp thư hồ sơ báo cáo hoặc hàng đợi ưu tiên từ Redis. Query: `status=pending\|actioned\|dismissed\|false_report`, `reason=hate_speech\|harassment\|spam\|misinformation\|sexual_content\|other`, `q` (≤ 200), `view=queue`, `page` |
 | `GET` | `/admin/reports/{report}` | `admin.reports.show` | Trang HTML: chi tiết hồ sơ báo cáo và lịch sử liên quan (`404` nếu không tồn tại) |
 | `PUT\|PATCH` | `/admin/reports/{report}` | `admin.reports.update` | Quyết định mọi báo cáo đang chờ của một bình luận: bỏ qua, chỉ ẩn bình luận, hoặc xử phạt → `302` `back()` (flash `success` hoặc `error`) |
-| `POST` | `/admin/reports/{report}/undo` | `admin.reports.undo` | Hoàn tác quyết định và mở lại báo cáo: gỡ mức phạt hoặc hiện lại bình luận đi kèm, ghi thêm một mục lịch sử. Từ chối nếu người bị phạt đã kháng cáo |
+| `POST` | `/admin/reports/{report}/undo` | `admin.reports.undo` | Hoàn tác quyết định `decision` (op id, bắt buộc) và mở lại báo cáo: gỡ mức phạt hoặc hiện lại bình luận đi kèm, ghi thêm một mục lịch sử. Từ chối nếu đã có quyết định mới hơn hoặc người bị phạt đã kháng cáo |
 
 Request mẫu — `PUT|PATCH /admin/reports/{report}` (`status`: `dismissed | false_report | hide | warning | mute | temporary_ban | permanent_ban`; bốn mức phạt cần `reason`, `mute` và `temporary_ban` cần `duration_days`, có thể thêm `hide_comment`):
 ```json

@@ -160,7 +160,8 @@ class ModerationQueries
         }
         $report = $reports->firstWhere('id', $report->id) ?? $report;
         // Sanctions issued for this case whose claim was lost (request stalled past the repair lease).
-        $orphanIds = $report->case_id ? ($this->cases->find((string) $report->case_id)['orphaned_sanction_ids'] ?? []) : [];
+        $case = $report->case_id ? $this->cases->find((string) $report->case_id) : null;
+        $orphanIds = $case['orphaned_sanction_ids'] ?? [];
         $orphaned = $orphanIds ? Sanction::whereIn('_id', array_values($orphanIds))->get() : collect();
 
         return [
@@ -175,6 +176,7 @@ class ModerationQueries
             'article' => $report->comment_article_id ? Article::find($report->comment_article_id) : null,
             'resolution' => $reports->first(fn (Report $r) => $r->sanction_id)?->sanction,
             'orphaned' => $orphaned,
+            'lastDecision' => collect($case['decisions'] ?? [])->last()['op_id'] ?? null,
             'timeline' => $report->case_id ? $this->timeline((string) $report->case_id) : ['state' => 'pending', 'events' => [], 'expected' => 0],
         ];
     }

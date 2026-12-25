@@ -41,7 +41,7 @@
                     </details></li>
                 @endforeach
                 </ul>
-                @if($counts['reports'] > $queue['reports']->count())<a class="ad-more" href="{{ route('admin.reports.index', ['view' => 'queue']) }}">Xem tất cả {{ $counts['reports'] }} báo cáo</a>@endif
+                @if($counts['reports'] > $queue['reports']->count())<a class="ad-more" href="{{ route('admin.reports.index', ['view' => 'queue']) }}">Xem tất cả <span data-count="reports">{{ $counts['reports'] }}</span> báo cáo</a>@endif
             </section>
             @endif
 
@@ -70,6 +70,7 @@
                     </details></li>
                 @endforeach
                 </ul>
+                @if($counts['sanctions'] > $queue['sanctions']->count())<a class="ad-more" href="{{ route('admin.sanctions.index', ['status' => 'pending_appeal']) }}">Xem tất cả <span data-count="sanctions">{{ $counts['sanctions'] }}</span> kháng cáo</a>@endif
             </section>
             @endif
 
@@ -94,6 +95,7 @@
                     </details></li>
                 @endforeach
                 </ul>
+                @if($counts['stories'] > $queue['stories']->count())<a class="ad-more" href="{{ route('admin.stories.index') }}">Xem tất cả <span data-count="stories">{{ $counts['stories'] }}</span> tóm tắt</a>@endif
             </section>
             @endif
 
@@ -109,7 +111,7 @@
                         <div class="ad-detail">
                             <p class="ad-ctx">@if($source->consecutive_failures) Đã lỗi {{ $source->consecutive_failures }} lần liên tiếp. @endif Người đọc vẫn thấy các bài đã có.</p>
                             <form class="ad-row" method="POST" action="{{ route('admin.sources.retry', $source) }}" data-decide>
-                                @csrf
+                                @csrf <input type="hidden" name="active" value="0">
                                 <button class="ad-btn ad-go" data-main>Thử lại ngay</button>
                                 @can(\App\Authorization\Permissions::CONTENT)<button class="ad-btn" formaction="{{ route('admin.sources.toggle-active', $source) }}" name="_method" value="PATCH">Tạm tắt nguồn này</button>@endcan
                                 <a class="ad-more" href="{{ route('admin.sources.health', ['q' => $source->name]) }}">Xem các lần lấy tin</a>
@@ -118,6 +120,7 @@
                     </details></li>
                 @endforeach
                 </ul>
+                @if($counts['sources'] > $queue['sources']->count())<a class="ad-more" href="{{ route('admin.sources.health') }}">Xem tất cả <span data-count="sources">{{ $counts['sources'] }}</span> nguồn tin lỗi</a>@endif
             </section>
             @endif
 

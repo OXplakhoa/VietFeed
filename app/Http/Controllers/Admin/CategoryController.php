@@ -78,12 +78,14 @@ class CategoryController extends Controller
             ->with('success', 'Đã cập nhật chủ đề.');
     }
 
+    /** Sets the state the admin asked for, so an old page or an old undo never flips a newer change. */
     public function toggleActive(Request $request, Category $category)
     {
-        $category->update(['is_active' => ! $category->is_active]);
+        $active = (bool) $request->validate(['active' => 'required|boolean'])['active'];
+        $category->update(['is_active' => $active]);
 
-        return $this->done($request, ($category->is_active ? 'Đã bật ' : 'Đã tắt ').$category->name.'.',
-            ['url' => route('admin.categories.toggle-active', $category), 'method' => 'PATCH']);
+        return $this->done($request, ($active ? 'Đã bật ' : 'Đã tắt ').$category->name.'.',
+            ['url' => route('admin.categories.toggle-active', $category), 'method' => 'PATCH', 'data' => ['active' => $active ? 0 : 1]]);
     }
 
     public function destroy(Category $category)

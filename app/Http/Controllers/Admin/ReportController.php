@@ -86,17 +86,20 @@ class ReportController extends Controller
             'temporary_ban' => 'Đã cấm tạm thời người viết.', 'permanent_ban' => 'Đã cấm vĩnh viễn người viết.',
         ][$status];
 
-        return $this->done($request, $message, ['url' => route('admin.reports.undo', $found)]);
+        $opId = $moderation->ownDecision($request->user(), $found);
+
+        return $this->done($request, $message, $opId ? ['url' => route('admin.reports.undo', $found), 'data' => ['decision' => $opId]] : null);
     }
 
-    /** Take the latest decision back: the reports are waiting again. Recorded as its own entry in the log. */
+    /** Take the named decision back, if it is still the latest one: the reports are waiting again. Recorded as its own entry in the log. */
     public function undo(Request $request, string $report, ModerationService $moderation, ModerationQueries $queries)
     {
         $found = $queries->findReport($report);
         abort_if($found === null, 404);
+        $data = $request->validate(['decision' => 'required|uuid']);
 
         try {
-            $moderation->undoDecision($request->user(), $found, null);
+            $moderation->undoDecision($request->user(), $found, $data['decision'], null);
         } catch (ModerationException $e) {
             return $this->refused($request, $e->getMessage());
         }

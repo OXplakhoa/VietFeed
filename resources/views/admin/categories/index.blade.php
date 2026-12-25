@@ -21,7 +21,7 @@
                 <td data-l="Tình trạng"><span class="ad-st {{ $cat->is_active ? 'is-ok' : 'is-off' }}">{{ $cat->is_active ? 'Đang hiện' : 'Đã tắt' }}</span></td>
                 <td class="ad-acts">
                     <a class="ad-txt" href="{{ route('admin.categories.edit', $cat) }}">Sửa</a>
-                    <form action="{{ route('admin.categories.toggle-active', $cat) }}" method="POST">@csrf @method('PATCH')<button class="ad-txt">{{ $cat->is_active ? 'Tắt' : 'Bật' }}</button></form>
+                    <form action="{{ route('admin.categories.toggle-active', $cat) }}" method="POST">@csrf @method('PATCH')<input type="hidden" name="active" value="{{ $cat->is_active ? 0 : 1 }}"><button class="ad-txt">{{ $cat->is_active ? 'Tắt' : 'Bật' }}</button></form>
                     <form action="{{ route('admin.categories.destroy', $cat) }}" method="POST" onsubmit="vfConfirmForm(event, this, 'Chủ đề này sẽ bị xóa vĩnh viễn.')">@csrf @method('DELETE')<button class="ad-txt ad-bad">Xóa</button></form>
                 </td>
             </tr>

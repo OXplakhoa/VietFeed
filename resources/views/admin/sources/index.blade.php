@@ -23,7 +23,7 @@
                 <td data-l="Lần cuối">{{ $src->last_fetched_at ? $src->last_fetched_at->locale('vi')->diffForHumans() : 'Chưa lấy' }}</td>
                 <td class="ad-acts">
                     <a class="ad-txt" href="{{ route('admin.sources.edit', $src) }}">Sửa</a>
-                    <form action="{{ route('admin.sources.toggle-active', $src) }}" method="POST">@csrf @method('PATCH')<button class="ad-txt">{{ $src->is_active ? 'Tắt' : 'Bật' }}</button></form>
+                    <form action="{{ route('admin.sources.toggle-active', $src) }}" method="POST">@csrf @method('PATCH')<input type="hidden" name="active" value="{{ $src->is_active ? 0 : 1 }}"><button class="ad-txt">{{ $src->is_active ? 'Tắt' : 'Bật' }}</button></form>
                     <form action="{{ route('admin.sources.destroy', $src) }}" method="POST" onsubmit="vfConfirmForm(event, this, 'Nguồn tin sẽ bị xóa. Các bài đã lấy vẫn được giữ.')">@csrf @method('DELETE')<button class="ad-txt ad-bad">Xóa</button></form>
                 </td>
             </tr>

@@ -160,12 +160,14 @@ class SourceController extends Controller
         return $this->done($request, 'Đã yêu cầu lấy lại tin từ '.$source->name.'.');
     }
 
+    /** Sets the state the admin asked for, so an old page or an old undo never flips a newer change. */
     public function toggleActive(Request $request, Source $source)
     {
-        $source->update(['is_active' => ! $source->is_active]);
+        $active = (bool) $request->validate(['active' => 'required|boolean'])['active'];
+        $source->update(['is_active' => $active]);
 
-        return $this->done($request, ($source->is_active ? 'Đã bật ' : 'Đã tắt ').$source->name.'.',
-            ['url' => route('admin.sources.toggle-active', $source), 'method' => 'PATCH']);
+        return $this->done($request, ($active ? 'Đã bật ' : 'Đã tắt ').$source->name.'.',
+            ['url' => route('admin.sources.toggle-active', $source), 'method' => 'PATCH', 'data' => ['active' => $active ? 0 : 1]]);
     }
 
     public function create()

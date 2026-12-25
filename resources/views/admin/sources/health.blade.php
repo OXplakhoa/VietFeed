@@ -52,7 +52,7 @@
                 <td class="ad-acts">
                     <form action="{{ route('admin.sources.retry', $source) }}" method="POST">@csrf<button class="ad-txt">Lấy tin ngay</button></form>
                     <form action="{{ route('admin.sources.test', $source) }}" method="POST">@csrf<button class="ad-txt">Thử đọc</button></form>
-                    @can(\App\Authorization\Permissions::CONTENT)<form action="{{ route('admin.sources.toggle-active', $source) }}" method="POST">@csrf @method('PATCH')<button class="ad-txt">{{ $source->is_active ? 'Tắt' : 'Bật' }}</button></form>@endcan
+                    @can(\App\Authorization\Permissions::CONTENT)<form action="{{ route('admin.sources.toggle-active', $source) }}" method="POST">@csrf @method('PATCH')<input type="hidden" name="active" value="{{ $source->is_active ? 0 : 1 }}"><button class="ad-txt">{{ $source->is_active ? 'Tắt' : 'Bật' }}</button></form>@endcan
                 </td>
             </tr>
         @empty
