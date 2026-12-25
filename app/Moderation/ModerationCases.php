@@ -57,14 +57,20 @@ final class ModerationCases
     /** Upsert the case of the report's comment (unique on comment_id) and return its id. */
     public function ensureFor(Report $report): string
     {
-        $commentId = ModerationEvents::commentRef($report->comment_id);
+        return $this->ensureForComment($report->comment_id, $report->comment_user_id, $report->comment_article_id);
+    }
+
+    /** The same case document, for a comment an admin hides before anyone reported it (status stays `none`). */
+    public function ensureForComment(mixed $commentId, ?string $authorId, ?string $articleId): string
+    {
+        $commentId = ModerationEvents::commentRef($commentId);
         $now = new UTCDateTime(now());
         for ($attempt = 0; $attempt < 2; $attempt++) {
             try {
                 $case = $this->collection()->findOneAndUpdate(['comment_id' => $commentId], ['$setOnInsert' => [
                     '_id' => (string) Str::uuid7(), 'comment_id' => $commentId, 'status' => 'none', 'round' => 0, 'version' => 0,
                     'pending_count' => 0, 'reports_count' => 0, 'severity' => 0, 'round_started_at' => null, 'last_reported_at' => null,
-                    'comment_user_id' => $report->comment_user_id, 'comment_article_id' => $report->comment_article_id,
+                    'comment_user_id' => $authorId, 'comment_article_id' => $articleId,
                     'decisions' => [], 'events' => [], 'created_at' => $now, 'updated_at' => $now,
                 ]], ['upsert' => true, 'projection' => ['_id' => 1], 'returnDocument' => FindOneAndUpdate::RETURN_DOCUMENT_AFTER]);
 
@@ -161,9 +167,10 @@ final class ModerationCases
     }
 
     /**
-     * Decide the open round: dismissed / false_report directly, or `actioned` as a claim for sanction S.
+     * Decide the open round: dismissed / false_report directly, `actioned` as a claim for sanction S,
+     * or `actioned` without a sanction when the decision is only to hide the comment.
      *
-     * @param  array{sanction_id: string, hide: bool}|null  $claim
+     * @param  array{sanction_id: ?string, hide: bool}|null  $claim
      * @return array{0: string, 1: array} op id and the case after the write
      *
      * @throws ModerationException
@@ -177,6 +184,83 @@ final class ModerationCases
                 return $result;
             }
             // Version moved (a report was registered meanwhile, or another admin decided): re-read.
+        }
+
+        throw new ModerationException(self::BUSY);
+    }
+
+    /**
+     * Take back the latest decision: the round is pending again with the counters it had, merged with
+     * any report filed since. The decision stays in the document as `reopened`, so the next one covers
+     * its reports too (from_round) and the history shows both. {@see settle()} returns the report
+     * documents to pending. A comment this decision hid is marked `unhide` in the same write, so an
+     * interruption before it is shown again is finished by repair.
+     *
+     * @throws ModerationException
+     */
+    public function reopen(string $caseId, string $opId, string $adminId, ?string $note): void
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $case = $this->find($caseId);
+            $decision = collect($case['decisions'] ?? [])->last();
+            if ($case === null || $decision === null || $decision['op_id'] !== $opId || $decision['state'] !== 'confirmed') {
+                throw new ModerationException('Báo cáo này đã thay đổi nên không thể mở lại. Vui lòng tải lại trang.');
+            }
+            if (! $decision['settled'] || $decision['hide_state'] === 'requested') {
+                throw new ModerationException(self::BUSY);
+            }
+            $version = (int) $case['version'];
+            $snapshot = $decision['snapshot'];
+            $since = $case['status'] === 'pending'; // reports filed after the decision opened a new round
+            $event = ModerationEvents::make('CASE_REOPENED', $caseId, 'case', $caseId, $version + 1, $adminId, $note,
+                ['comment_id' => $case['comment_id'], 'round' => (int) $decision['round']]);
+            $after = $this->collection()->findOneAndUpdate(
+                ['_id' => $caseId, 'version' => $version, 'decisions' => ['$elemMatch' => ['op_id' => $opId, 'state' => 'confirmed']]],
+                [
+                    '$set' => [
+                        'status' => 'pending',
+                        'pending_count' => $snapshot['pending_count'] + ($since ? $case['pending_count'] : 0),
+                        'severity' => $since ? max($snapshot['severity'], $case['severity']) : $snapshot['severity'],
+                        'round_started_at' => $snapshot['round_started_at'],
+                        'decisions.$.state' => 'reopened', 'decisions.$.reopened_by' => $adminId, 'decisions.$.settled' => false,
+                        'decisions.$.hide_state' => $decision['sanction_id'] === null && $decision['hide_state'] === 'applied' ? 'unhide' : $decision['hide_state'],
+                        'updated_at' => new UTCDateTime(now()),
+                    ],
+                    '$push' => ['events' => $event], '$inc' => ['version' => 1],
+                ],
+                ['returnDocument' => FindOneAndUpdate::RETURN_DOCUMENT_AFTER],
+            );
+            if ($after !== null) {
+                $this->afterWrite($after, [$event['event_id']]);
+                $this->settle($caseId);
+
+                return;
+            }
+        }
+
+        throw new ModerationException(self::BUSY);
+    }
+
+    /** Append one event that is not a decision (an admin hid or restored the comment). Idempotent on event_id. */
+    public function appendEvent(string $caseId, array $entry): void
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $case = $this->find($caseId);
+            if ($case === null || collect($case['events'] ?? [])->contains('event_id', $entry['event_id'])) {
+                return;
+            }
+            $version = (int) $case['version'];
+            $event = ModerationEvents::make($entry['type'], $caseId, 'case', $caseId, $version + 1, $entry['actor_id'], $entry['note'] ?? null, [
+                'event_id' => $entry['event_id'], 'occurred_at' => $entry['occurred_at'], 'comment_id' => $case['comment_id'],
+            ]);
+            $after = $this->collection()->findOneAndUpdate(['_id' => $caseId, 'version' => $version],
+                ['$push' => ['events' => $event], '$inc' => ['version' => 1], '$set' => ['updated_at' => new UTCDateTime(now())]],
+                ['returnDocument' => FindOneAndUpdate::RETURN_DOCUMENT_AFTER]);
+            if ($after !== null) {
+                $this->afterWrite($after, [$event['event_id']]);
+
+                return;
+            }
         }
 
         throw new ModerationException(self::BUSY);
@@ -201,17 +285,20 @@ final class ModerationCases
         }
         $opId = (string) Str::uuid7();
         $version = (int) $case['version'];
+        // Only a decision that creates a sanction has something to wait for.
+        $claimed = ($claim['sanction_id'] ?? null) !== null;
         $decision = [
             'op_id' => $opId, 'round' => (int) $case['round'], 'from_round' => $this->lastConfirmedRound($case) + 1,
-            'status' => $status, 'state' => $claim ? 'claimed' : 'confirmed', 'admin_id' => $adminId, 'note' => $note,
+            'status' => $status, 'state' => $claimed ? 'claimed' : 'confirmed', 'admin_id' => $adminId, 'note' => $note,
             'decided_at' => new UTCDateTime(now()), 'settled' => false, 'sanction_id' => $claim['sanction_id'] ?? null,
             'hide' => (bool) ($claim['hide'] ?? false), 'hide_state' => ($claim['hide'] ?? false) ? 'requested' : null,
             'snapshot' => ['pending_count' => $case['pending_count'], 'severity' => $case['severity'], 'round_started_at' => $case['round_started_at']],
         ];
         $update = ['$set' => ['status' => $status, 'updated_at' => new UTCDateTime(now())], '$push' => ['decisions' => $decision], '$inc' => ['version' => 1]];
         $events = [];
-        if ($claim === null) {
-            $event = ModerationEvents::make($status === 'false_report' ? 'CASE_FALSE_REPORT' : 'CASE_DISMISSED', $caseId, 'case', $caseId,
+        if (! $claimed) {
+            $type = ['false_report' => 'CASE_FALSE_REPORT', 'dismissed' => 'CASE_DISMISSED', 'actioned' => 'CASE_ACTIONED'][$status];
+            $event = ModerationEvents::make($type, $caseId, 'case', $caseId,
                 $version + 1, $adminId, $note, ['comment_id' => $case['comment_id'], 'round' => (int) $case['round']]);
             $update['$push']['events'] = $event;
             $events[] = $event['event_id'];
@@ -297,23 +384,32 @@ final class ModerationCases
     /**
      * Materialise every confirmed, unsettled decision onto its report documents. Idempotent: only
      * still-pending reports of the decision's rounds are touched. Returns the count for $opId.
+     * A reopened decision is materialised the other way: the reports it decided are pending again.
      */
     public function settle(string $caseId, ?string $opId = null): int
     {
         $case = $this->find($caseId);
         $count = 0;
         foreach ($case['decisions'] ?? [] as $decision) {
-            if ($decision['state'] !== 'confirmed' || $decision['settled']) {
+            if (! in_array($decision['state'], ['confirmed', 'reopened'], true) || $decision['settled']) {
                 continue;
             }
-            $ids = collect($case['events'])->where('type', 'REPORTED')
-                ->filter(fn ($e) => $e['round'] >= $decision['from_round'] && $e['round'] <= $decision['round'])
-                ->pluck('report_id')->values()->all();
-            $result = $this->collection('reports')->updateMany(['_id' => ['$in' => $ids], 'status' => 'pending'], ['$set' => [
+            if ($decision['state'] === 'reopened') {
+                $this->returnReports($case, $decision);
+                $this->markSettled($caseId, $decision['op_id'], 'reopened');
+
+                continue;
+            }
+            $result = $this->collection('reports')->updateMany(['_id' => ['$in' => $this->coveredReports($case, $decision)], 'status' => 'pending'], ['$set' => [
                 'status' => $decision['status'], 'admin_id' => $decision['admin_id'], 'decided_at' => $decision['decided_at'],
                 'decision_note' => $decision['note'], 'sanction_id' => $decision['sanction_id'], 'updated_at' => new UTCDateTime(now()),
             ]]);
-            $this->collection()->updateOne(['_id' => $caseId, 'decisions.op_id' => $decision['op_id']], ['$set' => ['decisions.$.settled' => true]]);
+            if (! $this->markSettled($caseId, $decision['op_id'], 'confirmed')) {
+                // Taken back while this request was still writing: the reports belong in the queue.
+                $this->returnReports($case, $decision);
+
+                continue;
+            }
             if ($decision['op_id'] === $opId) {
                 $count = $result->getModifiedCount();
             }
@@ -322,11 +418,55 @@ final class ModerationCases
         return $count;
     }
 
-    /** Record the hide outcome once (the first writer wins the marker). */
-    public function markHide(string $caseId, string $opId, string $state): bool
+    /** A late {@see settle()} that stopped halfway can leave reports closed by a decision taken back since. */
+    public function returnStrayReports(): int
+    {
+        $count = 0;
+        foreach ($this->collection()->find(['decisions.state' => 'reopened']) as $case) {
+            $returned = collect($case['decisions'])->where('state', 'reopened')->sum(fn ($decision) => $this->returnReports($case, $decision));
+            if ($returned > 0 && $case['status'] !== 'pending') {
+                // Decided again meanwhile: that decision covers these reports too.
+                $latest = collect($case['decisions'])->where('state', 'confirmed')->last();
+                $this->collection()->updateOne(['_id' => $case['_id'], 'decisions.op_id' => $latest['op_id'] ?? null], ['$set' => ['decisions.$.settled' => false]]);
+                $this->settle((string) $case['_id']);
+            }
+            $count += $returned;
+        }
+
+        return $count;
+    }
+
+    /** @return list<string> ids of the reports in the rounds this decision covers */
+    private function coveredReports(array $case, array $decision): array
+    {
+        return collect($case['events'])->where('type', 'REPORTED')
+            ->filter(fn ($e) => $e['round'] >= $decision['from_round'] && $e['round'] <= $decision['round'])
+            ->pluck('report_id')->values()->all();
+    }
+
+    /** `decided_at` names this very decision: a report decided again meanwhile is left alone. */
+    private function returnReports(array $case, array $decision): int
+    {
+        return $this->collection('reports')->updateMany(
+            ['_id' => ['$in' => $this->coveredReports($case, $decision)], 'status' => $decision['status'], 'decided_at' => $decision['decided_at']],
+            ['$set' => ['status' => 'pending', 'admin_id' => null, 'decided_at' => null, 'decision_note' => null, 'sanction_id' => null, 'updated_at' => new UTCDateTime(now())]],
+        )->getModifiedCount();
+    }
+
+    /** False when the decision is no longer in the state that was written to its reports. */
+    private function markSettled(string $caseId, string $opId, string $state): bool
     {
         return $this->collection()->updateOne(
-            ['_id' => $caseId, 'decisions' => ['$elemMatch' => ['op_id' => $opId, 'hide_state' => 'requested']]],
+            ['_id' => $caseId, 'decisions' => ['$elemMatch' => ['op_id' => $opId, 'state' => $state]]],
+            ['$set' => ['decisions.$.settled' => true]],
+        )->getMatchedCount() === 1;
+    }
+
+    /** Record the outcome of a step that was `requested` (or `unhide`) once: the first writer wins the marker. */
+    public function markHide(string $caseId, string $opId, string $state, string $from = 'requested'): bool
+    {
+        return $this->collection()->updateOne(
+            ['_id' => $caseId, 'decisions' => ['$elemMatch' => ['op_id' => $opId, 'hide_state' => $from]]],
             ['$set' => ['decisions.$.hide_state' => $state, 'updated_at' => new UTCDateTime(now())]],
         )->getModifiedCount() === 1;
     }
@@ -341,11 +481,11 @@ final class ModerationCases
         return (int) collect($case['decisions'] ?? [])->where('state', 'confirmed')->max('round');
     }
 
-    /** Cases with unfinished protocol steps (claimed, unsettled or hide requested). */
+    /** Cases with unfinished protocol steps (claimed, unsettled, or a comment still to hide or show). */
     public function unfinished(): iterable
     {
         return $this->collection()->find(['decisions' => ['$elemMatch' => ['$or' => [
-            ['state' => 'claimed'], ['state' => 'confirmed', 'settled' => false], ['hide_state' => 'requested'],
+            ['state' => 'claimed'], ['state' => ['$in' => ['confirmed', 'reopened']], 'settled' => false], ['hide_state' => ['$in' => ['requested', 'unhide']]],
         ]]]]);
     }
 

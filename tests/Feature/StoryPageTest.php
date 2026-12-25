@@ -132,7 +132,7 @@ class StoryPageTest extends TestCase
         $this->get('/admin/processing')->assertForbidden();
         $this->post('/admin/processing/retry')->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'admin', 'permissions' => [Permissions::OPERATIONS]]));
-        $this->get('/admin/processing')->assertOk()->assertSee('Xử lý Story');
+        $this->get('/admin/processing')->assertOk()->assertSee('Tiến trình');
     }
 
     public function test_admin_sees_actual_pending_and_dlq_metadata_and_retry_only_requeues(): void
@@ -142,9 +142,9 @@ class StoryPageTest extends TestCase
         $dead = $this->deadLetter();
         $pending = $stream->receive('waiting-worker');
         $this->actingAs(User::factory()->create(['role' => 'admin', 'permissions' => [Permissions::OPERATIONS]]));
-        $this->get('/admin/processing')->assertOk()->assertSee($dead)->assertSee($story->title.' · '.$story->id)
+        $this->get('/admin/processing')->assertOk()->assertSee($dead)->assertSee($story->title)->assertSee(route('stories.show', $story->id), false)
             ->assertSee($pending['id'])->assertSee('waiting-worker')->assertSee('story.article_added.v1')
-            ->assertSee('Lỗi xử lý đã được ghi nhận.')->assertDontSee('SECRET')->assertDontSee('private-host')
+            ->assertSee('có ghi lỗi')->assertDontSee('SECRET')->assertDontSee('private-host')
             ->assertSee('name="_token"', false)->assertSee('/stories/'.$story->id, false);
         $ids = Article::pluck('id')->all();
         $length = $stream->lengths()['stream'];
@@ -179,7 +179,7 @@ class StoryPageTest extends TestCase
             ->assertJsonPath('sections.timeline.data.0.occurred_at_display', '14/11/2026 10:30')
             ->assertJsonPath('sections.timeline.data.1.article_title', 'Bài viết chưa có trong danh sách nguồn');
         $this->actingAs(User::factory()->create(['role' => 'admin', 'permissions' => [Permissions::OPERATIONS]]));
-        $this->get('/admin/processing')->assertOk()->assertSee($story->title.' · '.$story->id);
+        $this->get('/admin/processing')->assertOk()->assertSee($story->title)->assertSee(route('stories.show', $story->id), false);
     }
 
     public function test_malformed_timeline_rows_fail_only_that_section_and_preserve_evidence(): void
@@ -231,7 +231,7 @@ class StoryPageTest extends TestCase
         $this->assertSame([], $client->xInfo('GROUPS', StoryPipeline::STREAM));
         $this->actingAs(User::factory()->create(['role' => 'admin', 'permissions' => [Permissions::OPERATIONS]]));
         $this->get('/admin/processing')->assertOk()
-            ->assertSeeInOrder(['Dashboard', 'Health', 'Xử lý Story']);
+            ->assertSeeInOrder(['Hôm nay', 'Nguồn tin', 'Tiến trình']);
         $groups = $client->xInfo('GROUPS', StoryPipeline::STREAM);
         $this->assertCount(2, $groups);
         foreach ($groups as $group) {

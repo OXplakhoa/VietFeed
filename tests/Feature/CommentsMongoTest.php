@@ -289,7 +289,7 @@ class CommentsMongoTest extends TestCase
         $this->actingAs($author)->put(route('comments.update', $comment), ['body' => 'Đã sửa'])->assertSessionHas('success');
         $this->get('/')->assertOk();
         $this->get('/articles/'.$article->slug)->assertOk();
-        foreach (['admin.dashboard', 'admin.comments.index', 'admin.users.index', 'admin.reports.index'] as $name) {
+        foreach (['admin.dashboard', 'admin.figures', 'admin.comments.index', 'admin.users.index', 'admin.reports.index'] as $name) {
             $this->actingAs($admin)->get(route($name))->assertOk();
         }
         $this->actingAs($admin)->get(route('admin.articles.show', $article))->assertOk()->assertSee('Đã sửa');
@@ -324,7 +324,7 @@ class CommentsMongoTest extends TestCase
 
         $this->assertSame([2, 1, 0], [$users[$a->id]->comments_count, $users[$b->id]->comments_count, $users[$admin->id]->comments_count]);
         $this->assertSame(1, $aggregates, 'one grouped comment count for the whole page');
-        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertViewHas('stats', fn ($stats) => $stats['comments'] === 3);
+        $this->actingAs($admin)->get(route('admin.figures'))->assertOk()->assertViewHas('stats', fn ($stats) => $stats['comments'] === 3);
     }
 
     public function test_demo_engagement_seeder_writes_mongo_comments_and_a_reply_idempotently(): void

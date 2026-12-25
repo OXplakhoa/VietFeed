@@ -659,13 +659,15 @@ Tất cả các route chế độ học dưới tiền tố `/hoc` yêu cầu g�
 
 ## 7. Quản trị viên (`auth, admin, can:<ability>`)
 
-Mọi route `/admin/*` đều yêu cầu phiên đăng nhập (`auth`), vai trò `admin`/`super_admin` (`admin`) và quyền Gate tương ứng (`can:<ability>`). Tất cả form ghi dữ liệu trả redirect kèm flash `success` hoặc `error` (không trả JSON).
+Mọi route `/admin/*` đều yêu cầu phiên đăng nhập (`auth`), vai trò `admin`/`super_admin` (`admin`) và quyền Gate tương ứng (`can:<ability>`). Form ghi dữ liệu trả redirect kèm flash `success` hoặc `error`. Các route mà trang quản trị gọi bằng `fetch` (báo cáo, kháng cáo, ẩn bình luận, duyệt tóm tắt, bật/tắt và lấy lại nguồn tin, bật/tắt chủ đề, thử lại tiến trình) trả JSON khi có `Accept: application/json`: `{"message": "…", "undo": {"url": "…", "method": "PATCH", "data": {}}}` (`undo` chỉ có khi hoàn tác được), hoặc `422` với `{"message": "…"}`.
 
 ### 7.1. Quyền `admin-dashboard` (mọi `admin` & `super_admin`)
 
 | Method | Đường dẫn | Route name | Ý nghĩa |
 |---|---|---|---|
-| `GET` | `/admin/dashboard` | `admin.dashboard` | Trang HTML: tổng quan hệ thống (thống kê bài viết, người dùng, bình luận, Reading Pass, Pro, biểu đồ 30 ngày, sức khỏe nguồn RSS). Không có query param |
+| `GET` | `/admin/dashboard` | `admin.dashboard` | Trang HTML "Hôm nay": báo cáo, kháng cáo, bản tóm tắt chờ duyệt, nguồn tin lỗi và tiến trình bị kẹt (mỗi phần theo quyền của người xem), kèm số liệu trong ngày |
+| `GET` | `/admin/figures` | `admin.figures` | Trang HTML "Số liệu": tổng số, biểu đồ 30 ngày, chủ đề, nguồn tin, bài được lưu và Boost nhiều nhất |
+| `GET` | `/admin/find` | `admin.find` | JSON cho ô tìm nhanh. Query: `q` (từ 2 ký tự). Trả tài khoản, nguồn tin, bài viết theo quyền của người gọi |
 
 ### 7.2. Quyền `content.manage`
 
@@ -712,7 +714,7 @@ Request mẫu — `POST /admin/articles/bulk-destroy`:
 | `GET` | `/admin/categories/{category}/edit` | `admin.categories.edit` | Trang HTML: form chỉnh sửa chủ đề |
 | `PUT\|PATCH` | `/admin/categories/{category}` | `admin.categories.update` | Cập nhật chủ đề → `302` `admin.categories.index` (flash `success`) |
 | `DELETE` | `/admin/categories/{category}` | `admin.categories.destroy` | Xóa chủ đề (từ chối nếu còn bài viết/nguồn tin → `302` `back()` flash `error`; thành công → `302` `admin.categories.index` flash `success`) |
-| `PATCH` | `/admin/categories/{category}/toggle-active` | `admin.categories.toggle-active` | Đảo trạng thái `is_active` của chủ đề (body rỗng) → `302` `back()` (flash `success`) |
+| `PATCH` | `/admin/categories/{category}/toggle-active` | `admin.categories.toggle-active` | Bật hoặc tắt chủ đề theo `active` (`0`/`1`, bắt buộc) → `302` `back()` (flash `success`) |
 
 Request mẫu — `POST /admin/categories` & `PUT|PATCH /admin/categories/{category}` (`slug` chỉ gồm `a-z`, `0-9`, `-`):
 ```json
@@ -734,7 +736,7 @@ Request mẫu — `POST /admin/categories` & `PUT|PATCH /admin/categories/{categ
 | `GET` | `/admin/sources/{source}/edit` | `admin.sources.edit` | Trang HTML: form chỉnh sửa nguồn RSS |
 | `PUT\|PATCH` | `/admin/sources/{source}` | `admin.sources.update` | Cập nhật nguồn RSS → `302` `admin.sources.index` (flash `success`) |
 | `DELETE` | `/admin/sources/{source}` | `admin.sources.destroy` | Xóa nguồn RSS → `302` `admin.sources.index` (flash `success`) |
-| `PATCH` | `/admin/sources/{source}/toggle-active` | `admin.sources.toggle-active` | Bật/tắt nguồn RSS (body rỗng) → `302` `back()` (flash `success`) |
+| `PATCH` | `/admin/sources/{source}/toggle-active` | `admin.sources.toggle-active` | Bật hoặc tắt nguồn RSS theo `active` (`0`/`1`, bắt buộc) → `302` `back()` (flash `success`) |
 
 Request mẫu — `POST /admin/sources` & `PUT|PATCH /admin/sources/{source}` (`prestige` 1–5, mặc định `3`):
 ```json
@@ -753,7 +755,8 @@ Request mẫu — `POST /admin/sources` & `PUT|PATCH /admin/sources/{source}` (`
 
 | Method | Đường dẫn | Route name | Ý nghĩa & Phản hồi |
 |---|---|---|---|
-| `GET` | `/admin/comments` | `admin.comments.index` | Trang HTML: danh sách bình luận mới nhất (25/trang). Query: `q` (tìm theo nội dung), `page` |
+| `GET` | `/admin/comments` | `admin.comments.index` | Trang HTML: danh sách bình luận mới nhất (25/trang). Query: `q` (tìm theo nội dung), `show=visible\|hidden`, `page` |
+| `POST` | `/admin/comments/visibility` | `admin.comments.visibility` | Ẩn hoặc hiện lại tối đa 50 bình luận: `ids[]`, `hidden=1\|0`. Mỗi lần đều ghi vào lịch sử quyết định. Bình luận bị ẩn bởi một mức phạt chỉ hiện lại khi mức phạt được thu hồi |
 | `DELETE` | `/admin/comments/{comment}` | `admin.comments.destroy` | Xóa một bình luận (body rỗng) → `302` `back()` (flash `success`) |
 
 ### 7.4. Quyền `moderation.manage`
@@ -764,9 +767,10 @@ Request mẫu — `POST /admin/sources` & `PUT|PATCH /admin/sources/{source}` (`
 |---|---|---|---|
 | `GET` | `/admin/reports` | `admin.reports.index` | Trang HTML: hộp thư hồ sơ báo cáo hoặc hàng đợi ưu tiên từ Redis. Query: `status=pending\|actioned\|dismissed\|false_report`, `reason=hate_speech\|harassment\|spam\|misinformation\|sexual_content\|other`, `q` (≤ 200), `view=queue`, `page` |
 | `GET` | `/admin/reports/{report}` | `admin.reports.show` | Trang HTML: chi tiết hồ sơ báo cáo và lịch sử liên quan (`404` nếu không tồn tại) |
-| `PUT\|PATCH` | `/admin/reports/{report}` | `admin.reports.update` | Đóng hồ sơ báo cáo không kèm xử phạt → `302` `back()` (flash `success` hoặc `error`) |
+| `PUT\|PATCH` | `/admin/reports/{report}` | `admin.reports.update` | Quyết định mọi báo cáo đang chờ của một bình luận: bỏ qua, chỉ ẩn bình luận, hoặc xử phạt → `302` `back()` (flash `success` hoặc `error`) |
+| `POST` | `/admin/reports/{report}/undo` | `admin.reports.undo` | Hoàn tác quyết định `decision` (op id, bắt buộc) và mở lại báo cáo: gỡ mức phạt hoặc hiện lại bình luận đi kèm, ghi thêm một mục lịch sử. Từ chối nếu đã có quyết định mới hơn hoặc người bị phạt đã kháng cáo |
 
-Request mẫu — `PUT|PATCH /admin/reports/{report}` (`status`: `dismissed | false_report`):
+Request mẫu — `PUT|PATCH /admin/reports/{report}` (`status`: `dismissed | false_report | hide | warning | mute | temporary_ban | permanent_ban`; bốn mức phạt cần `reason`, `mute` và `temporary_ban` cần `duration_days`, có thể thêm `hide_comment`):
 ```json
 {
   "status": "dismissed",

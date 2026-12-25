@@ -10,14 +10,14 @@ final class AdminRoutes
 {
     // Names are relative to the admin route group.
     private const ABILITIES = [
-        Permissions::STAFF => ['dashboard'],
+        Permissions::STAFF => ['dashboard', 'figures', 'find'],
         Permissions::CONTENT => [
             'articles.index', 'articles.show', 'articles.edit', 'articles.update', 'articles.destroy', 'articles.bulk-destroy',
             'categories.index', 'categories.create', 'categories.store', 'categories.show', 'categories.edit', 'categories.update', 'categories.destroy', 'categories.toggle-active',
             'sources.index', 'sources.create', 'sources.store', 'sources.show', 'sources.edit', 'sources.update', 'sources.destroy', 'sources.toggle-active',
         ],
-        Permissions::COMMENTS => ['comments.index', 'comments.destroy'],
-        Permissions::MODERATION => ['reports.index', 'reports.show', 'reports.update', 'sanctions.index', 'sanctions.store', 'sanctions.show', 'sanctions.update', 'sanctions.revoke'],
+        Permissions::COMMENTS => ['comments.index', 'comments.visibility', 'comments.destroy'],
+        Permissions::MODERATION => ['reports.index', 'reports.show', 'reports.update', 'reports.undo', 'sanctions.index', 'sanctions.store', 'sanctions.show', 'sanctions.update', 'sanctions.revoke'],
         Permissions::OPERATIONS => ['processing.index', 'processing.retry', 'sources.health', 'sources.test', 'sources.retry'],
         Permissions::STORIES => ['stories.index', 'stories.show', 'stories.accept', 'stories.reject', 'stories.retry'],
         Permissions::USERS => ['users.index', 'users.edit', 'users.update', 'users.destroy', 'users.recover'],

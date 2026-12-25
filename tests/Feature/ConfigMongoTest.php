@@ -178,6 +178,7 @@ class ConfigMongoTest extends TestCase
                 DB::connection('mongodb')->enableQueryLog();
                 DB::connection('mongodb')->flushQueryLog();
                 try {
+                    $this->app->forgetScopedInstances(); // as between two real requests
                     $this->get($url)->assertOk();
                     // Gate 9.5 slice 5: no SQL connection exists (TestCase guard), so the former SQL query count is always 0.
                     // Batching evidence moves to MongoDB: config documents are read by list filters or `$in` batches, never

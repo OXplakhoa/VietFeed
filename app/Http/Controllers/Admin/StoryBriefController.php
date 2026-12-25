@@ -7,12 +7,15 @@ use App\Models\Story;
 use App\StoryLens\Brief\BriefEvidence;
 use App\StoryLens\Brief\Briefs;
 use App\StoryLens\Brief\BriefStore;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 final class StoryBriefController extends Controller
 {
+    use Answers;
+
     public function index(Briefs $briefs): View
     {
         $recent = Story::query()->select(['_id', 'title', 'version', 'article_count', 'article_ids', 'brief.state', 'brief.story_version', 'brief.published_id', 'brief.lease_until'])
@@ -62,38 +65,39 @@ final class StoryBriefController extends Controller
         };
     }
 
-    public function accept(Request $request, string $story, BriefStore $store): RedirectResponse
+    public function accept(Request $request, string $story, BriefStore $store): JsonResponse|RedirectResponse
     {
         return $this->review($request, $story, $store, accept: true);
     }
 
-    public function reject(Request $request, string $story, BriefStore $store): RedirectResponse
+    public function reject(Request $request, string $story, BriefStore $store): JsonResponse|RedirectResponse
     {
         return $this->review($request, $story, $store, accept: false);
     }
 
-    public function retry(string $story, Briefs $briefs): RedirectResponse
+    public function retry(Request $request, string $story, Briefs $briefs): JsonResponse|RedirectResponse
     {
         $story = Story::findOrFail($story);
         $queued = $briefs->queue($story->id, (int) ($story->version ?? 0));
 
-        return redirect()->route('admin.stories.show', $story->id)->with(
-            $queued ? 'success' : 'error',
-            $queued ? 'Đã đưa yêu cầu tạo tóm tắt vào hàng đợi.' : 'Chưa thể đưa yêu cầu vào hàng đợi. Vui lòng tải lại và thử lại.',
-        );
+        $page = redirect()->route('admin.stories.show', $story->id);
+
+        return $queued
+            ? $this->done($request, 'Đã đưa yêu cầu tạo tóm tắt vào hàng đợi.', to: $page)
+            : $this->refused($request, 'Chưa thể đưa yêu cầu vào hàng đợi. Vui lòng tải lại và thử lại.', $page);
     }
 
-    private function review(Request $request, string $story, BriefStore $store, bool $accept): RedirectResponse
+    private function review(Request $request, string $story, BriefStore $store, bool $accept): JsonResponse|RedirectResponse
     {
         Story::findOrFail($story);
         $input = $request->validate(['candidate_id' => 'required|uuid', 'story_version' => 'required|integer|min:0', 'note' => 'nullable|string|max:500']);
         $reviewed = $store->review($story, (int) $input['story_version'], $input['candidate_id'],
             (string) $request->user()->getAuthIdentifier(), $accept, $input['note'] ?? null);
 
-        return redirect()->route('admin.stories.show', $story)->with(
-            $reviewed ? 'success' : 'error',
-            $reviewed ? ($accept ? 'Đã duyệt tóm tắt AI.' : 'Đã từ chối tóm tắt AI.')
-                : 'Bản nháp không còn là bản hiện tại của Story. Vui lòng tải lại trang.',
-        );
+        $page = redirect()->route('admin.stories.show', $story);
+
+        return $reviewed
+            ? $this->done($request, $accept ? 'Đã duyệt tóm tắt AI.' : 'Đã từ chối tóm tắt AI.', to: $page)
+            : $this->refused($request, 'Bản nháp không còn là bản hiện tại của Story. Vui lòng tải lại trang.', $page);
     }
 }

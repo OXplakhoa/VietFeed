@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\Desk;
 use App\Billing\BillingGateway;
 use App\Http\Controllers\Controller;
 use App\Models\Article;
@@ -17,12 +18,25 @@ use App\Support\MongoCounts;
 
 class DashboardController extends Controller
 {
-    public function index()
+    /** "Hôm nay": what is waiting, with the day's figures beside it. */
+    public function index(Desk $desk)
     {
-        $allSources = Source::with('category')->orderByDesc('last_fetched_at')->get();
-        $healthCounts = collect(['healthy', 'warning', 'failed', 'stale', 'critical', 'disabled', 'never_fetched'])
-            ->mapWithKeys(fn ($status) => [$status => $allSources->where('health_status', $status)->count()]);
+        $days = collect(range(13, 0))->map(fn ($ago) => now('Asia/Ho_Chi_Minh')->subDays($ago)->format('Y-m-d'));
+        $perDay = Article::where('created_at', '>=', now('Asia/Ho_Chi_Minh')->subDays(13)->startOfDay()->utc())->pluck('created_at')
+            ->map(fn ($date) => $date->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d'))->countBy();
 
+        return view('admin.today', [
+            'queue' => $desk->queue(),
+            'counts' => $desk->counts(),
+            'facts' => $desk->facts(User::whereIn('_id', app(BillingGateway::class)->proUserIds())->count()),
+            'articlesPerDay' => $days->mapWithKeys(fn ($day) => [$day => (int) $perDay->get($day, 0)]),
+            'sources' => $desk->sources(),
+        ]);
+    }
+
+    /** Totals, 30-day charts and the most saved or boosted articles. */
+    public function figures()
+    {
         $bookmarkCounts = MongoCounts::group(Bookmark::class, 'article_id');
         $boostCounts = MongoCounts::group(Boost::class, 'article_id');
 
@@ -78,39 +92,6 @@ class DashboardController extends Controller
             ->each(fn ($article) => $article->boosts_count = (int) $boostsByArticle[$article->getKey()])
             ->sortBy([['boosts_count', 'desc'], ['published_at', 'desc']])->values();
 
-        $recentArticles = Article::with(['source', 'category'])->latest()->take(8)->get();
-        $recentComments = Comment::with(['user', 'article'])->visibleTo(auth()->user())->latest()->take(6)->get();
-        $sources = $allSources;
-        $problemSources = $allSources
-            ->filter(fn (Source $source) => in_array($source->health_status, ['warning', 'failed', 'stale', 'critical'], true))
-            ->sortByDesc(function (Source $source) {
-                $severity = match ($source->health_status) {
-                    'critical' => 4000000,
-                    'failed' => 3000000,
-                    'stale' => 2000000,
-                    'warning' => 1000000,
-                    default => 0,
-                };
-
-                return $severity + (($source->consecutive_failures ?? 0) * 1000) + (optional($source->last_failed_fetch_at)->timestamp ?? 0);
-            })
-            ->take(5)
-            ->values();
-
-        return view('admin.dashboard', compact(
-            'stats',
-            'recentArticles',
-            'recentComments',
-            'sources',
-            'chartDates',
-            'chartArticles',
-            'chartUsers',
-            'perCategory',
-            'perSource',
-            'mostBookmarked',
-            'mostBoosted',
-            'healthCounts',
-            'problemSources'
-        ));
+        return view('admin.figures', compact('stats', 'chartDates', 'chartArticles', 'chartUsers', 'perCategory', 'perSource', 'mostBookmarked', 'mostBoosted'));
     }
 }

@@ -965,13 +965,8 @@ function initConfirmModal() {
 
     document.addEventListener('keydown', (e) => {
         if (!backdrop.classList.contains('open')) return;
-        if (e.key === 'Escape') { closeConfirmModal(); }
-        if (e.key === 'Enter')  {
-            e.preventDefault();
-            const cb = _confirmCallback;
-            closeConfirmModal();
-            if (typeof cb === 'function') cb();
-        }
+        // Enter is left to the browser: it presses the button in focus, which is "Hủy" at first.
+        if (e.key === 'Escape') closeConfirmModal();
     });
 }
 

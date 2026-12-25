@@ -20,6 +20,8 @@ use Throwable;
 
 class SourceController extends Controller
 {
+    use Answers;
+
     public function index(Request $request)
     {
         // Gate 3: articles live on Mongo — withCount SQL subquery can't join; attach
@@ -149,20 +151,23 @@ class SourceController extends Controller
         ])->with('success', 'Đã chạy kiểm tra RSS cho nguồn tin.');
     }
 
-    public function retry(Source $source, SourceFetchHistory $history)
+    public function retry(Request $request, Source $source, SourceFetchHistory $history)
     {
         $job = new FetchSourceFeedJob($source->id);
         Bus::dispatch($job);
         $history->publish($job->attempt, 0, ['status' => 'queued']);
 
-        return back()->with('success', 'Đã đưa yêu cầu retry vào hàng đợi.');
+        return $this->done($request, 'Đã yêu cầu lấy lại tin từ '.$source->name.'.');
     }
 
-    public function toggleActive(Source $source)
+    /** Sets the state the admin asked for, so an old page or an old undo never flips a newer change. */
+    public function toggleActive(Request $request, Source $source)
     {
-        $source->update(['is_active' => ! $source->is_active]);
+        $active = (bool) $request->validate(['active' => 'required|boolean'])['active'];
+        $source->update(['is_active' => $active]);
 
-        return back()->with('success', $source->is_active ? 'Đã bật nguồn tin.' : 'Đã tắt nguồn tin.');
+        return $this->done($request, ($active ? 'Đã bật ' : 'Đã tắt ').$source->name.'.',
+            ['url' => route('admin.sources.toggle-active', $source), 'method' => 'PATCH', 'data' => ['active' => $active ? 0 : 1]]);
     }
 
     public function create()

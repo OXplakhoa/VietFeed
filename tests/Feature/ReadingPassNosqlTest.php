@@ -192,7 +192,7 @@ class ReadingPassNosqlTest extends TestCase
         // A reservation still in flight is not an unlock for admin metrics.
         app(UnlockLedger::class)->reserve($this->fields(UnlockLedger::userSubject($pro->id), $this->article('pending-only'), $pro), now());
         ArticleUnlock::create(['session_id' => 'old-guest', 'article_id' => $articles[0]->id, 'unlocked_at' => now()->subHours(6)]);
-        $this->actingAs($admin)->get('/admin/dashboard')->assertOk()
+        $this->actingAs($admin)->get('/admin/figures')->assertOk()
             ->assertViewHas('stats', fn ($stats) => $stats['unlocks_today'] === 21 && $stats['unlocks_5h'] === 20);
         $users = $this->actingAs($admin)->get('/admin/users')->assertOk()->viewData('users')->keyBy('id');
         $this->assertSame([20, 0], [$users[$pro->id]->article_unlocks_count, $users[$admin->id]->article_unlocks_count]);
@@ -726,7 +726,7 @@ class ReadingPassNosqlTest extends TestCase
         $this->get(route('articles.show', $article->slug))->assertOk();
         $this->actingAs($user)->get(route('articles.show', $article->slug))->assertOk()->assertSee('14/15 lượt còn lại');
         $this->actingAs($user)->get(route('profile.reading-pass'))->assertOk();
-        foreach (['/admin/dashboard', '/admin/users', '/admin/articles/'.$article->id] as $path) {
+        foreach (['/admin/dashboard', '/admin/figures', '/admin/users', '/admin/articles/'.$article->id] as $path) {
             $this->actingAs($admin)->get($path)->assertOk();
         }
         $this->artisan('unlocks:cleanup')->assertSuccessful();

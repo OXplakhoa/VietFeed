@@ -1,48 +1,23 @@
-<x-app-layout>
+<x-admin-layout>
     <x-slot name="title">Nhật ký phân quyền — Quản trị VietFeed</x-slot>
 
-    <div class="container-xl py-4">
-        @include('admin.partials.nav')
-        <h3 class="mb-3">Nhật ký phân quyền</h3>
-
-        @if($events === null)
-            <p role="status">Nhật ký phân quyền hiện không khả dụng.</p>
-        @elseif($events === [])
-            <p>Chưa có sự kiện phân quyền trong 30 ngày qua.</p>
-        @else
-            <div class="table-responsive">
-                <table class="table" style="color:var(--text)">
-                    <thead><tr>
-                        <th scope="col">Thời điểm (UTC)</th>
-                        <th scope="col">Người thực hiện</th>
-                        <th scope="col">Tài khoản</th>
-                        <th scope="col">Thay đổi trước → sau</th>
-                        <th scope="col">Lý do</th>
-                    </tr></thead>
-                    <tbody>
-                        @foreach($events as $event)
-                            <tr>
-                                <td>{{ $event['occurred_at'] }}</td>
-                                @foreach([$event['actor_id'], $event['target_id']] as $id)
-                                    <td title="{{ $id }}">{{ $people[$id] }}</td>
-                                @endforeach
-                                <td>
-                                    @if($event['changes'])
-                                        <ul class="list-unstyled mb-0">
-                                            @foreach($event['changes'] as $change)
-                                                <li>{{ $change }}</li>
-                                            @endforeach
-                                        </ul>
-                                    @else
-                                        Không thay đổi
-                                    @endif
-                                </td>
-                                <td>{{ $event['reason'] }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        @endif
-    </div>
-</x-app-layout>
+    <header class="ad-head"><h1>Nhật ký phân quyền</h1><p>30 ngày qua</p></header>
+    @if($events === null)
+        <p class="ad-alert" role="status">Nhật ký phân quyền hiện không khả dụng.</p>
+    @else
+    <table class="ad-list">
+        <thead><tr><th>Tài khoản</th><th>Thay đổi</th><th>Người thực hiện</th><th>Lý do</th><th>Lúc</th></tr></thead>
+        <tbody>
+        @forelse($events as $event)
+            <tr>
+                <td class="ad-main-cell" title="{{ $event['target_id'] }}">{{ $people[$event['target_id']] }}</td>
+                <td data-l="Thay đổi"><span>@forelse($event['changes'] as $change){{ $change }}@if(! $loop->last)<br>@endif @empty Không thay đổi @endforelse</span></td>
+                <td data-l="Người làm" title="{{ $event['actor_id'] }}">{{ $people[$event['actor_id']] }}</td>
+                <td data-l="Lý do">{{ $event['reason'] }}</td>
+                <td data-l="Lúc" class="text-nowrap">{{ \Carbon\CarbonImmutable::parse($event['occurred_at'])->timezone('Asia/Ho_Chi_Minh')->format('H:i, d/m/Y') }}</td>
+            </tr>
+        @empty<tr><td colspan="5" class="ad-none">Không có thay đổi quyền nào.</td></tr>@endforelse
+        </tbody>
+    </table>
+    @endif
+</x-admin-layout>

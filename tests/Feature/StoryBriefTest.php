@@ -220,7 +220,7 @@ class StoryBriefTest extends TestCase
         }
         $this->actingAs(User::factory()->create(['role' => 'admin', 'permissions' => [Permissions::STORIES]]));
         $this->get('/admin/stories')->assertOk()->assertSee($story->title)->assertSee('Đang chờ xử lý');
-        $this->get($uri)->assertOk()->assertSee('Tạo lại');
+        $this->get($uri)->assertOk()->assertSee('Tạo bản khác');
         $this->app->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
         {
             protected function runningUnitTests(): bool
@@ -247,7 +247,7 @@ class StoryBriefTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin', 'permissions' => [Permissions::STORIES]]);
         $this->actingAs($admin);
         $base = '/admin/stories/'.$story->id;
-        $this->get($base)->assertOk()->assertSee('Đã qua kiểm tra cấu trúc và ID nguồn.')
+        $this->get($base)->assertOk()->assertSee('Mọi ý đều dẫn đúng bài nguồn.')
             ->assertSee($this->storedBrief($first)['points'][0]['text'])->assertSee(Article::find($story->article_ids[0])->title);
         $this->post($base.'/accept', $this->reviewInput($story, $first, 'Đã đối chiếu nguồn.'))->assertRedirect($base)->assertSessionHas('success');
         $accepted = $this->storedBrief($first);
@@ -275,7 +275,7 @@ class StoryBriefTest extends TestCase
         $this->assertSame('superseded', $this->storedBrief($first)['status']);
         $this->assertSame('accepted', $this->storedBrief($first)['review_decision']);
         $this->assertSame($next, $story->fresh()->brief['published_id']);
-        $this->get($base)->assertOk()->assertSee('superseded')->assertSee('Cần nguồn rõ hơn.');
+        $this->get($base)->assertOk()->assertSee('Đã có bản mới hơn')->assertSee('Cần nguồn rõ hơn.');
         $this->assertSame(1, DB::connection('mongodb')->getCollection('story_briefs')->countDocuments(['kind' => 'extractive']));
         $this->artisan('storylens', ['action' => 'brief-eval', '--story' => $story->id])->expectsOutputToContain('Evidence cited/sent')->assertSuccessful();
         $this->assertSame(0, Artisan::call('storylens', ['action' => 'brief-eval', '--story' => $story->id, '--json' => true]));
@@ -384,9 +384,9 @@ class StoryBriefTest extends TestCase
         $this->assertNotNull(app(BriefStore::class)->claim($story->id, 1));
         $this->actingAs(User::factory()->create(['role' => 'admin', 'permissions' => [Permissions::STORIES]]));
         $base = '/admin/stories/'.$story->id;
-        $this->get($base)->assertOk()->assertSee('Trạng thái: Đang tạo');
+        $this->get($base)->assertOk()->assertSee('Đang tạo');
         DB::connection('mongodb')->getCollection('stories')->updateOne(['_id' => $story->id], ['$set' => ['brief.lease_until' => new UTCDateTime(0)]]);
-        $this->get($base)->assertOk()->assertSee('Trạng thái: Thất bại')->assertSee('Quá hạn xử lý. Có thể tạo lại.')->assertSee('Tạo lại');
+        $this->get($base)->assertOk()->assertSee('Thất bại')->assertSee('Quá hạn xử lý, có thể tạo lại.')->assertSee('Tạo bản khác');
         $this->get('/admin/stories')->assertOk()->assertSee('>Thất bại<', false);
         $this->post($base.'/retry')->assertSessionHas('success');
         $this->assertSame('queued', $story->fresh()->brief['state']);
@@ -410,7 +410,7 @@ class StoryBriefTest extends TestCase
         ]]);
         $public = '/stories/'.$story->id.'/sections';
         $this->getJson($public)->assertJsonPath('brief.kind', 'extractive');
-        $this->get('/admin/stories/'.$story->id)->assertOk()->assertSee('accepted');
+        $this->get('/admin/stories/'.$story->id)->assertOk()->assertSee('Đã duyệt');
         $this->getJson($public)->assertJsonPath('brief.kind', 'ai');
         $this->assertSame($editor->id, $this->storedBrief($candidate)['reviewed_by']);
         $this->assertArrayNotHasKey('history_updates', $story->fresh()->brief);

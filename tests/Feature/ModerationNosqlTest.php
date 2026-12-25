@@ -457,14 +457,14 @@ class ModerationNosqlTest extends TestCase
     {
         $admin = $this->admin();
         $this->actingAs($admin)->get(route('admin.processing.index'))->assertOk()
-            ->assertSee('Kiểm duyệt · lịch sử quyết định')->assertDontSee('id="moderation-legacy-warning"', false);
+            ->assertSee('Ghi nhật ký kiểm duyệt')->assertDontSee('id="moderation-legacy-warning"', false);
 
         $manager = Redis::getFacadeRoot();
         Redis::shouldReceive('connection')->with('nosql')->andThrow(new \RuntimeException('down', 0, new \RedisException('down')));
         try {
             $this->actingAs($admin)->get(route('admin.processing.index'))->assertOk()
-                ->assertSee('Tạm thời không thể tải tình trạng xử lý.')->assertSee('Kiểm duyệt · lịch sử quyết định')
-                ->assertSee('Tạm thời không thể tải tình trạng luồng kiểm duyệt.')->assertDontSee('import-sql');
+                ->assertSee('Tạm thời không thể tải tình trạng xử lý.')->assertSee('Ghi nhật ký kiểm duyệt')
+                ->assertSee('Tạm thời không thể tải tình trạng nhật ký kiểm duyệt.')->assertDontSee('import-sql');
         } finally {
             Redis::swap($manager);
         }
@@ -592,7 +592,7 @@ class ModerationNosqlTest extends TestCase
         Redis::shouldReceive('connection')->with('nosql')->andThrow(new \RuntimeException('redis down'));
         try {
             $this->assertSame([$expected, 'mongodb', 4], $this->queueView($admin));
-            $this->actingAs($admin)->get(route('admin.reports.index'))->assertOk()->assertSee('4 vụ chờ duyệt');
+            $this->actingAs($admin)->get(route('admin.reports.index'))->assertOk()->assertSee('4 bình luận đang chờ xử lý');
             $this->actingAs($admin)->get(route('admin.sanctions.index'))->assertOk()->assertSee('1 kháng cáo');
         } finally {
             Redis::swap($manager);
@@ -659,7 +659,7 @@ class ModerationNosqlTest extends TestCase
         $this->drainToDeadLetters();
         $dead = app(ModerationAudit::class)->stream()->deadLetters();
         $this->assertCount(7, $dead); // REPORTED, SANCTION_ISSUED, COMMENT_HIDDEN, APPEAL_SUBMITTED, APPEAL_APPROVED, SANCTION_REVOKED, COMMENT_UNHIDDEN
-        $this->actingAs($admin)->get(route('admin.processing.index'))->assertOk()->assertSee('Kiểm duyệt · lịch sử quyết định')->assertSee('DLQ: 7');
+        $this->actingAs($admin)->get(route('admin.processing.index'))->assertOk()->assertSee('Ghi nhật ký kiểm duyệt')->assertSee('7 việc bị kẹt');
 
         config(['nosql.cassandra.port' => $this->cassandraPort]);
         foreach (array_keys($dead) as $id) {
