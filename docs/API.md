@@ -17,7 +17,7 @@ Tài liệu liệt kê toàn bộ route HTTP của VietFeed, phân nhóm theo **
 | Khách (`guest` / công khai) | Trang đọc báo, `/api/*`, `/login`, `/register`, quên mật khẩu | Không cần đăng nhập (route có middleware `guest` chỉ cho khách chưa đăng nhập) | Các route ghi form/AJAX công khai (`POST /an-ban`, `POST /login`…) vẫn qua nhóm `web` nên cần cookie phiên + CSRF |
 | Phiên web (`auth`) | `/profile*`, `/bookmarks/toggle`, `/boosts/toggle`, `/comments/{comment}/report`, `/sanctions/*`, `/account/recover`, `/verify-email*`… | Cookie phiên Laravel + CSRF (`X-CSRF-TOKEN` từ `<meta name="csrf-token">` hoặc `_token`) | Nhóm `web` tự gắn thêm `SetLocaleFromEdition`, `EnforceAccountDeletion`, `CheckUserSanction`, `TrackUserSession` |
 | Đã xác minh email (`auth, verified`) | `/bookmarks`, bình luận, sở thích, lịch sử đọc, `/billing/*` | Phiên web + `email_verified_at != null` | Middleware `EnsureEmailIsVerified` |
-| Thành viên Pro (`auth, verified, pro`) | `/hoc/*` | Phiên web + email đã xác minh + gói Pro (`active`/`trialing` khớp `STRIPE_PRO_PRICE_ID`) | Middleware `EnsureUserIsPro` |
+| Học (`auth, verified`) | `/hoc/*`, `/tra-tu/luu` | Phiên web + email đã xác minh, miễn phí. Riêng `GET /hoc` mở cho mọi người | Middleware `auth`, `verified` |
 | Quản trị viên (`auth, admin, can:*`) | `/admin/*` | Phiên web + vai trò `admin`/`super_admin` + Gate `can:<ability>` | Middleware `AdminMiddleware` + `AdminRoutes` |
 | API token cho app (`/api/v1/*`) | `/api/v1/*` | `Authorization: Bearer <access_token>` (middleware `ApiBearer`, stateless, không dùng cookie/CSRF) | Access token mặc định 15 phút (`900s`), refresh token 30 ngày (`2592000s`), lưu Redis (`nosql`) |
 | Webhook Stripe | `POST /stripe/webhook` | Header `Stripe-Signature` kiểm chứng bằng `STRIPE_WEBHOOK_SECRET` | Bỏ qua middleware `web` (không session, không CSRF) |
@@ -35,7 +35,6 @@ Tài liệu liệt kê toàn bộ route HTTP của VietFeed, phân nhóm theo **
 | HTTP | Tình huống | Hành vi thực tế |
 |---|---|---|
 | `401` | Chưa đăng nhập | HTML: redirect `302` → `/login`. Request có `Accept: application/json`: `{ "message": "Unauthenticated." }` |
-| `402` | Gọi `/hoc/*` khi chưa là Pro | Request JSON: `402` `{ "message": "Tính năng này dành cho thành viên VietFeed Pro.", "upsell_url": "https://vietfeed.app/hoc" }`. Request HTML: trả trang `study.upsell` với mã `200` |
 | `403` | Chưa xác minh email (middleware `verified`) | Request JSON: `403` `{ "message": "Vui lòng xác minh email để sử dụng tính năng này.", "verify_required": true }`. Request HTML: redirect về trang trước (hoặc `home` nếu trang trước là `/api/*`/khác host) kèm flash `verify_email_required = true` |
 | `403` | Tương tác bị chặn ở controller | `/bookmarks/toggle` chưa xác minh: `{ "error": "unverified", "verify_required": true, "message": "Vui lòng xác minh email để lưu bài viết" }`. `/bookmarks/toggle` hoặc `/boosts/toggle` bị cấm: `{ "error": "restricted", "message": "…" }` |
 | `403` | Thiếu quyền `admin` hoặc Gate `can:*` / owner check | HTML trang lỗi `403` (hoặc JSON `{ "message": "Unauthorized." }` / `"This action is unauthorized."`) |
@@ -81,7 +80,7 @@ Mọi phản hồi lỗi đều là JSON kèm header `Cache-Control: no-store`, 
 | `GET` | `/` | `home` | `public-pages` (120/phút) | Trang HTML: trang chủ theo ấn bản hiện tại (cá nhân hóa nếu đã đăng nhập). Không có query param |
 | `GET` | `/moi-nhat` | `latest` | `public-feed` (60/phút) | Trang HTML: danh sách bài mới nhất theo ấn bản (phân trang 12 bài). Query: `page`, `mine=1` (chỉ hiện nguồn ưu tiên nếu người dùng đã chọn báo yêu thích) |
 | `GET` | `/articles` | `articles.index` | — | Trang HTML: duyệt và lọc tất cả bài viết đang hoạt động (phân trang 12 bài). Query: `q`, `category` (slug), `source` (ID nguồn), `page` |
-| `GET` | `/articles/{slug}` | `articles.show` | — | Trang HTML: chi tiết bài viết, bình luận, bài liên quan, StoryLens, Reading Pass và khung học Pro (nếu đủ điều kiện). Không có query param |
+| `GET` | `/articles/{slug}` | `articles.show` | — | Trang HTML: chi tiết bài viết, bình luận, bài liên quan, StoryLens, Reading Pass và khung học. Không có query param |
 | `GET` | `/categories/{slug}` | `categories.show` | — | Trang HTML: danh sách bài viết theo chủ đề đang bật (phân trang 12 bài). Query: `page` |
 | `GET` | `/stories/{story}` | `stories.show` | — | Trang HTML: trang StoryLens cho một Story (`{story}` là UUID). Không có query param |
 | `GET` | `/search` | `search` | `search-page` (30/phút theo IP) | Trang HTML: tìm kiếm bài viết theo ấn bản hiện tại (tối thiểu 2 ký tự), tự nạp thêm bằng `LIKE` nếu dưới 10 kết quả xếp hạng. Query: `q`, `ranker=hybrid\|bm25\|like` (hoặc `tfidf` khi `legacy`), `compare=1` (cột `Cũ (LIKE)` \| `BM25` \| `Hybrid`; ẩn `Hybrid` khi tắt AI), `page` |
@@ -549,20 +548,20 @@ Response (`200`):
 
 ---
 
-## 6. Thành viên Pro (`auth, verified, pro`)
+## 6. Học (`auth, verified`)
 
-Tất cả các route chế độ học dưới tiền tố `/hoc` yêu cầu gói Pro đang hiệu lực (nếu không: HTML trả view `study.upsell`, JSON trả `402`). Mọi thao tác trên `{item}` (UUID) kiểm tra đúng chủ sở hữu, sai chủ trả `404`.
+Trang `/hoc` mở cho mọi người; các route còn lại cần tài khoản đã xác minh email, không cần gói Pro. Mọi thao tác trên `{item}` và `{clipping}` (UUID) kiểm tra đúng chủ sở hữu, sai chủ trả `404`.
 
-### 6.1. Trang HTML & polling trạng thái (`pro`)
+### 6.1. Trang HTML & polling trạng thái
 
 | Method | Đường dẫn | Route name | Ý nghĩa & Query / Response |
 |---|---|---|---|
-| `GET` | `/hoc` | `study.index` | Trang HTML: danh sách các bài học của người dùng (phân trang 20 mục). Query: `page` |
+| `GET` | `/hoc` | `study.index` | Trang HTML công khai: các tờ báo tiếng Nhật, tiếng Anh và Kính VietFeed. Người đã đăng nhập thấy thêm sổ cắt báo, từ đã lưu và bài đang học. Query: `page`, `tu`, `mau` |
 | `GET` | `/hoc/dan` | `study.paste` | Trang HTML: form dán văn bản tự học. Query tùy chọn: `title`, `url` (điền sẵn) |
 | `GET` | `/hoc/nhan` | `study.capture` | Trang HTML: trang hướng dẫn/tiếp nhận nội dung từ bookmarklet/capture (`study.capture`). Không có query param |
 | `GET` | `/hoc/{item}` | `study.show` | Trang HTML chi tiết bài học (nếu gắn với bài viết trên VietFeed sẽ `302` → `/articles/{slug}#hoc`). Khi gửi `Accept: application/json` (polling tiến trình tải bài) trả `200`: `{ "status": "fetching" }` (hoặc `"ready"` / `"failed"`) |
 
-### 6.2. Tạo, tra nghĩa, lưu từ & xóa bài học (`pro`)
+### 6.2. Tạo, tra nghĩa, lưu từ & xóa bài học
 
 - **`POST /hoc/bai/{article}`** (`study.fromArticle`) — `throttle:20,1`: tạo hoặc mở bài học từ một bài viết VietFeed (dùng văn bản sẵn có, hoặc đẩy job `FetchStudyText` nếu tên miền nguồn được phép tải, hoặc fallback sang tóm tắt).
   - Request: body rỗng (chỉ cần CSRF).
@@ -649,11 +648,17 @@ Tất cả các route chế độ học dưới tiền tố `/hoc` yêu cầu g�
   - Request: body rỗng (chỉ cần CSRF + `_method=DELETE`).
   - Response: nếu gắn với bài viết VietFeed → `302` `articles.show` (flash `success`); ngược lại → `302` `study.index` (flash `status`).
 
-### 6.3. Lưu từ khi đọc bài (`pro`, `throttle:60,1`)
+### 6.3. Lưu từ khi đọc bài (`throttle:60,1`)
 
-- **`POST /tra-tu/luu`** (`lookup.words.store`): `article_id`, `lang` (`en` | `ja`), `headword` (tối đa 60), tùy chọn `reading`, `meaning` (200), `sentence` (300). Trả `201` `{ "saved": true }`; lưu lại từ đã có thì cập nhật. Chưa là Pro trả `402`.
+- **`POST /tra-tu/luu`** (`lookup.words.store`): `lang` (`en` | `ja`), `headword` (tối đa 60), tùy chọn `reading`, `meaning` (200), `sentence` (300), `article_id`. Trả `201` `{ "saved": true }`; lưu lại từ đã có thì cập nhật.
 - **`DELETE /tra-tu/luu`** (`lookup.words.destroy`): `lang`, `headword`. JSON trả `204`; form HTML chuyển về `/hoc`.
-- Từ đã lưu hiện ở đầu trang `/hoc` (phân trang 24 mục, query `tu`).
+- Từ đã lưu hiện trong trang `/hoc` (phân trang 24 mục, query `tu`).
+
+### 6.4. Sổ cắt báo
+
+- **`POST /hoc/mau`** (`study.clippings.store`): `lang` (`en` | `ja`), `text` (tối đa 300), tùy chọn `article_id` để giữ đường về bài gốc. Trả `201` `{ "id": "…", "text": "…", "marks": [] }`.
+- **`PATCH /hoc/mau/{clipping}`** (`study.clippings.update`): `marks` là danh sách `[từ, đến, kiểu]`, kiểu là `mark` (tô) hoặc `u` (gạch chân), vị trí tính theo đơn vị UTF-16 như trong trình duyệt. Trả `204`.
+- **`DELETE /hoc/mau/{clipping}`** (`study.clippings.destroy`): trả `204`.
 
 ---
 

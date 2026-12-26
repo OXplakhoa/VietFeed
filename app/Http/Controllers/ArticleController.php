@@ -167,7 +167,6 @@ class ArticleController extends Controller
         $blockingSanction = $user?->blockingCommentSanction();
         $viewerCanComment = $user !== null && $blockingSanction === null;
         $viewerCanReport = $user?->canReport() ?? false;
-        $viewerIsPro = $user?->isPro() ?? false;
 
         $articleText = null;
         if ($canAccessArticle) {
@@ -190,7 +189,7 @@ class ArticleController extends Controller
 
         $studyItem = null;
         $studyWords = collect();
-        if ($viewerIsPro && $canAccessArticle) {
+        if ($user !== null && $canAccessArticle) {
             $userId = (string) $user->id;
             $studyItem = StudyItem::where('user_id', $userId)
                 ->where('article_id', (string) $article->id)
@@ -217,7 +216,7 @@ class ArticleController extends Controller
 
         View::share('needsJaFonts', $studyItem?->lang === 'ja' || $articleLang === 'ja');
 
-        return view('articles.show', compact('article', 'articleText', 'articleLang', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'viewerIsPro', 'studyItem', 'studyWords', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
+        return view('articles.show', compact('article', 'articleText', 'articleLang', 'isBookmarked', 'isBoosted', 'related', 'canAccessArticle', 'readingPassAllowance', 'viewerCanComment', 'viewerCanReport', 'studyItem', 'studyWords', 'blockingSanction', 'story', 'storySiblings', 'coverage', 'storyPoints', 'sourceBox'));
     }
 
     /** One recent article per other publisher (story siblings first, then BM25-related), at most 4. */

@@ -220,6 +220,7 @@ class AccountLifecycleTest extends TestCase
         $this->assertEqualsCanonicalizing([...AccountPurge::STEPS, 'stripe_cancel'], array_keys((array) $workflow['steps']->getArrayCopy()));
         $this->assertStringNotContainsString($user->email, json_encode($workflow));
 
+        $this->assertSame(0, DB::connection('mongodb')->table('study_clippings')->where('user_id', $id)->count());
         $this->assertSame([0, 0, 0], [Bookmark::where('user_id', $id)->count(), Boost::where('user_id', $id)->count(), DB::connection('mongodb')->table('article_unlocks')->where('user_id', $id)->count()]);
         $this->assertSame(1, Bookmark::where('user_id', $other->id)->count(), 'other users keep their data');
         $this->assertSame([], app(Trending::class)->top(), 'the purged boost no longer scores');
@@ -428,6 +429,7 @@ class AccountLifecycleTest extends TestCase
 
         $unlock = ['_id' => (string) Str::uuid7(), 'subject' => 'u:'.$id, 'user_id' => $id, 'article_id' => $aid, 'state' => 'granted', 'tier' => 'free', 'origin' => 'unlock', 'unlocked_at' => new UTCDateTime(now())];
         DB::connection('mongodb')->getCollection('article_unlocks')->insertOne($unlock);
+        DB::connection('mongodb')->getCollection('study_clippings')->insertOne(['_id' => (string) Str::uuid7(), 'user_id' => (string) $user->id, 'lang' => 'en', 'text' => 'Kept.']);
         app(ReadingPassHistory::class)->apply(ReadingPassHistory::event($unlock));
         Redis::connection('nosql')->client()->set(ReadingPassQuota::windowKey('u:'.$id), 'x');
 

@@ -41,9 +41,12 @@ final class AccountPurge
 
     /** Ordered purge steps. Cassandra anonymization MUST precede the partition deletes that locate its keys. */
     public const STEPS = [
-        'stripe_cancel_final', 'bookmarks', 'boosts', 'article_unlocks', 'comments', 'redis',
+        'stripe_cancel_final', 'bookmarks', 'boosts', 'article_unlocks', 'study', 'comments', 'redis',
         'cassandra_anonymize', 'cassandra_delete', 'neo4j', 'stripe_customer', 'audit_outbox', 'user_document', 'subscriptions',
     ];
+
+    /** What a reader kept while studying: lessons, words and newspaper clippings. */
+    private const STUDY = ['study_items', 'study_words', 'study_clippings'];
 
     private const MAX_MONTHS = 1200;
 
@@ -285,6 +288,13 @@ final class AccountPurge
         $this->mongo('article_unlocks')->deleteMany(['$or' => [['user_id' => $id], ['subject' => 'u:'.$id]]]);
     }
 
+    private function stepStudy(string $id, array $context): void
+    {
+        foreach (self::STUDY as $collection) {
+            $this->mongo($collection)->deleteMany(['user_id' => $id]);
+        }
+    }
+
     private function stepComments(string $id, array $context): void
     {
         // Never Comment::delete(): its hook cascades to other users' replies. Anonymize in place instead.
@@ -400,6 +410,7 @@ final class AccountPurge
             $plan['bookmarks'] = $this->mongo('bookmarks')->countDocuments(['user_id' => $id]);
             $plan['boosts'] = $this->mongo('boosts')->countDocuments(['user_id' => $id]);
             $plan['article_unlocks'] = $this->mongo('article_unlocks')->countDocuments(['$or' => [['user_id' => $id], ['subject' => 'u:'.$id]]]);
+            $plan['study'] = array_sum(array_map(fn (string $collection): int => $this->mongo($collection)->countDocuments(['user_id' => $id]), self::STUDY));
             $plan['comments'] = $this->mongo('comments')->countDocuments(['user_id' => $id]);
             $plan['user_document'] = 1;
             $plan['neo4j'] = 1;

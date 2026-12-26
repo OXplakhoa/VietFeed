@@ -20,7 +20,6 @@ class WordLookupTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.stripe.pro_price_id' => 'price_study_test']);
         Http::preventStrayRequests();
         StudyWord::query()->delete();
 
@@ -92,21 +91,13 @@ class WordLookupTest extends TestCase
         $this->assertStringStartsWith('ở lại', $words[2]['entries'][0]['meanings'][0]);
     }
 
-    public function test_only_pro_readers_can_keep_words(): void
+    public function test_signed_in_readers_can_keep_words(): void
     {
         $article = $this->article(Edition::NHAT_BAN);
         $word = ['article_id' => (string) $article->id, 'lang' => 'ja', 'headword' => '開花', 'reading' => 'かいか', 'meaning' => 'Sự nở hoa', 'sentence' => '桜が開花した。'];
         $this->postJson(route('lookup.words.store'), $word)->assertUnauthorized();
 
-        $reader = User::factory()->create(['email_verified_at' => now()]);
-        $this->actingAs($reader)->postJson(route('lookup.words.store'), $word)->assertStatus(402);
-        $this->assertSame(0, StudyWord::count());
-
-        DB::connection('mongodb')->table('subscriptions')->insert([
-            'user_id' => (string) $reader->id, 'type' => 'pro', 'stripe_subscription_id' => 'sub_lookup',
-            'status' => 'active', 'price_id' => 'price_study_test', 'quantity' => 1, 'created_at' => now(), 'updated_at' => now(),
-        ]);
-        $this->actingAs($reader->fresh());
+        $this->actingAs(User::factory()->create(['email_verified_at' => now()]));
         $this->postJson(route('lookup.words.store'), $word)->assertCreated();
         $this->postJson(route('lookup.words.store'), $word)->assertCreated();
         $this->assertSame(1, StudyWord::count());

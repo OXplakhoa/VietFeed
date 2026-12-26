@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Jobs\FetchStudyText;
 use App\Models\Article;
 use App\Models\ArticleText;
+use App\Models\StudyClipping;
 use App\Models\StudyItem;
 use App\Models\StudyWord;
 use App\Study\LookupCapExceededException;
 use App\Study\LookupInvalidInputException;
 use App\Study\LookupUnavailableException;
+use App\Study\Newsstand;
 use App\Study\StudyLookup;
 use App\Support\StudyText;
 use Illuminate\Http\JsonResponse;
@@ -20,21 +22,32 @@ use MongoDB\Driver\Exception\BulkWriteException;
 
 class StudyController extends Controller
 {
-    public function index(Request $request): View
+    /** The newsstand is for everyone; what a reader has kept shows below it once they sign in. */
+    public function index(Request $request, Newsstand $newsstand): View
     {
+        $papers = $newsstand->papers();
+        $user = $request->user();
+        if ($user === null) {
+            return view('study.index', ['papers' => $papers, 'clippings' => null, 'words' => null, 'items' => null]);
+        }
+
+        $clippings = StudyClipping::where('user_id', (string) $user->id)
+            ->orderByDesc('_id')
+            ->paginate(12, pageName: 'mau');
+
         $items = StudyItem::with('article')
-            ->where('user_id', (string) $request->user()->id)
+            ->where('user_id', (string) $user->id)
             ->orderByDesc('updated_at')
             ->orderByDesc('created_at')
             ->paginate(20);
 
         $words = StudyWord::with('article')
-            ->where('user_id', (string) $request->user()->id)
+            ->where('user_id', (string) $user->id)
             ->orderByDesc('updated_at')
             ->orderByDesc('created_at')
             ->paginate(24, pageName: 'tu');
 
-        return view('study.index', compact('items', 'words'));
+        return view('study.index', compact('papers', 'clippings', 'items', 'words'));
     }
 
     public function fromArticle(Request $request, Article $article): RedirectResponse

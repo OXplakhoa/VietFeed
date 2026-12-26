@@ -47,6 +47,8 @@ look like a typical Vietnamese news portal.
   2026-12-24: toasts are newspaper clippings set in bold Playfair at 16–17px. *Why: owner found mixed or small fonts
   "thô"; Playfair hairlines plus Vietnamese diacritics look rough when small.* *Check:
   stylelint `font-family` allowlist; Figtree is banned.*
+- Japanese text uses Noto Serif JP for display and Noto Sans JP for reading, and always carries `lang="ja"`. On Học each
+  front page is set the way that paper sets its own (vertical columns, its real name, never its logo).
 
 ## Interaction
 - The collapsed navbar shows only search (left), the VietFeed wordmark (centre) and the
@@ -64,6 +66,8 @@ look like a typical Vietnamese news portal.
 ## Motion and production
 - Verify every UI change at 390px and 1440px. iPhone Safari is a primary target.
 - Each page has one authored motion moment; on Trang chủ it is the masthead hand-off.
+  On Học it is the front pages: an opened hand on a wide screen, a pile to throw through on a phone. *Why: owner chose
+  it on 2026-12-26 over a drawn newsstand, which looked like a game.*
 - Timing:
   - small feedback 150–200ms
   - state changes 200–300ms

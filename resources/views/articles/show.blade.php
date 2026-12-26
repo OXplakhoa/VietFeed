@@ -178,27 +178,19 @@
                                 <span class="bookmark-label">{{ $isBookmarked ? __('Đã lưu') : __('Lưu bài') }}</span>
                             </button>
 
-                            @if($viewerIsPro)
-                                @if(isset($studyItem) && $studyItem !== null)
-                                    <a href="#hoc" class="vf-article-action-btn active" style="text-decoration:none">
-                                        <i class="bi bi-journal-check" aria-hidden="true"></i>
-                                        <span>{{ __('Đang học') }}</span>
-                                    </a>
-                                @else
-                                    <form method="POST" action="{{ route('study.fromArticle', $article->id) }}" class="d-inline m-0">
-                                        @csrf
-                                        <button type="submit" class="vf-article-action-btn">
-                                            <i class="bi bi-journal-text" aria-hidden="true"></i>
-                                            <span>{{ __('Học bài này') }}</span>
-                                        </button>
-                                    </form>
-                                @endif
-                            @else
-                                <a href="{{ route('study.index') }}" class="vf-article-action-btn" style="text-decoration:none">
-                                    <i class="bi bi-journal-text" aria-hidden="true"></i>
-                                    <span>{{ __('Học bài này') }}</span>
-                                    <span class="badge bg-secondary-subtle text-body-emphasis ms-1" style="font-size:.68rem;font-weight:600">Pro</span>
+                            @if(isset($studyItem) && $studyItem !== null)
+                                <a href="#hoc" class="vf-article-action-btn active" style="text-decoration:none">
+                                    <i class="bi bi-journal-check" aria-hidden="true"></i>
+                                    <span>{{ __('Đang học') }}</span>
                                 </a>
+                            @else
+                                <form method="POST" action="{{ route('study.fromArticle', $article->id) }}" class="d-inline m-0">
+                                    @csrf
+                                    <button type="submit" class="vf-article-action-btn">
+                                        <i class="bi bi-journal-text" aria-hidden="true"></i>
+                                        <span>{{ __('Học bài này') }}</span>
+                                    </button>
+                                </form>
                             @endif
                         @endauth
 
