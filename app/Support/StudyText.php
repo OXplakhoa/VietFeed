@@ -26,7 +26,7 @@ class StudyText
                 continue;
             }
 
-            $normalized = str_replace(["\r\n", "\r"], "\n", $raw);
+            $normalized = self::withoutFurigana(str_replace(["\r\n", "\r"], "\n", $raw));
             $normalized = (string) preg_replace('#<(script|style|noscript)\b[^>]*>.*?</\1>#is', "\n", $normalized);
             $normalized = (string) preg_replace('#<(?:br\s*/?|/(?:p|div|li|h[1-6]|blockquote|section|article))>#i', "\n", $normalized);
 
@@ -187,11 +187,17 @@ class StudyText
         return $canonicalHost;
     }
 
+    /** The small reading above a kanji word is not part of the sentence: 米<rt>べい</rt> is 米. A closing </rt> is optional in HTML. */
+    private static function withoutFurigana(string $html): string
+    {
+        return (string) preg_replace('#<(rt|rp)\b[^>]*>.*?(?=<(?:rt|rp|rb|rtc)\b|</(?:rt|rp|rtc|ruby)>|$)#is', '', $html);
+    }
+
     private static function cleanLine(string $line): string
     {
-        $stripped = strip_tags($line);
+        $stripped = strip_tags(self::withoutFurigana($line));
         $decoded = html_entity_decode($stripped, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $decoded = strip_tags($decoded);
+        $decoded = strip_tags(self::withoutFurigana($decoded));
         $decoded = (string) preg_replace('/[\x{200B}-\x{200D}\x{FEFF}\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $decoded);
         $decoded = (string) preg_replace('/[\p{Z}\s]+/u', ' ', $decoded);
 

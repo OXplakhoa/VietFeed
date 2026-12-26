@@ -33,6 +33,7 @@ use App\Http\Controllers\SanctionAppealController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StoryController;
+use App\Http\Controllers\StudyClippingController;
 use App\Http\Controllers\StudyController;
 use App\Http\Controllers\TickerController;
 use App\Http\Controllers\WordLookupController;
@@ -56,6 +57,7 @@ Route::get('/articles/{slug}', [ArticleController::class, 'show'])->name('articl
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:search-page')->name('search');
 Route::get('/tra-tu', [WordLookupController::class, 'show'])->middleware('throttle:word-lookup')->name('lookup.show');
+Route::get('/hoc', [StudyController::class, 'index'])->middleware('throttle:public-pages')->name('study.index');
 Route::get('/pricing', [BillingController::class, 'pricing'])->name('pricing');
 Route::get('/stories/{story}', [StoryController::class, 'show'])->whereUuid('story')->name('stories.show');
 Route::get('/stories/{story}/sections', [StoryController::class, 'sections'])->whereUuid('story')->name('stories.sections');
@@ -140,16 +142,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'update'])->name('profile.reading-history.update');
     Route::delete('/ho-so/lich-su-doc', [ReadingHistoryController::class, 'destroy'])->name('profile.reading-history.destroy');
 
-    // Saved words (Pro); looking a word up is free, see lookup.show
-    Route::middleware(['pro', 'throttle:60,1'])->group(function () {
+    // Saved words; looking a word up needs no account, see lookup.show
+    Route::middleware('throttle:60,1')->group(function () {
         Route::post('/tra-tu/luu', [WordLookupController::class, 'store'])->name('lookup.words.store');
         Route::delete('/tra-tu/luu', [WordLookupController::class, 'destroy'])->name('lookup.words.destroy');
     });
 
-    // Study mode (Pro)
-    Route::middleware('pro')->prefix('hoc')->name('study.')->group(function () {
-        Route::get('/', [StudyController::class, 'index'])->name('index');
+    // Study mode; the page itself (study.index) is public
+    Route::prefix('hoc')->name('study.')->group(function () {
         Route::post('/bai/{article}', [StudyController::class, 'fromArticle'])->middleware('throttle:20,1')->name('fromArticle');
+        Route::post('/mau', [StudyClippingController::class, 'store'])->middleware('throttle:60,1')->name('clippings.store');
+        Route::patch('/mau/{clipping}', [StudyClippingController::class, 'update'])->whereUuid('clipping')->middleware('throttle:120,1')->name('clippings.update');
+        Route::delete('/mau/{clipping}', [StudyClippingController::class, 'destroy'])->whereUuid('clipping')->name('clippings.destroy');
         Route::get('/dan', [StudyController::class, 'paste'])->name('paste');
         Route::post('/dan', [StudyController::class, 'storePaste'])->middleware('throttle:20,1')->name('paste.store');
         Route::get('/nhan', [StudyController::class, 'capture'])->name('capture');

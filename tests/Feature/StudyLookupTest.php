@@ -172,14 +172,12 @@ class StudyLookupTest extends TestCase
         );
     }
 
-    public function test_other_user_gets_404_and_non_pro_is_blocked(): void
+    public function test_other_user_gets_404(): void
     {
         $owner = $this->proUser();
         $otherPro = $this->proUser();
-        $freeUser = User::factory()->create(['email_verified_at' => now()]);
 
         $ownerItem = $this->createReadyItem($owner, 'en', ['Owner study text paragraph.']);
-        $freeItem = $this->createReadyItem($freeUser, 'en', ['Lapsed pro study text paragraph.']);
 
         $this->actingAs($otherPro)
             ->postJson(route('study.lookup', $ownerItem), ['text' => 'Owner'])
@@ -188,14 +186,6 @@ class StudyLookupTest extends TestCase
         $this->actingAs($otherPro)
             ->postJson(route('study.words.store', $ownerItem), ['headword' => 'Owner'])
             ->assertNotFound();
-
-        $this->actingAs($freeUser)
-            ->postJson(route('study.lookup', $freeItem), ['text' => 'Lapsed'])
-            ->assertStatus(402);
-
-        $this->actingAs($freeUser)
-            ->postJson(route('study.words.store', $freeItem), ['headword' => 'Lapsed'])
-            ->assertStatus(402);
     }
 
     public function test_saving_same_word_twice_updates_in_place_and_article_page_shows_chip_to_owner(): void

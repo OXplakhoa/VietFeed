@@ -45,10 +45,8 @@
             <i class="bi bi-person me-2"></i>{{ __('Hồ sơ') }}</a></li>
         <li><a class="dropdown-item" href="{{ route('bookmarks.index') }}">
             <i class="bi bi-bookmark me-2"></i>{{ __('Bài đã lưu') }}</a></li>
-        @if($viewerIsPro)
         <li><a class="dropdown-item" href="{{ route('study.index') }}">
-            <i class="bi bi-journal-text me-2"></i>{{ __('Bài đang học') }}</a></li>
-        @endif
+            <i class="bi bi-journal-text me-2"></i>{{ __('Học') }}</a></li>
         <li><a class="dropdown-item" href="{{ route('onboarding.interests') }}">
             <i class="bi bi-heart me-2"></i>{{ __('Sở thích') }}</a></li>
         @if(auth()->user()->isAdmin())

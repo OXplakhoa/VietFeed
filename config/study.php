@@ -11,6 +11,15 @@ return [
         'voanews.com' => 'div.wsw',
     ],
 
+    // The papers on the newsstand at /hoc: publisher name in `sources` => the name the paper prints.
+    'newsstand' => [
+        'ja' => ['Asahi' => '朝日新聞', 'Jiji' => '時事通信', 'NHK' => 'NHK'],
+        'en' => ['The Guardian' => 'The Guardian', 'BBC' => 'BBC', 'The New York Times' => 'The New York Times'],
+    ],
+
+    // Not offered by "Chọn giúp mình": many Vietnamese networks cannot open bbc.com.
+    'newsstand_not_random' => ['BBC'],
+
     'fallback_selectors' => [
         'main',
         'article',

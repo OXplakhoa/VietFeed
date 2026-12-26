@@ -1,23 +1,19 @@
+import { credit, esc, tidy, wordFields } from './dictionary';
+
 // Highlight to look up: a round button turns the pointer into a marker; marked words show their meaning.
 // Words are ranges over the article's own text nodes, so the page's markup is never changed.
 const JA_ENDING = /^(し|さ|せ|た|だ|て|い|ます|まし|ませ|ん|ましょ|う|れ|れる|られ|られる|ない|なかっ|なく|なけれ|ば|たい|たかっ|ちゃ|き|く|ぬ|ず)$/;
 const X = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 const BACK = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2L4 7l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const BOOKMARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2h8v11.6l-4-3-4 3z"/></svg>';
-// CC BY-SA dictionaries: name them and link to them wherever their text is shown.
-const SOURCES = {
-    Wiktionary: 'https://vi.wiktionary.org/', JMdict: 'https://www.edrdg.org/jmdict/j_jmdict.html', JMnedict: 'https://www.edrdg.org/enamdict/enamdict_doc.html',
-    Bunchaway: 'https://github.com/bunchaway/tu-dien-nhat-viet', Skypedia: 'https://github.com/skypediacode/english-vietnamese-dictionary',
-};
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function initHighlightLookup() {
     const button = document.querySelector('[data-look]');
     const article = document.querySelector('.vf-article-main');
     if (!button || !article || !window.Intl?.Segmenter) return;
 
-    const { lookUrl, saveUrl, pricingUrl, articleId, lookLang: lang } = button.dataset;
-    const pro = button.dataset.pro === '1';
+    const { lookUrl, saveUrl, articleId, lookLang: lang } = button.dataset;
+    const keep = JSON.parse(button.dataset.keep); // { can, hint, link, url }
     const T = JSON.parse(button.dataset.i18n);
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const blocks = () => [...article.querySelectorAll('.vf-article-title, .vf-article-body')]
@@ -179,15 +175,14 @@ export function initHighlightLookup() {
         cover();
     };
 
-    const tidy = (m) => m.replace(/\s*\(\(.*$/, '').replace(/\s*\.{2,}\s*\)/g, '…)').replace(/([^.])\.\s*$/, '$1').replace(/\s*\.{3}/g, '…');
     const rich = (m) => esc(tidy(m)).replace(/\([^()]*\)/g, '<span class="vf-look-mu">$&</span>');
     const head = (w) => (lang === 'ja' && w.reading && w.reading !== w.headword
         ? `<ruby>${esc(w.headword)}<rt>${esc(w.reading)}</rt></ruby>` : esc(w.headword));
     const ipa = (w) => (lang === 'en' && w.reading ? `<span class="vf-look-ipa">${esc(w.reading)}</span>` : '');
     const entry = (w, full) => `<div class="vf-look-rows">${w.entries.map((g) => `<span class="vf-look-mu">${g.reading ? `<b lang="ja">${esc(g.reading)}</b>` : ''}${esc(g.part_of_speech || (g.reading ? '' : T.other))}</span><div${g.lang === 'vi' ? '' : ` lang="${esc(g.lang)}"`}>${(full ? g.meanings : g.meanings.slice(0, 3)).map((m) => `<p>${rich(m)}</p>`).join('')}</div>`).join('')}</div>${!full && w.entries.some((g) => g.meanings.length > 3) ? `<button type="button" class="vf-look-more">${esc(T.more)}</button>` : ''}`;
     const single = (w, full) => `<header><h2 lang="${lang}">${head(w)}</h2>${ipa(w)}</header>${entry(w, full)}`;
-    const save = (w) => `<span class="vf-look-savewrap"><button type="button" class="vf-look-save" ${pro ? `aria-pressed="${w.saved}"` : 'aria-describedby="vf-look-tip" aria-expanded="false"'}><span class="vf-look-bm">${BOOKMARK}${BOOKMARK}</span><span class="vf-look-label"><span>${esc(T.save)}</span>${pro ? `<span>${esc(T.saved)}</span>` : ''}</span>${pro ? '' : '<small><span>Pro</span></small>'}</button>${pro ? '' : `<span class="vf-look-tip" role="tooltip" id="vf-look-tip">${esc(T.pro_hint)} <a href="${esc(pricingUrl)}">${esc(T.pro_link)}</a></span>`}</span>`;
-    const foot = (w) => `<div class="vf-look-foot"><span>${w.sources.map((s) => `<a href="${esc(SOURCES[s])}" target="_blank" rel="noopener license" title="CC BY-SA">${esc(s)}</a>`).join(', ')}</span>${save(w)}</div>`;
+    const save = (w) => `<span class="vf-look-savewrap"><button type="button" class="vf-look-save" ${keep.can ? `aria-pressed="${w.saved}"` : 'aria-describedby="vf-look-tip" aria-expanded="false"'}><span class="vf-look-bm">${BOOKMARK}${BOOKMARK}</span><span class="vf-look-label"><span>${esc(T.save)}</span>${keep.can ? `<span>${esc(T.saved)}</span>` : ''}</span></button>${keep.can ? '' : `<span class="vf-look-tip" role="tooltip" id="vf-look-tip">${esc(keep.hint)} <a href="${esc(keep.url)}">${esc(keep.link)}</a></span>`}</span>`;
+    const foot = (w) => `<div class="vf-look-foot"><span>${credit(w)}</span>${save(w)}</div>`;
 
     const show = (state = {}) => {
         const sel = selection;
@@ -251,7 +246,7 @@ export function initHighlightLookup() {
             };
         });
         const saveButton = pop.querySelector('.vf-look-save');
-        if (saveButton) saveButton.onclick = () => (pro ? toggleSaved(saveButton, word, sel) : toggleTip(saveButton));
+        if (saveButton) saveButton.onclick = () => (keep.can ? toggleSaved(saveButton, word, sel) : toggleTip(saveButton));
     };
 
     const toggleTip = (el, open = !el.parentNode.classList.contains('is-open')) => {
@@ -264,14 +259,12 @@ export function initHighlightLookup() {
         const saved = !word.saved;
         const apply = (value) => { word.saved = value; el.setAttribute('aria-pressed', String(value)); el.classList.toggle('is-hop', value); };
         apply(saved);
-        const group = word.entries[0];
         try {
             const res = await fetch(saveUrl, {
                 method: saved ? 'POST' : 'DELETE',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
                 body: JSON.stringify(saved ? {
-                    article_id: articleId, lang, headword: word.headword, reading: (group?.reading || word.reading || '').slice(0, 60) || null,
-                    meaning: group ? tidy(group.meanings.slice(0, 2).join('; ')).slice(0, 200) : null, sentence: sel.sentence,
+                    article_id: articleId, lang, ...wordFields(word), sentence: sel.sentence,
                 } : { lang, headword: word.headword }),
             });
             if (!res.ok) throw new Error();
