@@ -66,12 +66,14 @@ class WordLookupController extends Controller
         abort_if($clean('headword') === null, 422);
 
         $key = ['user_id' => (string) $request->user()->id, 'lang' => $input['lang'], 'headword' => $clean('headword')];
-        $values = ['reading' => $clean('reading'), 'meaning' => $clean('meaning'), 'sentence' => $clean('sentence')];
-        if (isset($input['article_id'])) {
-            $values['article_id'] = (string) Article::findOrFail($input['article_id'])->id;
+        $articleId = isset($input['article_id']) ? (string) Article::findOrFail($input['article_id'])->id : null;
+        $word = StudyWord::firstOrNew($key)->fill(['reading' => $clean('reading'), 'meaning' => $clean('meaning')]);
+        // A sentence and its article belong together; a word looked up on its own keeps the ones it has.
+        if ($clean('sentence') !== null || ! $word->sentence) {
+            $word->fill(['sentence' => $clean('sentence'), 'article_id' => $articleId]);
         }
         try {
-            StudyWord::updateOrCreate($key, $values);
+            $word->save();
         } catch (BulkWriteException $e) {
             if ($e->getCode() !== 11000) { // two taps at once: the word is there already
                 throw $e;

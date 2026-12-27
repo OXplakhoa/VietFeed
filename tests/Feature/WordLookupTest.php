@@ -104,6 +104,10 @@ class WordLookupTest extends TestCase
         $this->look('ja', '開花')->assertJsonPath('words.0.saved', true);
         $this->get(route('study.index'))->assertOk()->assertSee('桜が開花した。')->assertSee(route('articles.show', $article->slug));
 
+        // Saved again on its own from the lens, the word keeps its sentence and the way back.
+        $this->postJson(route('lookup.words.store'), ['article_id' => null, 'sentence' => null] + $word)->assertCreated();
+        $this->assertSame(['桜が開花した。', (string) $article->id], [StudyWord::first()->sentence, StudyWord::first()->article_id]);
+
         $this->deleteJson(route('lookup.words.destroy'), ['lang' => 'ja', 'headword' => '開花'])->assertNoContent();
         $this->assertSame(0, StudyWord::count());
     }

@@ -69,6 +69,16 @@ class NewsstandTest extends TestCase
         $this->assertSame(0, StudyClipping::count());
     }
 
+    public function test_an_emptied_last_page_shows_the_clippings_before_it(): void
+    {
+        $reader = User::factory()->create(['email_verified_at' => now()]);
+        foreach (range(1, 12) as $n) {
+            StudyClipping::create(['user_id' => (string) $reader->id, 'lang' => 'en', 'text' => "Sentence $n."]);
+        }
+
+        $this->actingAs($reader)->get(route('study.index', ['mau' => 2]))->assertOk()->assertSee('Sentence 12.');
+    }
+
     public function test_furigana_is_not_mixed_into_the_sentence(): void
     {
         $this->assertSame(['米の値段が上がった。'], StudyText::clean('<p><ruby>米<rp>(</rp><rt>こめ</rt><rp>)</rp></ruby>の<ruby>値段<rt>ねだん</ruby>が上がった。</p>'));

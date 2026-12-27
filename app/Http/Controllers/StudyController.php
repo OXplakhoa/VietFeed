@@ -14,6 +14,8 @@ use App\Study\LookupUnavailableException;
 use App\Study\Newsstand;
 use App\Study\StudyLookup;
 use App\Support\StudyText;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,23 +33,30 @@ class StudyController extends Controller
             return view('study.index', ['papers' => $papers, 'clippings' => null, 'words' => null, 'items' => null]);
         }
 
-        $clippings = StudyClipping::where('user_id', (string) $user->id)
-            ->orderByDesc('_id')
-            ->paginate(12, pageName: 'mau');
+        $clippings = $this->pageOrLast(StudyClipping::where('user_id', (string) $user->id)
+            ->orderByDesc('_id'), 12, 'mau');
 
-        $items = StudyItem::with('article')
+        $items = $this->pageOrLast(StudyItem::with('article')
             ->where('user_id', (string) $user->id)
             ->orderByDesc('updated_at')
-            ->orderByDesc('created_at')
-            ->paginate(20);
+            ->orderByDesc('created_at'), 20, 'page');
 
-        $words = StudyWord::with('article')
+        $words = $this->pageOrLast(StudyWord::with('article')
             ->where('user_id', (string) $user->id)
             ->orderByDesc('updated_at')
-            ->orderByDesc('created_at')
-            ->paginate(24, pageName: 'tu');
+            ->orderByDesc('created_at'), 24, 'tu');
 
         return view('study.index', compact('papers', 'clippings', 'items', 'words'));
+    }
+
+    /** Removing the only thing on the last page shows the page before it, not an empty list. */
+    private function pageOrLast(Builder $query, int $perPage, string $name): LengthAwarePaginator
+    {
+        $page = (clone $query)->paginate($perPage, pageName: $name);
+
+        return $page->isEmpty() && $page->currentPage() > 1
+            ? $query->paginate($perPage, pageName: $name, page: $page->lastPage())
+            : $page;
     }
 
     public function fromArticle(Request $request, Article $article): RedirectResponse
