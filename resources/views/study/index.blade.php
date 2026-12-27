@@ -8,7 +8,7 @@
     <div class="container-xl hoc-head">
         <div>
             <h1>{{ __('Học') }}</h1>
-            <p>{{ __('Chọn một tờ báo. Gặp từ lạ thì thả vào Kính.') }}</p>
+            <p>{{ __('Chọn một tờ báo để đọc. Gặp từ lạ, kéo vào Kính là ra nghĩa.') }}</p>
         </div>
         @if($papers !== [])
             <div class="hoc-act">
@@ -23,7 +23,7 @@
     @endif
 
     @if($items !== null)
-        <div class="container-xl hoc-kept" id="hoc-kept">
+        <div class="container-xl hoc-kept" id="hoc-kept" tabindex="-1">
             @if(session('status'))
                 <div class="alert alert-success py-2 px-3 mb-0 mt-4" role="status">{{ session('status') }}</div>
             @endif
@@ -81,6 +81,7 @@
                     <a href="{{ route('study.paste') }}" class="hoc-btn"><i class="bi bi-clipboard-plus" aria-hidden="true"></i>{{ __('Dán bài') }}</a>
                     @include('study.partials.bookmarklet')
                 </div>
+                <p class="hoc-hint" id="hoc-send-hint" role="status" data-hint="{{ __('Kéo nút này lên thanh dấu trang. Khi đọc một bài báo, bấm nó để gửi bài về đây.') }}" hidden></p>
                 @if($items->isNotEmpty())
                     <div class="row g-3">
                         @foreach($items as $item)

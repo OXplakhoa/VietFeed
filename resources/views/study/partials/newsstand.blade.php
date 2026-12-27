@@ -49,5 +49,5 @@
     <ul class="hoc-rows"></ul>
     <div class="hoc-go" hidden><a class="hoc-btn is-main" target="_blank" rel="noopener"></a></div>
 </dialog>
-<div class="hoc-panel" id="hoc-panel" hidden></div>
+<div class="hoc-panel" id="hoc-panel" role="dialog" aria-label="{{ __('Kính VietFeed') }}" tabindex="-1" hidden></div>
 <script type="application/json" id="hoc-data">{!! json_encode($standData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) !!}</script>

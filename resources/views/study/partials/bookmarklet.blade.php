@@ -30,4 +30,4 @@
 @endphp
 
 <a href="{{ $bookmarkletHref }}" class="hoc-btn vf-bookmarklet" draggable="true"
-   title="{{ __('Kéo nút này lên thanh dấu trang') }}"><i class="bi bi-bookmark-plus" aria-hidden="true"></i>{{ __('Gửi về VietFeed') }}</a>
+   aria-describedby="hoc-send-hint"><i class="bi bi-bookmark-plus" aria-hidden="true"></i>{{ __('Gửi về VietFeed') }}</a>
