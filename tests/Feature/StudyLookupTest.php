@@ -131,7 +131,7 @@ class StudyLookupTest extends TestCase
         ])->assertOk();
 
         $this->actingAs($owner)->postJson(route('study.lookup', $item), [
-            'text' => 'markets',
+            'text' => 'statement',
             'context' => 'Global markets rallied after the central bank statement.',
         ])->assertStatus(429)
             ->assertJson(['message' => 'Hôm nay bạn đã tra khá nhiều, mai tra tiếp nhé.']);
@@ -157,12 +157,12 @@ class StudyLookupTest extends TestCase
         ]);
 
         $this->actingAs($owner)->postJson(route('study.lookup', $item), [
-            'text' => 'Inflation',
+            'text' => 'quarter',
         ])->assertStatus(503)
             ->assertJson(['message' => 'Chưa tra được lúc này, thử lại sau ít phút.']);
 
         $this->actingAs($owner)->postJson(route('study.lookup', $item), [
-            'text' => 'economies',
+            'text' => 'major',
         ])->assertStatus(503)
             ->assertJson(['message' => 'Chưa tra được lúc này, thử lại sau ít phút.']);
 

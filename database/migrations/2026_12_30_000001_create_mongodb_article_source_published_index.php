@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use MongoDB\Driver\Exception\CommandException;
 
 /** The newsstand on /hoc reads the newest articles of a few sources. */
 return new class extends Migration
@@ -16,6 +17,12 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::connection('mongodb')->getCollection('articles')->dropIndex(self::NAME);
+        try {
+            DB::connection('mongodb')->getCollection('articles')->dropIndex(self::NAME);
+        } catch (CommandException $e) {
+            if (! in_array($e->getCode(), [26, 27], true)) { // NamespaceNotFound, IndexNotFound
+                throw $e;
+            }
+        }
     }
 };
