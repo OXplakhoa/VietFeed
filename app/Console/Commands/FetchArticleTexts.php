@@ -48,6 +48,10 @@ class FetchArticleTexts extends Command
                     ->all();
 
                 foreach ($articles as $article) {
+                    if (MeasureReadingTime::feedTextHost($article->original_url) !== null) {
+                        continue; // its text comes with the feed
+                    }
+
                     $articleId = (string) $article->getKey();
 
                     if (array_key_exists($articleId, $existingStatuses)) {

@@ -135,7 +135,7 @@ class OfflineDictionaryTest extends TestCase
 
     public function test_an_abbreviation_is_not_shown_for_a_plain_word(): void
     {
-        $this->assertNull(app(OfflineDictionary::class)->find('who', 'en', 'vi'));
+        $this->assertSame([['ai', 'người mà']], array_column(app(OfflineDictionary::class)->find('who', 'en', 'vi')['entries'], 'meanings'));
         $this->assertNull(app(OfflineDictionary::class)->find('STOP', 'en', 'vi'));
     }
 

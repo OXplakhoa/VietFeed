@@ -13,7 +13,7 @@ use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use MongoDB\Driver\Exception\BulkWriteException;
 
-/** Highlight-to-look-up on article pages: open to every reader; keeping a word needs Pro. */
+/** Highlight-to-look-up on article pages: open to every reader; keeping a word needs an account. */
 class WordLookupController extends Controller
 {
     /** A longer selection is still translated by the browser; only its first part is split into words. */
@@ -39,7 +39,7 @@ class WordLookupController extends Controller
         $target = StudyLookup::resolveTargetLang($lang);
         $words = $dictionary->words(mb_substr($text, 0, self::MAX_SPLIT_CHARS), $lang, $target);
         $user = $request->user();
-        $saved = $words !== [] && $user?->isPro()
+        $saved = $words !== [] && $user !== null
             ? StudyWord::where('user_id', (string) $user->id)->where('lang', $lang)->whereIn('headword', array_column($words, 'headword'))->pluck('headword')->all()
             : [];
 
@@ -55,7 +55,7 @@ class WordLookupController extends Controller
     public function store(Request $request): JsonResponse
     {
         $input = $request->validate([
-            'article_id' => ['required', 'string', 'max:64'],
+            'article_id' => ['nullable', 'string', 'max:64'],
             'lang' => ['required', Rule::in(['en', 'ja'])],
             'headword' => ['required', 'string', 'max:60'],
             'reading' => ['nullable', 'string', 'max:60'],
@@ -66,12 +66,14 @@ class WordLookupController extends Controller
         abort_if($clean('headword') === null, 422);
 
         $key = ['user_id' => (string) $request->user()->id, 'lang' => $input['lang'], 'headword' => $clean('headword')];
-        $values = [
-            'article_id' => (string) Article::findOrFail($input['article_id'])->id,
-            'reading' => $clean('reading'), 'meaning' => $clean('meaning'), 'sentence' => $clean('sentence'),
-        ];
+        $articleId = isset($input['article_id']) ? (string) Article::findOrFail($input['article_id'])->id : null;
+        $word = StudyWord::firstOrNew($key)->fill(['reading' => $clean('reading'), 'meaning' => $clean('meaning')]);
+        // A sentence and its article belong together; a word looked up on its own keeps the ones it has.
+        if ($clean('sentence') !== null || ! $word->sentence) {
+            $word->fill(['sentence' => $clean('sentence'), 'article_id' => $articleId]);
+        }
         try {
-            StudyWord::updateOrCreate($key, $values);
+            $word->save();
         } catch (BulkWriteException $e) {
             if ($e->getCode() !== 11000) { // two taps at once: the word is there already
                 throw $e;

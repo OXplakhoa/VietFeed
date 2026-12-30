@@ -41,7 +41,7 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
     {
         $article = Article::find($this->articleId);
 
-        if ($article === null) {
+        if ($article === null || self::feedTextHost($article->original_url) !== null) {
             return;
         }
 
@@ -86,7 +86,7 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
     public function failed(\Throwable $e): void
     {
         $article = Article::find($this->articleId);
-        if ($article === null) {
+        if ($article === null || self::feedTextHost($article->original_url) !== null) {
             return;
         }
 
@@ -140,6 +140,37 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
             if (is_string($segment) && $segment !== '' && str_contains($path.'/', strtolower($segment))) {
                 return null;
             }
+        }
+
+        return $canonicalHost;
+    }
+
+    public static function feedTextHost(mixed $url): ?string
+    {
+        if (! is_string($url) || $url === '') {
+            return null;
+        }
+
+        $parts = parse_url($url);
+        if (! is_array($parts)) {
+            return null;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        if (! in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            return null;
+        }
+
+        $host = strtolower(rtrim((string) ($parts['host'] ?? ''), '.'));
+        $canonicalHost = (string) preg_replace('/^(?:www|m)\./', '', $host);
+        $feedTextHosts = (array) config('reading_time.feed_text', []);
+
+        if ($canonicalHost === '' || ! array_key_exists($canonicalHost, $feedTextHosts)) {
+            return null;
         }
 
         return $canonicalHost;
@@ -264,14 +295,14 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
 
         $paragraphs = ArticleExtractor::paragraphs($doc, $selectors);
 
-        $minutes = $this->estimateReadingMinutes($paragraphs);
+        $minutes = self::estimateReadingMinutes($paragraphs);
         if ($minutes !== null && $article->reading_minutes === null) {
             Article::whereKey($article->getKey())->update(['reading_minutes' => $minutes]);
         }
 
         $joined = implode('', $paragraphs);
         $chars = mb_strlen($joined, 'UTF-8');
-        $minChars = $this->isJapaneseText($joined) ? self::MIN_JAPANESE_TEXT_CHARS : self::MIN_TEXT_CHARS;
+        $minChars = self::isJapaneseText($joined) ? self::MIN_JAPANESE_TEXT_CHARS : self::MIN_TEXT_CHARS;
         if (count($paragraphs) >= self::MIN_TEXT_PARAGRAPHS && $chars >= $minChars) {
             $this->storeArticleText(ArticleText::STATUS_READY, $finalHost, $paragraphs, $chars, $attempts);
 
@@ -284,7 +315,7 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
     /**
      * @param  array<int, string>  $paragraphs
      */
-    private function estimateReadingMinutes(array $paragraphs): ?int
+    public static function estimateReadingMinutes(array $paragraphs): ?int
     {
         $text = implode("\n", $paragraphs);
         if ($text === '') {
@@ -293,7 +324,7 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
 
         // Japanese has no word spaces: when more than half of letters are kana/kanji,
         // estimate reading time by non-whitespace characters at 500 chars per minute.
-        if ($this->isJapaneseText($text)) {
+        if (self::isJapaneseText($text)) {
             $chars = mb_strlen((string) preg_replace('/\s+/u', '', $text), 'UTF-8');
             if ($chars < self::MIN_JAPANESE_CHARS) {
                 return null;
@@ -312,7 +343,7 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
         return max(1, (int) round($words / $wpm));
     }
 
-    private function isJapaneseText(string $text): bool
+    public static function isJapaneseText(string $text): bool
     {
         $jpCount = (int) preg_match_all('/[\x{3040}-\x{309F}\x{30A0}-\x{30FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $text);
         $letterCount = (int) preg_match_all('/\p{L}/u', $text);

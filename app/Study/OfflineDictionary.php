@@ -50,7 +50,7 @@ final class OfflineDictionary
         'risen' => 'rise', 'hid' => 'hide', 'hidden' => 'hide', 'shot' => 'shoot', 'struck' => 'strike', 'sought' => 'seek',
         'beaten' => 'beat', 'flew' => 'fly', 'flown' => 'fly', 'wore' => 'wear', 'worn' => 'wear', 'drew' => 'draw',
         'drawn' => 'draw', 'went' => 'go', 'gone' => 'go', 'thought' => 'think', 'heard' => 'hear', 'meant' => 'mean',
-        'dealt' => 'deal',
+        'dealt' => 'deal', 'mistook' => 'mistake', 'mistaken' => 'mistake',
     ];
 
     /** @var array<string, array<string, mixed>|null> "lang:word" => document, null when missing */
@@ -387,8 +387,8 @@ final class OfflineDictionary
                 $this->loaded[$lang.':'.$entry['word']] = $entry;
             }
             foreach ($missing as $word) {
-                // Phrases such as "central bank" are in no free dictionary; single words only refine what was imported.
-                $entry = $this->loaded[$lang.':'.$word] ?? (str_contains($word, ' ') ? ['lang' => $lang, 'word' => $word] : null);
+                // Phrases such as "central bank", and "which", are in no free dictionary; Japanese words only refine what was imported.
+                $entry = $this->loaded[$lang.':'.$word] ?? ($lang === 'en' ? ['lang' => $lang, 'word' => $word] : null);
                 if ($entry !== null && isset(self::common($lang)[$word])) {
                     $this->loaded[$lang.':'.$word] = self::withCommon($entry, self::common($lang)[$word]);
                 }

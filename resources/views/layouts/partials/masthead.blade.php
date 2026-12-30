@@ -71,6 +71,8 @@
         <nav class="vf-sections" aria-label="{{ __('Chuyên mục') }}">
             <a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? 'is-active' : '' }}"
                @if(request()->routeIs('home')) aria-current="page" @endif>{{ __('Trang chủ') }}</a>
+            <a href="{{ route('study.index') }}" class="{{ request()->routeIs('study.*') ? 'is-active' : '' }}"
+               @if(request()->routeIs('study.*')) aria-current="page" @endif>{{ __('Học') }}</a>
             @foreach($navigationCategories as $cat)
                 @php $vfOn = request()->is('categories/'.$cat->slug); @endphp
                 <a href="{{ route('categories.show', $cat->slug) }}" class="{{ $vfOn ? 'is-active' : '' }}"

@@ -17,18 +17,22 @@ class BackfillReadingTime extends Command
         $days = max(1, (int) $this->option('days'));
         $limit = max(1, (int) $this->option('limit'));
 
-        $articles = Article::query()
+        $ids = Article::query()
             ->whereNull('reading_minutes')
             ->where('published_at', '>=', now()->subDays($days))
             ->latest('published_at')
+            ->select(['_id', 'original_url', 'published_at'])
+            ->cursor()
+            ->reject(fn (Article $article): bool => MeasureReadingTime::feedTextHost($article->original_url) !== null)
             ->take($limit)
-            ->get(['_id']);
+            ->map(fn (Article $article): string => (string) $article->getKey())
+            ->all();
 
-        foreach ($articles as $article) {
-            MeasureReadingTime::dispatch((string) $article->getKey());
+        foreach ($ids as $id) {
+            MeasureReadingTime::dispatch($id);
         }
 
-        $count = $articles->count();
+        $count = count($ids);
         $this->info("Dispatched {$count} reading time job(s).");
 
         return self::SUCCESS;

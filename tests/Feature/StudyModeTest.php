@@ -24,21 +24,14 @@ class StudyModeTest extends TestCase
         StudyItem::query()->delete();
     }
 
-    public function test_non_pro_gets_upsell_and_pro_gets_index(): void
+    public function test_the_page_is_open_to_everyone_and_free_accounts_see_what_they_keep(): void
     {
-        $freeUser = User::factory()->create(['email_verified_at' => now()]);
-        $proUser = $this->proUser();
+        $this->get(route('study.index'))->assertOk()->assertDontSee('id="hoc-kept"', false);
+        $this->get(route('study.paste'))->assertRedirect(route('login'));
 
-        $this->actingAs($freeUser)
-            ->get(route('study.index'))
-            ->assertOk()
-            ->assertViewIs('study.upsell')
-            ->assertSee(route('billing.checkout'), false);
-
-        $this->actingAs($proUser)
-            ->get(route('study.index'))
-            ->assertOk()
-            ->assertViewIs('study.index');
+        $reader = User::factory()->create(['email_verified_at' => now()]);
+        $this->actingAs($reader)->get(route('study.index'))->assertOk()->assertSee('id="hoc-kept"', false);
+        $this->get(route('study.paste'))->assertOk();
     }
 
     public function test_paste_creates_cleaned_item_and_enforces_caps(): void

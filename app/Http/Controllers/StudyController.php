@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Jobs\FetchStudyText;
 use App\Models\Article;
 use App\Models\ArticleText;
+use App\Models\StudyClipping;
 use App\Models\StudyItem;
 use App\Models\StudyWord;
 use App\Study\LookupCapExceededException;
 use App\Study\LookupInvalidInputException;
 use App\Study\LookupUnavailableException;
+use App\Study\Newsstand;
 use App\Study\StudyLookup;
 use App\Support\StudyText;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,21 +24,68 @@ use MongoDB\Driver\Exception\BulkWriteException;
 
 class StudyController extends Controller
 {
-    public function index(Request $request): View
+    /** The newsstand is for everyone; what a reader has kept shows below it once they sign in. */
+    public function index(Request $request, Newsstand $newsstand): View
     {
-        $items = StudyItem::with('article')
-            ->where('user_id', (string) $request->user()->id)
-            ->orderByDesc('updated_at')
-            ->orderByDesc('created_at')
-            ->paginate(20);
+        $papers = $newsstand->papers();
+        $user = $request->user();
+        if ($user === null) {
+            return view('study.index', ['papers' => $papers, 'clippings' => null, 'words' => null, 'items' => null]);
+        }
 
-        $words = StudyWord::with('article')
-            ->where('user_id', (string) $request->user()->id)
-            ->orderByDesc('updated_at')
-            ->orderByDesc('created_at')
-            ->paginate(24, pageName: 'tu');
+        $clippings = $this->pageOrLast(StudyClipping::where('user_id', (string) $user->id)
+            ->orderByDesc('_id'), 12, 'mau');
 
-        return view('study.index', compact('items', 'words'));
+        $items = $this->pageOrLast(StudyItem::with('article')
+            ->where('user_id', (string) $user->id)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('created_at'), 20, 'page');
+
+        $words = $this->pageOrLast(StudyWord::with('article')
+            ->where('user_id', (string) $user->id)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('created_at'), 24, 'tu');
+
+        return view('study.index', compact('papers', 'clippings', 'items', 'words'));
+    }
+
+    /** Public reader for a newsstand publisher explicitly enabled in config. */
+    public function read(Request $request, Article $article, Newsstand $newsstand): View
+    {
+        $article->loadMissing(['source', 'category']);
+        $paper = $newsstand->readablePaperFor($article->source);
+        abort_if($paper === null, 404);
+
+        $text = ArticleText::find((string) $article->id);
+        abort_if($text === null || ! $text->isReady(), 404);
+
+        $user = $request->user();
+        if ($user === null) {
+            redirect()->setIntendedUrl($request->url()); // signing in to keep a word comes back to this story
+        }
+        $kept = fn (string $model) => $user === null ? collect() : $model::where('user_id', (string) $user->id)
+            ->where('article_id', (string) $article->id)->orderByDesc('_id')->limit(50)->get();
+        $onStand = collect($newsstand->papers())->firstWhere('key', $paper['key']);
+
+        return view('study.read', [
+            'article' => $article,
+            'paper' => $paper,
+            'lang' => $paper['lang'],
+            'text' => $text,
+            'more' => array_values(array_filter($onStand['articles'] ?? [], fn (array $other): bool => $other['id'] !== (string) $article->id)),
+            'clippings' => $kept(StudyClipping::class),
+            'words' => $kept(StudyWord::class),
+        ]);
+    }
+
+    /** Removing the only thing on the last page shows the page before it, not an empty list. */
+    private function pageOrLast(Builder $query, int $perPage, string $name): LengthAwarePaginator
+    {
+        $page = (clone $query)->paginate($perPage, pageName: $name);
+
+        return $page->isEmpty() && $page->currentPage() > 1
+            ? $query->paginate($perPage, pageName: $name, page: $page->lastPage())
+            : $page;
     }
 
     public function fromArticle(Request $request, Article $article): RedirectResponse

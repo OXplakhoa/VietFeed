@@ -23,3 +23,19 @@ _Avoid_: tracking, views, analytics
 **Gu đọc** (Reading profile):
 A reader's own summary of how they read: their totals and the categories they engage with most, shown only to that reader on their profile.
 _Avoid_: stats, insights, dashboard
+
+**Học** (Study):
+The place at `/hoc` to read Japanese and English news and look up words as you read. Reading and lookup are open to everyone; keeping words and clippings needs a free account.
+_Avoid_: course, lesson page, Pro study mode
+
+**Sạp báo** (Newsstand):
+The front pages on Học, one per publisher, made from articles VietFeed already has. Enabled papers open on Trang đọc inside VietFeed; papers without stored text link out to the publisher's site.
+_Avoid_: reader, card grid, carousel
+
+**Trang đọc** (Reader):
+The opened newspaper sheet at `/hoc/doc/{article}` where a reader reads a newsstand article inside VietFeed, looks up words with Tra từ, and cuts sentences into Sổ cắt báo, with credit and a link to the original. Open to everyone; serves only newsstand papers enabled in config.
+_Avoid_: lens, iframe, proxy, article detail
+
+**Sổ cắt báo** (Clippings):
+The sentences one reader has cut from articles, each with its highlights and a link back to the article.
+_Avoid_: bookmarks, notes, saved articles

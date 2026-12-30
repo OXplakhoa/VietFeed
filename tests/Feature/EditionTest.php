@@ -126,7 +126,7 @@ XML)]);
         $this->seed([CategorySeeder::class, SourceSeeder::class]);
         $this->seed([SourceSeeder::class]);
 
-        $this->assertSame(14, Source::ofEdition(Edition::QUOC_TE)->count());
+        $this->assertSame(15, Source::ofEdition(Edition::QUOC_TE)->count());
         $this->assertSame(26, Source::ofEdition(Edition::VIET_NAM)->count());
     }
 }
