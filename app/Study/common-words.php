@@ -77,6 +77,7 @@ return [
         '関東' => ['かんとう|noun|vùng Kanto (quanh Tokyo)'], '関西' => ['かんさい|noun|vùng Kansai (quanh Osaka, Kyoto)'], '神戸' => ['こうべ|name|Kobe (thành phố ở tỉnh Hyogo)'],
     ],
     'en' => [
+        'who' => ['pron|ai; người mà'], 'which' => ['pron|cái nào; cái mà, điều mà'],
         'stay' => ['verb|ở lại, lưu lại; vẫn giữ nguyên, vẫn (trong tình trạng nào đó)', 'noun|sự ở lại, thời gian lưu lại'],
         'bank' => ['noun|ngân hàng; bờ (sông, hồ)'], 'rate' => ['noun|tỷ lệ; mức, lãi suất; tốc độ', 'verb|đánh giá, xếp hạng'], 'deal' => ['noun|thỏa thuận, vụ giao dịch', 'verb|giải quyết, đối phó (với); chia (bài)'],
         'tariff' => ['noun|thuế quan, thuế nhập khẩu; bảng giá'], 'charge' => ['noun|phí, tiền phải trả; lời buộc tội; sự phụ trách; điện tích', 'verb|tính phí; buộc tội; sạc (điện)'],
