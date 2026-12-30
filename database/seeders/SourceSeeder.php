@@ -360,6 +360,15 @@ class SourceSeeder extends Seeder
                 'prestige' => 5,
                 'edition' => Edition::QUOC_TE,
             ],
+            [
+                'name' => 'Global Voices – Thế giới',
+                'url' => 'https://globalvoices.org',
+                'feed_url' => 'https://globalvoices.org/feed/',
+                'logo_url' => null,
+                'category_slug' => 'the-gioi',
+                'prestige' => 4,
+                'edition' => Edition::QUOC_TE,
+            ],
 
             // ── Ấn bản Nhật Bản: public RSS of Japanese papers (ADR 0001) ──
             [
@@ -431,6 +440,15 @@ class SourceSeeder extends Seeder
                 'feed_url' => 'https://www.jiji.com/rss/ranking.rdf',
                 'logo_url' => null,
                 'category_slug' => 'thoi-su',
+                'prestige' => 4,
+                'edition' => Edition::NHAT_BAN,
+            ],
+            [
+                'name' => 'Global Voices – Tiếng Nhật',
+                'url' => 'https://jp.globalvoices.org',
+                'feed_url' => 'https://jp.globalvoices.org/feed/',
+                'logo_url' => null,
+                'category_slug' => 'the-gioi',
                 'prestige' => 4,
                 'edition' => Edition::NHAT_BAN,
             ],

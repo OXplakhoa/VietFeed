@@ -36,6 +36,12 @@ class ArticleText extends Model
         'chars',
         'fetched_at',
         'attempts',
+        'author',
+        'translator',
+        'original_url',
+        'license',
+        'license_url',
+        'changed',
     ];
 
     protected function casts(): array
@@ -44,6 +50,7 @@ class ArticleText extends Model
             'chars' => 'integer',
             'fetched_at' => 'datetime',
             'attempts' => 'integer',
+            'changed' => 'boolean',
         ];
     }
 

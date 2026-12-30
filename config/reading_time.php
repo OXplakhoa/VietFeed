@@ -13,6 +13,24 @@ return [
         'jiji.com' => 'div.ArticleText',
     ],
 
+    // Hosts whose RSS feed carries full article HTML in content:encoded.
+    // Text licenses do not cover photos, so feed images are stripped on ingest.
+    // `original_site`: a translation may link to its original post on this domain or a subdomain of it.
+    'feed_text' => [
+        'globalvoices.org' => [
+            'license' => 'CC BY 3.0',
+            'license_url' => 'https://creativecommons.org/licenses/by/3.0/',
+            'creator_role' => 'author',
+            'original_site' => 'globalvoices.org',
+        ],
+        'jp.globalvoices.org' => [
+            'license' => 'CC BY 3.0',
+            'license_url' => 'https://creativecommons.org/licenses/by/3.0/',
+            'creator_role' => 'translator',
+            'original_site' => 'globalvoices.org',
+        ],
+    ],
+
     'excluded_paths' => [
         'bbc.co.uk' => ['/videos/', '/iplayer/', '/sounds/', '/live/', '/av/'],
         'bbc.com' => ['/videos/', '/iplayer/', '/sounds/', '/live/', '/av/'],

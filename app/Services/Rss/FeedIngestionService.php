@@ -5,11 +5,14 @@ namespace App\Services\Rss;
 use App\Jobs\FetchArticleImage;
 use App\Jobs\MeasureReadingTime;
 use App\Models\Article;
+use App\Models\ArticleText;
 use App\Models\Source;
 use App\Services\Rss\Exceptions\FeedFetchException;
 use App\SourceHistory\SourceFetchAttempt;
 use App\SourceHistory\SourceFetchHistory;
+use App\Support\ArticleExtractor;
 use App\Support\ArticleSlug;
+use App\Support\StudyText;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -20,6 +23,13 @@ class FeedIngestionService
     private const RSS_1_NS = 'http://purl.org/rss/1.0/';
 
     private const DC_NS = 'http://purl.org/dc/elements/1.1/';
+
+    private const CONTENT_NS = 'http://purl.org/rss/1.0/modules/content/';
+
+    /** Global Voices' shared account for writers without one of their own. */
+    private const UNNAMED_WRITER = 'Guest Contributor';
+
+    private const MAX_CREDITED_PEOPLE = 20;
 
     public function __construct(private SourceFetchHistory $history) {}
 
@@ -247,6 +257,9 @@ class FeedIngestionService
             'sample_items' => [],
         ];
 
+        $feedTextHosts = (array) config('reading_time.feed_text', []);
+        $sourceFeedHost = MeasureReadingTime::feedTextHost($source->feed_url);
+
         foreach ($items as $item) {
             $rss = $isRdf ? $item->children(self::RSS_1_NS) : $item;
             $url = trim((string) $rss->link);
@@ -259,9 +272,14 @@ class FeedIngestionService
             }
 
             $url = $this->normalizeArticleUrl($url);
+            $feedTextHost = MeasureReadingTime::feedTextHost($url);
+            $feedTextConfig = ($feedTextHost !== null && is_array($feedTextHosts[$feedTextHost] ?? null))
+                ? $feedTextHosts[$feedTextHost]
+                : null;
+            $stripImages = $feedTextConfig !== null && (bool) ($feedTextConfig['strip_images'] ?? true);
 
             $description = $this->extractDescription($rss);
-            $imageUrl = $this->extractImage($item, $rss);
+            $imageUrl = $stripImages ? null : $this->extractImage($item, $rss);
             $rawDate = (string) $rss->pubDate;
             if (blank($rawDate)) {
                 $rawDate = (string) $item->children(self::DC_NS)->date;
@@ -289,27 +307,46 @@ class FeedIngestionService
                 continue;
             }
 
+            // Only the site's own feed may supply its licensed text, not another feed that links to it.
+            $feedTextPayload = ($feedTextConfig !== null && $feedTextHost === $sourceFeedHost)
+                ? $this->extractFeedText($item, $feedTextHost, $feedTextConfig)
+                : null;
+
             $existing = Article::where('original_url', $url)->first();
+            $articleData = [
+                'source_id' => $source->id,
+                'category_id' => $source->category_id,
+                'title' => $title,
+                'slug' => $this->uniqueSlug($title, $url),
+                'description' => $description,
+                'image_url' => $stripImages ? null : ($imageUrl ?? $existing?->image_url),
+                'published_at' => $publishedAt,
+            ];
+            if ($feedTextPayload !== null && $feedTextPayload['reading_minutes'] !== null) {
+                $articleData['reading_minutes'] = $feedTextPayload['reading_minutes'];
+            }
+
             $article = Article::updateOrCreate(
                 ['original_url' => $url],
-                [
-                    'source_id' => $source->id,
-                    'category_id' => $source->category_id,
-                    'title' => $title,
-                    'slug' => $this->uniqueSlug($title, $url),
-                    'description' => $description,
-                    'image_url' => $imageUrl ?? $existing?->image_url,
-                    'published_at' => $publishedAt,
-                ]
+                $articleData,
             );
+
+            if ($feedTextPayload !== null) {
+                ArticleText::updateOrCreate(
+                    ['_id' => (string) $article->getKey()],
+                    $feedTextPayload['article_text'],
+                );
+            }
 
             if ($existing || ! $article->wasRecentlyCreated) {
                 $metrics['items_updated']++;
                 $metrics['duplicate_count']++;
             } else {
                 $metrics['items_created']++;
-                MeasureReadingTime::dispatch((string) $article->getKey());
-                if (blank($imageUrl) && $this->isImageFetchAllowlisted($url)) {
+                if ($feedTextHost === null) {
+                    MeasureReadingTime::dispatch((string) $article->getKey());
+                }
+                if (! $stripImages && blank($imageUrl) && $this->isImageFetchAllowlisted($url)) {
                     FetchArticleImage::dispatch((string) $article->getKey());
                 }
             }
@@ -533,5 +570,88 @@ class FeedIngestionService
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     * @return array{article_text: array<string, mixed>, reading_minutes: ?int}|null
+     */
+    private function extractFeedText(\SimpleXMLElement $item, string $host, array $config): ?array
+    {
+        $html = (string) $item->children(self::CONTENT_NS)->encoded;
+        if ($html === '') {
+            return null;
+        }
+
+        $extracted = ArticleExtractor::fromFeedHtml($html);
+        $paragraphs = $extracted['paragraphs'];
+        // A partner's article is not the feed's own to license, so its text is left to the partner.
+        if ($paragraphs === [] || $extracted['republished']) {
+            return null;
+        }
+
+        $creator = $this->cleanPersonName((string) $item->children(self::DC_NS)->creator);
+        $byline = $this->cleanPersonName($extracted['byline']);
+        $writers = $this->joinPersonNames($extracted['authors']);
+        $translator = $this->joinPersonNames($extracted['translators'])
+            ?? (($config['creator_role'] ?? 'author') === 'translator' ? $creator : null);
+
+        // The feed's creator of a translation is its translator, never the writer.
+        $author = ($byline !== self::UNNAMED_WRITER ? $byline : null)
+            ?? $writers
+            ?? ($translator === null ? $creator : null);
+
+        $license = is_string($config['license'] ?? null) && trim($config['license']) !== ''
+            ? trim($config['license'])
+            : null;
+        $licenseUrl = StudyText::normalizeUrl(is_string($config['license_url'] ?? null) ? $config['license_url'] : null);
+
+        return [
+            'reading_minutes' => MeasureReadingTime::estimateReadingMinutes($paragraphs),
+            'article_text' => [
+                'paragraphs' => $paragraphs,
+                'status' => ArticleText::STATUS_READY,
+                'host' => $host,
+                'chars' => mb_strlen(implode('', $paragraphs), 'UTF-8'),
+                'fetched_at' => now(),
+                'attempts' => 0,
+                'author' => $author,
+                'translator' => $translator,
+                'original_url' => $this->originalPostUrl($extracted['original_url'], $config['original_site'] ?? null),
+                'license' => $license,
+                'license_url' => $licenseUrl,
+                'changed' => true,
+            ],
+        ];
+    }
+
+    /** @param list<string> $names */
+    private function joinPersonNames(array $names): ?string
+    {
+        $clean = array_filter(
+            array_map($this->cleanPersonName(...), array_slice($names, 0, self::MAX_CREDITED_PEOPLE)),
+            fn (?string $name): bool => $name !== null && $name !== self::UNNAMED_WRITER,
+        );
+
+        return $clean !== [] ? implode(', ', array_unique($clean)) : null;
+    }
+
+    private function originalPostUrl(?string $url, mixed $site): ?string
+    {
+        $url = StudyText::normalizeUrl($url);
+        $host = StudyText::hostOf($url);
+
+        return is_string($site) && $host !== null && ($host === $site || str_ends_with($host, '.'.$site)) ? $url : null;
+    }
+
+    private function cleanPersonName(?string $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+
+        $clean = trim(mb_substr(StudyText::cleanTitle($raw), 0, 120, 'UTF-8'));
+
+        return $clean !== '' ? $clean : null;
     }
 }
