@@ -13,8 +13,16 @@ return [
 
     // The papers on the newsstand at /hoc: publisher name in `sources` => the name the paper prints.
     'newsstand' => [
-        'ja' => ['Asahi' => '朝日新聞', 'Jiji' => '時事通信', 'NHK' => 'NHK'],
-        'en' => ['The Guardian' => 'The Guardian', 'BBC' => 'BBC', 'The New York Times' => 'The New York Times'],
+        'ja' => ['Asahi' => '朝日新聞', 'Jiji' => '時事通信', 'NHK' => 'NHK', 'Global Voices' => 'Global Voices'],
+        'en' => ['The Guardian' => 'The Guardian', 'BBC' => 'BBC', 'The New York Times' => 'The New York Times', 'Global Voices' => 'Global Voices'],
+    ],
+
+    // Publishers whose fetched text may be shown in the public reader. Remove a line to switch one off.
+    'reader_publishers' => [
+        'The Guardian',
+        'BBC',
+        'Jiji',
+        'Global Voices',
     ],
 
     // Not offered by "Chọn giúp mình": many Vietnamese networks cannot open bbc.com.

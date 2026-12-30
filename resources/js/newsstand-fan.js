@@ -1,8 +1,8 @@
-// The six front pages on /hoc. Wide screen: an opened hand of papers whose stacking order never changes; a covered paper
+// The front pages on /hoc. Wide screen: an opened hand of papers whose stacking order never changes; a covered paper
 // is shown by moving its neighbours aside. Phone: a pile. Hold the top paper, throw it left or right, it goes to the bottom.
 // Every position is computed from springs, so a change of mind keeps its speed instead of restarting.
-const TILT = [-2.6, 1.9, -1.4, 1.1, 2.8, -2.2]; // each paper lies a little crooked, always the same way
-const DROP = [3, -2, 4, 0, -3, 2];
+const TILT = [-2.6, 1.9, -1.4, 1.1, 2.8, -2.2, 1.6, -2.4]; // each paper lies a little crooked, always the same way
+const DROP = [3, -2, 4, 0, -3, 2, -2, 3];
 const DRAW = 'cubic-bezier(.32,.72,0,1)';
 const REST = { x: 0, y: 0, r: 0, s: 0 };
 const AXES = ['x', 'y', 'r', 's'];

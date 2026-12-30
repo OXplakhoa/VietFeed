@@ -1,4 +1,4 @@
-// Shared by the marker on articles and the lens on /hoc.
+// Shared by the marker, the reader on /hoc and its clippings.
 // CC BY-SA dictionaries: name them and link to them wherever their text is shown.
 const SOURCES = {
     Wiktionary: 'https://vi.wiktionary.org/', JMdict: 'https://www.edrdg.org/jmdict/j_jmdict.html', JMnedict: 'https://www.edrdg.org/enamdict/enamdict_doc.html',

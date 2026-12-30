@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 
-/** Sổ cắt báo: sentences a reader keeps from the lens on /hoc. */
+/** Sổ cắt báo: sentences a reader keeps from the papers on /hoc. */
 class StudyClippingController extends Controller
 {
     public function store(Request $request, Newsstand $newsstand): JsonResponse

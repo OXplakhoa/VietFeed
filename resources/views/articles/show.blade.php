@@ -132,11 +132,15 @@
                             <p>{!! $paragraph !!}</p>
                         @endforeach
                     </div>
-                    <p class="vf-article-source">
-                        <a href="{{ $article->original_url }}" target="_blank" rel="noopener">
-                            {{ __('Nguồn: :source', ['source' => $article->publisher_name ?: $article->source_name]) }}
-                        </a>
-                    </p>
+                    @if($articleText->license)
+                        <p class="vf-article-source">@include('study.partials.credit', ['text' => $articleText, 'lang' => $articleLang, 'url' => \App\Support\StudyText::normalizeUrl($article->original_url), 'paper' => $article->publisher_name])</p>
+                    @else
+                        <p class="vf-article-source">
+                            <a href="{{ $article->original_url }}" target="_blank" rel="noopener">
+                                {{ __('Nguồn: :source', ['source' => $article->publisher_name ?: $article->source_name]) }}
+                            </a>
+                        </p>
+                    @endif
                 @elseif($article->description && ! $showingStudyFullText)
                     <div class="vf-article-body"{!! $article->langAttr() !!}>
                         {!! nl2br(e($article->description)) !!}

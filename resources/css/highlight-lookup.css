@@ -98,6 +98,8 @@ body:has(.vf-install.is-on):has(.vf-look-btn:not([hidden])) .vf-to-top { bottom:
 
 /* Save, and what Pro adds */
 .vf-look-foot { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; color: var(--mut); }
+.vf-look-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.vf-look-acts > :not(:last-child) { margin-right: 0; }
 .vf-look-foot > span:first-child a { color: inherit; text-decoration: none; }
 .vf-look-foot > span:first-child a:hover { text-decoration: underline; }
 .vf-look-savewrap { display: inline-flex; flex: none; margin-right: -6px; white-space: nowrap; }
@@ -107,6 +109,7 @@ body:has(.vf-install.is-on):has(.vf-look-btn:not([hidden])) .vf-to-top { bottom:
 .vf-look-save:active { transform: scale(.97); }
 .vf-look-bm { position: relative; width: 16px; height: 16px; flex: none; }
 .vf-look-bm svg { position: absolute; inset: 0; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.vf-look-pop [data-cut] svg + svg { fill: none; }
 .vf-look-bm svg + svg { fill: var(--hl); stroke: var(--hl); clip-path: inset(100% 0 0 0); transition: clip-path .24s var(--ease); }
 [aria-pressed=true] .vf-look-bm svg + svg { clip-path: inset(-2px); }
 .is-hop .vf-look-bm { animation: vf-look-hop .32s var(--ease); }

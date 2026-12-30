@@ -58,6 +58,7 @@ Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('cat
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:search-page')->name('search');
 Route::get('/tra-tu', [WordLookupController::class, 'show'])->middleware('throttle:word-lookup')->name('lookup.show');
 Route::get('/hoc', [StudyController::class, 'index'])->middleware('throttle:public-pages')->name('study.index');
+Route::get('/hoc/doc/{article}', [StudyController::class, 'read'])->whereUuid('article')->middleware('throttle:public-pages')->name('study.read');
 Route::get('/pricing', [BillingController::class, 'pricing'])->name('pricing');
 Route::get('/stories/{story}', [StoryController::class, 'show'])->whereUuid('story')->name('stories.show');
 Route::get('/stories/{story}/sections', [StoryController::class, 'sections'])->whereUuid('story')->name('stories.sections');

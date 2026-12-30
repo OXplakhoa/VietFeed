@@ -49,6 +49,35 @@ class StudyController extends Controller
         return view('study.index', compact('papers', 'clippings', 'items', 'words'));
     }
 
+    /** Public reader for a newsstand publisher explicitly enabled in config. */
+    public function read(Request $request, Article $article, Newsstand $newsstand): View
+    {
+        $article->loadMissing(['source', 'category']);
+        $paper = $newsstand->readablePaperFor($article->source);
+        abort_if($paper === null, 404);
+
+        $text = ArticleText::find((string) $article->id);
+        abort_if($text === null || ! $text->isReady(), 404);
+
+        $user = $request->user();
+        if ($user === null) {
+            redirect()->setIntendedUrl($request->url()); // signing in to keep a word comes back to this story
+        }
+        $kept = fn (string $model) => $user === null ? collect() : $model::where('user_id', (string) $user->id)
+            ->where('article_id', (string) $article->id)->orderByDesc('_id')->limit(50)->get();
+        $onStand = collect($newsstand->papers())->firstWhere('key', $paper['key']);
+
+        return view('study.read', [
+            'article' => $article,
+            'paper' => $paper,
+            'lang' => $paper['lang'],
+            'text' => $text,
+            'more' => array_values(array_filter($onStand['articles'] ?? [], fn (array $other): bool => $other['id'] !== (string) $article->id)),
+            'clippings' => $kept(StudyClipping::class),
+            'words' => $kept(StudyWord::class),
+        ]);
+    }
+
     /** Removing the only thing on the last page shows the page before it, not an empty list. */
     private function pageOrLast(Builder $query, int $perPage, string $name): LengthAwarePaginator
     {

@@ -17,7 +17,7 @@ Tài liệu liệt kê toàn bộ route HTTP của VietFeed, phân nhóm theo **
 | Khách (`guest` / công khai) | Trang đọc báo, `/api/*`, `/login`, `/register`, quên mật khẩu | Không cần đăng nhập (route có middleware `guest` chỉ cho khách chưa đăng nhập) | Các route ghi form/AJAX công khai (`POST /an-ban`, `POST /login`…) vẫn qua nhóm `web` nên cần cookie phiên + CSRF |
 | Phiên web (`auth`) | `/profile*`, `/bookmarks/toggle`, `/boosts/toggle`, `/comments/{comment}/report`, `/sanctions/*`, `/account/recover`, `/verify-email*`… | Cookie phiên Laravel + CSRF (`X-CSRF-TOKEN` từ `<meta name="csrf-token">` hoặc `_token`) | Nhóm `web` tự gắn thêm `SetLocaleFromEdition`, `EnforceAccountDeletion`, `CheckUserSanction`, `TrackUserSession` |
 | Đã xác minh email (`auth, verified`) | `/bookmarks`, bình luận, sở thích, lịch sử đọc, `/billing/*` | Phiên web + `email_verified_at != null` | Middleware `EnsureEmailIsVerified` |
-| Học (`auth, verified`) | `/hoc/*`, `/tra-tu/luu` | Phiên web + email đã xác minh, miễn phí. Riêng `GET /hoc` mở cho mọi người | Middleware `auth`, `verified` |
+| Học (`auth, verified`) | `/hoc/*`, `/tra-tu/luu` | Phiên web + email đã xác minh, miễn phí. Riêng `GET /hoc` và `GET /hoc/doc/{article}` mở cho mọi người | Middleware `auth`, `verified` |
 | Quản trị viên (`auth, admin, can:*`) | `/admin/*` | Phiên web + vai trò `admin`/`super_admin` + Gate `can:<ability>` | Middleware `AdminMiddleware` + `AdminRoutes` |
 | API token cho app (`/api/v1/*`) | `/api/v1/*` | `Authorization: Bearer <access_token>` (middleware `ApiBearer`, stateless, không dùng cookie/CSRF) | Access token mặc định 15 phút (`900s`), refresh token 30 ngày (`2592000s`), lưu Redis (`nosql`) |
 | Webhook Stripe | `POST /stripe/webhook` | Header `Stripe-Signature` kiểm chứng bằng `STRIPE_WEBHOOK_SECRET` | Bỏ qua middleware `web` (không session, không CSRF) |
@@ -267,7 +267,7 @@ Response: `302` redirect tới đường dẫn `back` hợp lệ hoặc `route('
 
 #### `GET /tra-tu` (`lookup.show`) — `throttle:word-lookup` (120 lần/phút)
 
-Tra từ trong đoạn đang tô trên trang bài báo, miễn phí cho mọi người đọc. Không dùng AI.
+Tra từ trong đoạn đang tô trên trang bài báo và trang đọc (`/hoc/doc/{article}`), miễn phí cho mọi người đọc. Không dùng AI.
 
 - Query: `lang` (`en` | `ja`, bắt buộc), `text` (bắt buộc, tối đa 400 ký tự), `before`, `after` (tối đa 12 ký tự mỗi bên; chỉ dùng với tiếng Nhật để nới một mẩu chữ ra trọn từ hoặc trọn tên).
 - `200`: `{ "text": "大谷翔平", "before": 2, "after": 0, "target": "vi", "words": [{ "text", "headword", "reading", "entries": [{ "part_of_speech", "reading", "lang", "meanings": [] }], "sources": [], "saved": false }] }`. `before`/`after` là số ký tự đã nới. `words` rỗng khi từ điển không có. Cả câu do trình duyệt của người đọc tự dịch.
@@ -550,13 +550,14 @@ Response (`200`):
 
 ## 6. Học (`auth, verified`)
 
-Trang `/hoc` mở cho mọi người; các route còn lại cần tài khoản đã xác minh email, không cần gói Pro. Mọi thao tác trên `{item}` và `{clipping}` (UUID) kiểm tra đúng chủ sở hữu, sai chủ trả `404`.
+Trang `/hoc` và `/hoc/doc/{article}` mở cho mọi người; các route còn lại cần tài khoản đã xác minh email, không cần gói Pro. Mọi thao tác trên `{item}` và `{clipping}` (UUID) kiểm tra đúng chủ sở hữu, sai chủ trả `404`.
 
 ### 6.1. Trang HTML & polling trạng thái
 
 | Method | Đường dẫn | Route name | Ý nghĩa & Query / Response |
 |---|---|---|---|
-| `GET` | `/hoc` | `study.index` | Trang HTML công khai: các tờ báo tiếng Nhật, tiếng Anh và Kính VietFeed. Người đã đăng nhập thấy thêm sổ cắt báo, từ đã lưu và bài đang học. Query: `page`, `tu`, `mau` |
+| `GET` | `/hoc` | `study.index` | Trang HTML công khai (`throttle:public-pages`): sạp báo tiếng Nhật và tiếng Anh. Người đã đăng nhập thấy thêm sổ cắt báo, từ đã lưu và bài đang học. Query: `page`, `tu`, `mau` |
+| `GET` | `/hoc/doc/{article}` | `study.read` | Trang HTML công khai (`throttle:public-pages`, `{article}` là UUID): trang đọc mở toàn văn bài báo trên sạp báo ngay trong VietFeed với ghi nguồn, bút Tra từ và cắt vào sổ cắt báo. Chỉ mở với các tờ nằm trong `config('study.reader_publishers')` đã có `ArticleText` sẵn sàng; bài khác trả `404` |
 | `GET` | `/hoc/dan` | `study.paste` | Trang HTML: form dán văn bản tự học. Query tùy chọn: `title`, `url` (điền sẵn) |
 | `GET` | `/hoc/nhan` | `study.capture` | Trang HTML: trang hướng dẫn/tiếp nhận nội dung từ bookmarklet/capture (`study.capture`). Không có query param |
 | `GET` | `/hoc/{item}` | `study.show` | Trang HTML chi tiết bài học (nếu gắn với bài viết trên VietFeed sẽ `302` → `/articles/{slug}#hoc`). Khi gửi `Accept: application/json` (polling tiến trình tải bài) trả `200`: `{ "status": "fetching" }` (hoặc `"ready"` / `"failed"`) |
@@ -1081,4 +1082,4 @@ Mọi route ghi dữ liệu thuộc nhóm `web` (như `POST /an-ban`, `POST /boo
 
 ---
 
-Đã liệt kê 130/130 route
+Đã liệt kê 131/131 route

@@ -55,7 +55,7 @@ class WordLookupController extends Controller
     public function store(Request $request): JsonResponse
     {
         $input = $request->validate([
-            'article_id' => ['nullable', 'string', 'max:64'], // none when a word is typed into the lens
+            'article_id' => ['nullable', 'string', 'max:64'],
             'lang' => ['required', Rule::in(['en', 'ja'])],
             'headword' => ['required', 'string', 'max:60'],
             'reading' => ['nullable', 'string', 'max:60'],

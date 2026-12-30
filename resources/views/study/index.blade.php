@@ -5,15 +5,18 @@
         @vite(['resources/css/newsstand.css'])
     @endpush
 
+    @php
+        $hasRandom = collect($papers)->contains(fn (array $paper): bool => $paper['random'] && $paper['readable']);
+    @endphp
+
     <div class="container-xl hoc-head">
         <div>
             <h1>{{ __('Học') }}</h1>
-            <p>{{ __('Chọn một tờ báo để đọc. Gặp từ lạ, kéo vào Kính là ra nghĩa.') }}</p>
+            <p>{{ __('Chọn một tờ báo, đọc ngay ở đây. Gặp từ lạ thì chạm vào để xem nghĩa.') }}</p>
         </div>
-        @if($papers !== [])
+        @if($hasRandom)
             <div class="hoc-act">
                 <button type="button" class="hoc-btn" data-random><i class="bi bi-shuffle" aria-hidden="true"></i>{{ __('Chọn giúp mình') }}</button>
-                <button type="button" class="hoc-btn" data-lens><i class="bi bi-search" aria-hidden="true"></i>{{ __('Kính') }}</button>
             </div>
         @endif
     </div>

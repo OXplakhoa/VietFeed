@@ -7,12 +7,14 @@ const X = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L
 const BACK = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2L4 7l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const BOOKMARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2h8v11.6l-4-3-4 3z"/></svg>';
 
+const CUT = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="4" r="2"/><circle cx="4" cy="12" r="2"/><path d="M5.6 5.3l8 6.2M5.6 10.7l8-6.2"/></svg>';
+
 export function initHighlightLookup() {
     const button = document.querySelector('[data-look]');
     const article = document.querySelector('.vf-article-main');
     if (!button || !article || !window.Intl?.Segmenter) return;
 
-    const { lookUrl, saveUrl, articleId, lookLang: lang } = button.dataset;
+    const { lookUrl, saveUrl, clipUrl, articleId, lookLang: lang } = button.dataset; // clipUrl: only in the reader on Học
     const keep = JSON.parse(button.dataset.keep); // { can, hint, link, url }
     const T = JSON.parse(button.dataset.i18n);
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -26,6 +28,7 @@ export function initHighlightLookup() {
     let request = null;
     const answers = new Map();
     const translations = new Map();
+    const clips = new Map(Object.entries(JSON.parse(button.dataset.clips || '{}'))); // sentence -> id of its clipping
 
     const ink = document.createElement('div');
     ink.className = 'vf-look-ink';
@@ -181,8 +184,9 @@ export function initHighlightLookup() {
     const ipa = (w) => (lang === 'en' && w.reading ? `<span class="vf-look-ipa">${esc(w.reading)}</span>` : '');
     const entry = (w, full) => `<div class="vf-look-rows">${w.entries.map((g) => `<span class="vf-look-mu">${g.reading ? `<b lang="ja">${esc(g.reading)}</b>` : ''}${esc(g.part_of_speech || (g.reading ? '' : T.other))}</span><div${g.lang === 'vi' ? '' : ` lang="${esc(g.lang)}"`}>${(full ? g.meanings : g.meanings.slice(0, 3)).map((m) => `<p>${rich(m)}</p>`).join('')}</div>`).join('')}</div>${!full && w.entries.some((g) => g.meanings.length > 3) ? `<button type="button" class="vf-look-more">${esc(T.more)}</button>` : ''}`;
     const single = (w, full) => `<header><h2 lang="${lang}">${head(w)}</h2>${ipa(w)}</header>${entry(w, full)}`;
-    const save = (w) => `<span class="vf-look-savewrap"><button type="button" class="vf-look-save" ${keep.can ? `aria-pressed="${w.saved}"` : 'aria-describedby="vf-look-tip" aria-expanded="false"'}><span class="vf-look-bm">${BOOKMARK}${BOOKMARK}</span><span class="vf-look-label"><span>${esc(T.save)}</span>${keep.can ? `<span>${esc(T.saved)}</span>` : ''}</span></button>${keep.can ? '' : `<span class="vf-look-tip" role="tooltip" id="vf-look-tip">${esc(keep.hint)} <a href="${esc(keep.url)}">${esc(keep.link)}</a></span>`}</span>`;
-    const foot = (w) => `<div class="vf-look-foot"><span>${credit(w)}</span>${save(w)}</div>`;
+    const keeper = (name, icon, label, done, pressed) => `<span class="vf-look-savewrap"><button type="button" class="vf-look-save" data-${name} ${keep.can ? `aria-pressed="${pressed}"` : `aria-describedby="vf-look-tip-${name}" aria-expanded="false"`}><span class="vf-look-bm">${icon}${icon}</span><span class="vf-look-label"><span>${esc(label)}</span>${keep.can ? `<span>${esc(done)}</span>` : ''}</span></button>${keep.can ? '' : `<span class="vf-look-tip" role="tooltip" id="vf-look-tip-${name}">${esc(keep.hint)} <a href="${esc(keep.url)}">${esc(keep.link)}</a></span>`}</span>`;
+    const clipOf = (sel) => (sel.long && sel.answer.text.length <= 300 ? sel.answer.text.replace(/\s+/g, ' ').trim() : sel.sentence);
+    const foot = (w, sel) => (w || clipUrl ? `<div class="vf-look-foot"><span>${w ? credit(w) : ''}</span><span class="vf-look-acts">${w ? keeper('save', BOOKMARK, T.save, T.saved, w.saved) : ''}${clipUrl ? keeper('cut', CUT, T.cut, T.was_cut, clips.has(clipOf(sel))) : ''}</span></div>` : '');
 
     const show = (state = {}) => {
         const sel = selection;
@@ -201,7 +205,7 @@ export function initHighlightLookup() {
             body = `<div class="vf-look-tr" aria-live="polite"></div>${words.length ? `<div class="vf-look-tabs is-${lang}" lang="${lang}" role="tablist">${words.map((w, i) => `<button type="button" role="tab" data-n="${i}" aria-selected="${i === n}" tabindex="${i === Math.max(n, 0) ? 0 : -1}">${head(w)}</button>`).join('')}${word ? '<i></i>' : ''}</div>` : ''}${word ? `<div class="vf-look-entry">${ipa(word)}${entry(word, state.full)}</div>` : ''}`;
         }
         pop.className = `vf-look-pop${changed ? '' : ' is-new'}`;
-        pop.innerHTML = `<button type="button" class="vf-look-x" aria-label="${esc(T.close)}">${X}</button>${body}${word ? foot(word) : ''}`;
+        pop.innerHTML = `<button type="button" class="vf-look-x" aria-label="${esc(T.close)}">${X}</button>${body}${foot(word, sel)}`;
 
         // Room for the tallest tab, so switching tabs does not move the popover.
         delete sel.tallest;
@@ -245,36 +249,59 @@ export function initHighlightLookup() {
                 if (long) next.focus(); else next.click();
             };
         });
-        const saveButton = pop.querySelector('.vf-look-save');
+        const saveButton = pop.querySelector('[data-save]');
         if (saveButton) saveButton.onclick = () => (keep.can ? toggleSaved(saveButton, word, sel) : toggleTip(saveButton));
+        const cutButton = pop.querySelector('[data-cut]');
+        if (cutButton) cutButton.onclick = () => (keep.can ? toggleCut(cutButton, sel) : toggleTip(cutButton));
     };
 
     const toggleTip = (el, open = !el.parentNode.classList.contains('is-open')) => {
         el.parentNode.classList.toggle('is-open', open);
         el.setAttribute('aria-expanded', String(open));
     };
-    const toggleSaved = async (el, word, sel) => {
+    const send = async (url, method, body) => {
+        const res = await fetch(url, {
+            method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf }, body: body && JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error();
+        return res.status === 204 ? null : res.json();
+    };
+    // The button answers at once; `work` runs behind it and a failure takes the answer back.
+    const press = async (el, value, work, apply = () => {}) => {
         if (el.dataset.busy) return;
         el.dataset.busy = '1';
-        const saved = !word.saved;
-        const apply = (value) => { word.saved = value; el.setAttribute('aria-pressed', String(value)); el.classList.toggle('is-hop', value); };
-        apply(saved);
-        try {
-            const res = await fetch(saveUrl, {
-                method: saved ? 'POST' : 'DELETE',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
-                body: JSON.stringify(saved ? {
-                    article_id: articleId, lang, ...wordFields(word), sentence: sel.sentence,
-                } : { lang, headword: word.headword }),
-            });
-            if (!res.ok) throw new Error();
-        } catch {
-            apply(!saved);
-            pop.querySelector('.vf-look-foot > span').textContent = T.save_error;
+        const set = (now) => { apply(now); el.setAttribute('aria-pressed', String(now)); el.classList.toggle('is-hop', now); };
+        set(value);
+        try { await work(); } catch {
+            set(!value);
+            const says = el.closest('.vf-look-foot')?.firstElementChild;
+            if (says) says.textContent = T.save_error;
         }
         delete el.dataset.busy;
     };
+    const tell = (detail) => document.dispatchEvent(new CustomEvent('vf:kept', { detail }));
+    const toggleSaved = (el, word, sel) => {
+        const saved = !word.saved;
+        const fields = wordFields(word);
+        return press(el, saved, async () => {
+            await send(saveUrl, saved ? 'POST' : 'DELETE', saved ? { article_id: articleId, lang, ...fields, sentence: sel.sentence } : { lang, headword: word.headword });
+            tell({ word: fields, kept: saved });
+        }, (value) => { word.saved = value; });
+    };
+    const toggleCut = (el, sel) => {
+        const text = clipOf(sel);
+        const id = clips.get(text);
+        return press(el, !id, async () => {
+            if (id) {
+                await send(`${clipUrl}/${id}`, 'DELETE');
+                clips.delete(text);
+            } else clips.set(text, (await send(clipUrl, 'POST', { article_id: articleId, lang, text })).id);
+            tell({ clip: { id: id ?? clips.get(text), text }, kept: !id, from: el });
+        });
+    };
 
+    // A browser may never answer (a frame without permission, a stuck download): the reader must not wait for ever.
+    const within = (promise, ms) => Promise.race([promise, new Promise((_, reject) => { setTimeout(reject, ms); })]);
     // Chrome and Edge translate on the reader's own machine: free, and the text never leaves it.
     const translate = async (el, sel) => {
         const { text } = sel.answer;
@@ -298,9 +325,9 @@ export function initHighlightLookup() {
         if (!('Translator' in window)) { setTimeout(none); return; }
         el.innerHTML = `<p class="vf-look-note">${esc(T.translating)}</p>`;
         try {
-            const state = await window.Translator.availability(pair);
+            const state = await within(window.Translator.availability(pair), 4000);
             if (state === 'unavailable') return none();
-            if (state === 'available') return await run();
+            if (state === 'available') return await within(run(), 15000);
             put(`<p class="vf-look-note">${esc(T.download_hint)}</p><button type="button" class="vf-look-save vf-look-get">${esc(T.download)}</button>`);
             const get = alive() && el.querySelector('button');
             if (get) get.onclick = async () => {
@@ -313,11 +340,14 @@ export function initHighlightLookup() {
     };
 
     const sentenceAround = (text, start, end) => {
-        const stop = /[.!?。！？\n]/;
+        // A full stop inside a number ($3.3m) or after an initial or a title (U.S., Mr.) does not end the sentence.
+        const stop = (i) => /[!?。！？\n]/.test(text[i]) || (text[i] === '.' && !/\b(?:[A-Z]|Mr|Mrs|Ms|Dr|St|Prof)$/.test(text.slice(Math.max(0, i - 5), i)) && /^(?:[”’"')\]]*\s|$)/.test(text.slice(i + 1, i + 5)));
         let a = start;
         let b = end;
-        while (a > 0 && !stop.test(text[a - 1])) a--;
-        while (b < text.length && !stop.test(text[b])) b++;
+        while (a > 0 && !stop(a - 1)) a--;
+        while (b < text.length && !stop(b)) b++;
+        while (/[”’"')\]」』）]/.test(text[b + 1] ?? ' ')) b++; // closing quotes belong to it
+        while (a < start && /[”’)\]」』）\s]/.test(text[a])) a++;
         const sentence = text.slice(a, b + 1).replace(/\s+/g, ' ').trim();
         return sentence.length <= 300 ? sentence : text.slice(Math.max(0, start - 100), start + 200).replace(/\s+/g, ' ').trim();
     };
@@ -481,4 +511,5 @@ export function initHighlightLookup() {
         window[listen]('vf:reflow', resize);
     };
     button.addEventListener('click', () => toggle(!on));
+    if ('lookOn' in button.dataset) toggle(true);
 }
