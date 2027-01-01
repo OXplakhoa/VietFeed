@@ -17,7 +17,7 @@ class SiteSeasonTest extends TestCase
     public function test_a_super_admin_turns_tet_on_and_off_for_every_reader(): void
     {
         $super = User::factory()->create(['role' => 'super_admin']);
-        $this->get('/')->assertOk()->assertDontSee(self::MARK, false);
+        $this->get('/')->assertOk()->assertDontSee(self::MARK, false)->assertSee('favicon.svg', false);
 
         $this->actingAs($super)->put(route('admin.season.update'), ['season' => 'tet'])
             ->assertRedirect(route('admin.season.index'))->assertSessionHas('success');
@@ -25,7 +25,7 @@ class SiteSeasonTest extends TestCase
         $this->get(route('admin.season.index'))->assertOk()->assertSee('Trang báo đang dùng: Tết');
         $this->get('/?season=none')->assertOk()->assertDontSee(self::MARK, false);
         $this->app['auth']->logout();
-        $this->get('/')->assertOk()->assertSee(self::MARK, false);
+        $this->get('/')->assertOk()->assertSee(self::MARK, false)->assertSee('favicon-tet.svg', false);
         $this->get('/?season=none')->assertOk()->assertSee(self::MARK, false);
 
         $this->actingAs($super)->put(route('admin.season.update'), ['season' => 'none'])->assertSessionHas('success');

@@ -34,8 +34,7 @@
     @else
         <meta name="robots" content="noindex">
     @endisset
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=laravel-2">
-    <link rel="alternate icon" href="{{ asset('favicon.ico') }}?v=laravel-2" sizes="32x32">
+    @include('layouts.partials.site-icon', ['season' => $vfSeason])
     @include('layouts.partials.pwa-head')
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
