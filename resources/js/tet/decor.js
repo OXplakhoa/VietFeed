@@ -133,11 +133,12 @@ function stamp(s) {
 // A print is signed at its foot: a reader who gets there finds the goat's seal, and a word in it.
 function colophon() {
     const text = $('.vf-article-main .vf-article-body');
-    if (!text) return;
+    if (!text || $('.vf-lock-card')) return; // a locked story has not ended
     const row = add(text.parentNode, 'tt-trien', text.nextSibling);
     row.removeAttribute('aria-hidden');
+    const ask = 'Xin chữ đầu xuân';
     const rule = `<svg width="120" height="12" viewBox="0 0 120 12" aria-hidden="true">${fill('M0 6L82 4.4L108 6L82 7.6Z')}${line('M34 1.6H104M34 10.4H104', .6)}</svg>`;
-    row.innerHTML = `${rule}<div class="tt tt-an">${stamp(54)}</div>${rule}`;
+    row.innerHTML = `${rule}<div class="tt tt-an">${stamp(54)}<span>${window.VF_I18N?.[ask] || ask}</span></div>${rule}`;
     word.mount(row.querySelector('.tt-an'));
 }
 
@@ -145,18 +146,16 @@ function colophon() {
 export function startInside(whenReady) {
     const mast = $('.vf-mast');
     let drawn = '';
+    let band = null;
     const draw = () => {
         const key = [root.clientWidth, $('.vf-mast__wordmark').offsetWidth].join();
         if (key === drawn) return;
         drawn = key;
-        word.unmount();
-        nodes.forEach((e) => e.remove());
-        nodes = [];
-        const e = add(document.body, 'gp-strip');
-        e.style.top = 0;
-        e.innerHTML = strip(root.clientWidth);
-        colophon();
+        band ??= add(document.body, 'gp-strip');
+        band.style.top = 0;
+        band.innerHTML = strip(root.clientWidth);
     };
+    colophon(); // once: drawing it again would take the focus or an open word away from the reader
     whenReady(draw);
     new ResizeObserver(() => requestAnimationFrame(draw)).observe(mast);
 }

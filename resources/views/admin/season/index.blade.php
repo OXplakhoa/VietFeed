@@ -16,6 +16,6 @@
             <button class="ad-btn ad-go">Lưu</button>
             <a class="ad-txt" href="{{ route('home', ['season' => \App\Content\SiteSeason::TET]) }}" target="_blank" rel="noopener">Xem thử Tết</a>
         </div>
-        <p class="ad-small mb-0">Xem thử mở ở thẻ mới và chỉ mình bạn thấy.</p>
+        <p class="ad-small mb-0">Xem thử mở ở thẻ mới và chỉ mình bạn thấy. Gặp tin buồn, mở Sửa bài viết để tắt trang trí riêng cho bài đó.</p>
     </form>
 </x-admin-layout>

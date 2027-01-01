@@ -15,6 +15,7 @@
             <label class="ad-field">Nguồn tin<select name="source_id" class="form-select">@unless($article->source_id)<option value="">{{ $article->source_name }}</option>@endunless @foreach($sources as $src)<option value="{{ $src->id }}" @selected(old('source_id', $article->source_id) == $src->id)>{{ $src->name }}</option>@endforeach</select>@error('source_id')<small class="ad-err">{{ $message }}</small>@enderror</label>
         </div>
         <label class="ad-field">Ngày đăng<input type="datetime-local" name="published_at" value="{{ old('published_at', $article->published_at?->format('Y-m-d\TH:i')) }}" class="ad-input">@error('published_at')<small class="ad-err">{{ $message }}</small>@enderror</label>
+        <div><input type="hidden" name="season_off" value="0"><label class="ad-check"><input type="checkbox" name="season_off" value="1" @checked(old('season_off', $article->season_off))>Không trang trí theo mùa ở bài này (dành cho tin buồn)</label></div>
         <div class="ad-row"><button class="ad-btn ad-go">Lưu thay đổi</button><a class="ad-more" href="{{ route('admin.articles.index') }}">Hủy</a><button class="ad-txt ad-bad ad-end" form="ad-delete">Xóa bài viết</button></div>
     </form>
     <form id="ad-delete" action="{{ route('admin.articles.destroy', $article) }}" method="POST" onsubmit="vfConfirmForm(event, this, 'Bài viết này sẽ bị xóa vĩnh viễn.')">@csrf @method('DELETE')</form>

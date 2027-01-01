@@ -6,7 +6,7 @@
     $published = $article->published_at?->timezone('Asia/Ho_Chi_Minh');
     $original = \App\Support\StudyText::normalizeUrl($article->original_url);
 @endphp
-<x-app-layout>
+<x-app-layout :plain="(bool) $article->season_off">
     <x-slot name="title">{{ $article->title }} — {{ __('Học') }} — VietFeed</x-slot>
 
     @push('styles')

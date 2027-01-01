@@ -1,5 +1,5 @@
 @php
-    $vfSeason = app(\App\Content\SiteSeason::class)->current();
+    $vfSeason = $plain ? null : app(\App\Content\SiteSeason::class)->current();
     $vfCover = $vfSeason !== null && request()->routeIs('home');
     $vfInside = $vfSeason !== null && request()->routeIs('articles.show', 'study.read');
 @endphp

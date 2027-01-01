@@ -541,17 +541,20 @@ function readLedges(W, frame, frameBox) {
 // An article has no front to dress. Wide: a branch in each margin, fixed to the window. Narrow: one sprig over the masthead.
 function readInside(text) {
     const W = root.clientWidth, vh = innerHeight, all = { W, frame: null, words: () => false, ledges: [], inside: true };
-    const main = document.querySelector('.vf-article-main'), side = document.querySelector('.vf-article-side');
+    const sheet = document.querySelector('.hoc-page'), main = sheet || document.querySelector('.vf-article-main');
+    const side = document.querySelector('.vf-article-side,.hoc-side-book');
     if (!main || W < 1200) {
         const keep = [...document.querySelectorAll('.vf-mast button,.vf-mast a,.vf-ticker,.tt-an')].filter((el) => el.offsetWidth).map(pageBox);
         const free = (x0, y0, x1, y1) => !keep.some((t) => t.x < x1 && t.x + t.w > x0 && t.y < y1 && t.y + t.h > y0);
         return { ...all, H: 240, free, site: [W, keep.map((t) => [t.x, t.y])].flat(3).map(Math.round).join() };
     }
-    const m = pageBox(main), b = pageBox(text);
-    const list = side && side.offsetWidth ? [...side.children].reduce((low, el) => Math.max(low, el.offsetHeight), 0) + m.y : 0;
-    const beside = { l: m.x - 26, r: m.x + m.w + 26, list, sky: Math.max(m.y, pageBox(document.querySelector('.vf-mast')).h) + 44 };
+    const m = pageBox(main), b = pageBox(text), gap = sheet ? 6 : 26;
+    const list = side && side.offsetWidth ? side.offsetHeight + m.y + (parseFloat(getComputedStyle(side).marginTop) || 0) : 0;
+    // All open when the end of the text is in view; a short text still takes half a window of scrolling.
+    const end = clamp(Math.max(vh * .5, b.y + b.h - vh * .9), 1, Math.max(1, document.body.offsetHeight - vh));
+    const beside = { l: m.x - gap, r: m.x + m.w + gap, list, sky: Math.max(m.y, pageBox(document.querySelector('.vf-mast')).h) + 44 };
     return {
-        ...all, H: vh, beside, text: b, free: () => true,
+        ...all, H: vh, beside, end, free: () => true,
         site: [W, vh, beside.l, beside.r, list, beside.sky].map(Math.round).join(),
     };
 }
@@ -901,14 +904,14 @@ function plant(page) {
             put(b, zone);
         };
         const left = [-999, l - 14], right = [r + 14, W + 999];
-        if (l > 120) {
+        if (l > 120 && sky < vh * .6) { // a low window has no room for it
             const k = clamp(l / 470, .6, 1.12), crown = Math.max(.27, sky / vh);
             const at = (x, y) => [l * x, vh * (1 - (1 - y) * (1 - crown) / .73)];
             grow([at(-.06, 1.05), at(.13, .9), at(.1, .77), at(.27, .66), at(.23, .54), at(.43, .44), at(.41, .34), at(.56, .27)], k, 12 * k, 2, 1, left);
             grow([at(-.08, .93), at(.2, .87), at(.38, .9), at(.56, .83), at(.74, .86)], k * .94, 6 * k, 1.8, 1, left);
         }
-        const y = Math.max(vh * .63, list + 118 * clamp(m / 470, .6, 1.12));
-        if (m > 120 && y < vh - 90) {
+        const y = Math.min(vh - 92, Math.max(vh * .63, list + 118 * clamp(m / 470, .6, 1.12)));
+        if (m > 120 && list < vh - 170) {
             const k = clamp(m / 470, .6, 1.12), at = (x, dy) => [W - m * x, y + dy * k];
             grow([at(-.06, -34), at(.14, 6), at(.27, -8), at(.44, 44), at(.58, 36), at(.76, 84)], k, 9 * k, 2, 1, right);
         }
@@ -929,7 +932,8 @@ function plant(page) {
             put(b, [X + 2, W + 999]);
         }
     } else {
-        blossomLimb(t, [[W + 12, 6], [W - 34, 20], [W - 78, 15], [W - 126, 26]], .56, 4.2, 1.4, .8);
+        const low = W < 640 ? 0 : 9; // hangs clear of the lattice; on a phone the buttons leave no room for that
+        blossomLimb(t, [[W + 12, 6 + low], [W - 34, 20 + low], [W - 78, 15 + low], [W - 126, 26 + low]], .56, 4.2, 1.4, .8);
         t.joints.forEach((j) => { j.give *= 2.6; });
     }
     put(t);
@@ -1380,15 +1384,20 @@ function begin() {
     // Beside an article the buds open as it is read, and stay open.
     // A fifth stays in bud: at Tết the buds still to open are the luck still to come.
     const OPENING = .9;
+    const openNow = (q) => q.when !== undefined && q.when <= .15 + progress * .67;
+    /** A branch drawn again, as after a resize, keeps the flowers it had. */
+    function keepOpen() {
+        if (!progress) return;
+        for (const t of trees) for (const q of t.prints) if (openNow(q)) q.bl = 1;
+    }
     function openUp(dt) {
-        const { text } = page;
-        if (!text) return false;
-        const far = (scrollY + vh * .9 - text.y) / Math.max(1, text.h);
+        if (!page.end) return false;
+        const far = scrollY / page.end;
         progress = dt ? Math.max(progress, clamp(far)) : 1;
         let busy = false;
         for (const t of trees) {
             for (const q of t.prints) {
-                if (q.when === undefined || q.bl === 1 || q.when > .15 + progress * .67) continue;
+                if (q.bl === 1 || !openNow(q)) continue;
                 q.bl = dt ? Math.min(1, q.bl + dt / OPENING) : 1;
                 busy = true;
             }
@@ -1770,15 +1779,17 @@ function begin() {
     /* the turning page; the air comes down from above and parts to both sides */
     function turnPage() {
         const y = scrollY, now = performance.now(), dy = y - scrolling.y, gap = clamp(now - scrolling.at, 8, 60);
-        scrolling.y = y;
         sy = page?.beside ? 0 : y;
-        scrolling.at = now;
+        if (!ready || still()) scrolling.y = y; // no gust later for a scroll that passed unseen
         if (!ready) return;
         const shifted = anchor();
         if (Math.abs(dy) < 1 || still()) {
             if (shifted) draw();
-            return;
+            return; // steps under a pixel add up until they count
         }
+        scrolling.y = y;
+        scrolling.at = now;
+        if (page.inside && !page.beside && y > page.H) return; // the one sprig is out of sight
         scrolling.value = true;
         clearTimeout(scrolling.timer);
         scrolling.timer = setTimeout(() => { scrolling.value = false; }, 180);
@@ -1794,6 +1805,7 @@ function begin() {
         page = next;
         size();
         trees = plant(page);
+        keepOpen();
         scatter();
         hang();
         wake();
@@ -1831,7 +1843,10 @@ function begin() {
         const replant = next.site !== page.site;
         page = next;
         size();
-        if (replant) trees = plant(page);
+        if (replant) {
+            trees = plant(page);
+            keepOpen();
+        }
         hung.forEach((h) => Object.assign(h, place(h.el)));
         if (raf) draw();
         wake();
@@ -1845,16 +1860,22 @@ function begin() {
             else idle().then(measure);
         }, 180);
     }
+    const kept = document.querySelector('.hoc-side-book'); // grows as words are kept, not always the page with it
     const sizeWatch = new ResizeObserver(() => {
-        const now = `${root.clientWidth}|${document.body.offsetHeight}`;
+        const now = `${root.clientWidth}|${document.body.offsetHeight}|${kept?.offsetHeight}`;
         if (now === shape) return;
         const first = !shape;
         shape = now;
         if (!first) measureSoon();
     });
-    const themeWatch = new MutationObserver(() => {
+    const themeWatch = new MutationObserver((changes) => {
         mixInks();
         if (!ready) return;
+        if (page.inside && changes.some((c) => c.attributeName === 'data-read-motion')) { // the reader's own switch for motion
+            stop();
+            start(readPage());
+            return;
+        }
         if (!raf) draw();
         wake();
     });
@@ -1898,6 +1919,7 @@ function begin() {
         wake();
     });
     sizeWatch.observe(document.body);
+    if (kept) sizeWatch.observe(kept);
     themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-read-motion'] });
     warm().catch(quit);
 }

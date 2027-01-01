@@ -120,6 +120,7 @@ class ArticleController extends Controller
             'category_id' => [! $article->category_id && $article->category_snapshot ? 'nullable' : 'required', 'exists:mongodb.categories,_id'],
             'source_id' => [! $article->source_id && $article->source_snapshot ? 'nullable' : 'required', 'exists:mongodb.sources,_id'],
             'published_at' => 'nullable|date',
+            'season_off' => 'sometimes|boolean',
         ]);
 
         // The slug is the article's public address: bookmarks, shares and the

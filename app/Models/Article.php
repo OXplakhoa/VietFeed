@@ -36,6 +36,7 @@ class Article extends Model
         'original_url',
         'published_at',
         'reading_minutes',
+        'season_off',
     ];
 
     protected function casts(): array
@@ -43,6 +44,7 @@ class Article extends Model
         return [
             'published_at' => 'datetime',
             'reading_minutes' => 'integer',
+            'season_off' => 'boolean',
         ];
     }
 

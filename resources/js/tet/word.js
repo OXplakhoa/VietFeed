@@ -248,7 +248,10 @@ async function show({ still = false, fresh = false, refocus = false } = {}) {
     const r = button.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const left = Math.max(12, Math.min(document.documentElement.clientWidth - SHEET.w - 12, x - SHEET.w / 2));
-    card.style.cssText = `left:${n(left)}px;top:${n(r.bottom + scrollY + 10)}px;width:${SHEET.w}px;height:${SHEET.h}px;--ox:${n(x - left)}px`;
+    // Under the seal, or over it when the window ends too soon below and there is room above.
+    const over = r.bottom + 10 + SHEET.h > innerHeight && r.top - 10 - SHEET.h > 0;
+    card.classList.toggle('is-tren', over);
+    card.style.cssText = `left:${n(left)}px;top:${n(scrollY + (over ? r.top - 10 - SHEET.h : r.bottom + 10))}px;width:${SHEET.w}px;height:${SHEET.h}px;--ox:${n(x - left)}px`;
     pile.prepend(page); // the new sheet lies under the old one
     if (before && replacing && !calm.matches) {
         before.classList.add('is-di');
@@ -258,6 +261,7 @@ async function show({ still = false, fresh = false, refocus = false } = {}) {
     card.classList.toggle('is-yen', still || replacing);
     void card.offsetWidth;
     card.classList.add('is-mo');
+    card.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); // moves only if part of it is out of sight
     button.setAttribute('aria-expanded', 'true');
     card.lastChild.textContent = `Chữ ${WORDS[i][0]}. ${WORDS[i][2]}`;
 
@@ -271,9 +275,28 @@ async function show({ still = false, fresh = false, refocus = false } = {}) {
     }
 }
 
+// When the text is set anew the seal moves away from under the sheet.
+const settings = ['size', 'gap', 'font', 'wide', 'focus'].map((name) => `data-read-${name}`);
+new MutationObserver(() => close(true)).observe(document.documentElement, { attributes: true, attributeFilter: settings });
+let width = document.documentElement.clientWidth;
+window.addEventListener('resize', () => {
+    const now = document.documentElement.clientWidth;
+    if (now !== width) close(true);
+    width = now;
+}, { passive: true });
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.tt-an,.xc')) close(); });
 document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !isOpen()) return;
+    if (!isOpen()) return;
+    if (e.key === 'Tab') { // the sheet stands at the end of the page, but comes right after the seal
+        const again = card.querySelector('.xc-to:not(.is-di) .xc-khac'), here = document.activeElement;
+        const to = !e.shiftKey && here === button && getComputedStyle(again).visibility === 'visible' ? again
+            : e.shiftKey && here === again ? button : null;
+        if (!to) return;
+        e.preventDefault();
+        to.focus({ preventScroll: true });
+        return;
+    }
+    if (e.key !== 'Escape') return;
     close(true);
     button.focus({ preventScroll: true });
 });
