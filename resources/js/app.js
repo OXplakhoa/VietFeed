@@ -354,16 +354,19 @@ function initDarkMode() {
     const updateTitles = (theme) => {
         const title = theme === 'dark' ? t('Chuyển sang chế độ sáng') : t('Chuyển sang chế độ tối');
         toggles.forEach(t => { t.title = title; });
-        document.getElementById('vf-theme-color')?.setAttribute('content', theme === 'dark' ? '#0B0B0F' : '#F5F5F0');
+        // The browser's own bar takes the colour of the page, whatever season it wears.
+        document.getElementById('vf-theme-color')?.setAttribute('content', getComputedStyle(html).getPropertyValue('--bg').trim());
     };
     updateTitles(saved);
 
     toggles.forEach(toggle => {
         toggle.addEventListener('click', () => {
             const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            html.classList.add('vf-relight');
             html.setAttribute('data-theme', next);
             localStorage.setItem('vf-theme', next);
             updateTitles(next);
+            requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove('vf-relight')));
         });
     });
 }

@@ -561,9 +561,11 @@ footer.vf-footer a {
 }
 .vf-foot__wm {
     font-size: 32px;
-    color: #F5F5F0;
     margin: 0 0 12px;
 }
+/* On the dark footer the name keeps its light colour, under the pointer too. */
+.vf-foot .vf-foot__wm,
+.vf-foot .vf-foot__wm:hover { color: #F5F5F0; }
 .vf-foot__wm span {
     color: #F48B95;
 }

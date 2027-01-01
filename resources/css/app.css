@@ -49,8 +49,9 @@ body {
     font-size: 15px;
     line-height: 1.7;
     font-weight: 400;
-    transition: background 0.3s ease, color 0.3s ease;
 }
+/* The light changes at once: a fade on every element repaints the whole page at every frame. */
+.vf-relight, .vf-relight *, .vf-relight :before, .vf-relight :after { transition: none !important; }
 h1, h2, h3, .serif { font-family: 'Playfair Display', serif; letter-spacing: -0.02em; font-variant-numeric: lining-nums; }
 a { color: inherit; }
 small, .caption, .meta-text { font-size: 13px; color: var(--text-muted); }
