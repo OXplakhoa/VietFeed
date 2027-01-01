@@ -4,11 +4,7 @@
     <a href="{{ route('articles.show', $article->slug) }}" class="article-card-media-link">
         @if($article->image_url)
             <div class="vf-media article-card-img">
-                <img src="{{ $article->image_url }}"
-                     alt="{{ $article->title }}"
-                     loading="lazy"
-                     decoding="async"
-                     referrerpolicy="no-referrer">
+                <x-news-image :src="$article->image_url" :alt="$article->title" sizes="(min-width: 992px) 420px, (min-width: 576px) 50vw, 96px" />
             </div>
         @else
             <div class="vf-media article-card-img img-err">

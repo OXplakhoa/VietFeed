@@ -23,11 +23,7 @@
                         <a href="{{ route('articles.show', $lead->slug) }}" class="vf-card">
                             @if($lead->image_url)
                                 <div class="vf-media">
-                                    <img src="{{ $lead->image_url }}"
-                                         alt="{{ $lead->title }}"
-                                         fetchpriority="high"
-                                         decoding="async"
-                                         referrerpolicy="no-referrer">
+                                    <x-news-image :src="$lead->image_url" :alt="$lead->title" sizes="(min-width: 1025px) 728px, 100vw" priority />
                                 </div>
                                 @if($lead->publisher_name)
                                     <p class="vf-credit">{{ __('Ảnh: :publisher', ['publisher' => $lead->publisher_name]) }}</p>
@@ -89,11 +85,7 @@
                             <a href="{{ route('articles.show', $sideLead->slug) }}" class="vf-side-lead vf-card">
                                 @if($sideLead->image_url)
                                     <div class="vf-media">
-                                        <img src="{{ $sideLead->image_url }}"
-                                             alt="{{ $sideLead->title }}"
-                                             loading="lazy"
-                                             decoding="async"
-                                             referrerpolicy="no-referrer">
+                                        <x-news-image :src="$sideLead->image_url" :alt="$sideLead->title" sizes="(min-width: 1025px) 480px, (min-width: 641px) 100vw, 88px" />
                                     </div>
                                     @if($sideLead->publisher_name)
                                         <p class="vf-credit">{{ __('Ảnh: :publisher', ['publisher' => $sideLead->publisher_name]) }}</p>
@@ -126,11 +118,7 @@
                                     </div>
                                     @if($item->image_url)
                                         <div class="vf-media">
-                                            <img src="{{ $item->image_url }}"
-                                                 alt="{{ $item->title }}"
-                                                 loading="lazy"
-                                                 decoding="async"
-                                                 referrerpolicy="no-referrer">
+                                            <x-news-image :src="$item->image_url" :alt="$item->title" sizes="96px" />
                                         </div>
                                     @else
                                         <div class="vf-media img-err"></div>
@@ -257,11 +245,7 @@
                                     <a href="{{ route('articles.show', $trendLead->slug) }}">
                                         @if($trendLead->image_url)
                                             <div class="vf-media">
-                                                <img src="{{ $trendLead->image_url }}"
-                                                     alt="{{ $trendLead->title }}"
-                                                     loading="lazy"
-                                                     decoding="async"
-                                                     referrerpolicy="no-referrer">
+                                                <x-news-image :src="$trendLead->image_url" :alt="$trendLead->title" sizes="(min-width: 1025px) 636px, 100vw" />
                                             </div>
                                         @else
                                             <div class="vf-media img-err"></div>
@@ -320,11 +304,7 @@
                                                 <a href="{{ route('articles.show', $item->slug) }}">
                                                     @if($item->image_url)
                                                         <div class="vf-media">
-                                                            <img src="{{ $item->image_url }}"
-                                                                 alt="{{ $item->title }}"
-                                                                 loading="lazy"
-                                                                 decoding="async"
-                                                                 referrerpolicy="no-referrer">
+                                                            <x-news-image :src="$item->image_url" :alt="$item->title" sizes="164px" />
                                                         </div>
                                                     @else
                                                         <div class="vf-media img-err"></div>
@@ -364,11 +344,7 @@
                                     <a href="{{ route('articles.show', $cLead->slug) }}">
                                         @if($cLead->image_url)
                                             <div class="vf-media">
-                                                <img src="{{ $cLead->image_url }}"
-                                                     alt="{{ $cLead->title }}"
-                                                     loading="lazy"
-                                                     decoding="async"
-                                                     referrerpolicy="no-referrer">
+                                                <x-news-image :src="$cLead->image_url" :alt="$cLead->title" sizes="(min-width: 1025px) 574px, (min-width: 641px) 100vw, 88px" />
                                             </div>
                                             @if($cLead->publisher_name)
                                                 <p class="vf-credit">{{ __('Ảnh: :publisher', ['publisher' => $cLead->publisher_name]) }}</p>
@@ -404,11 +380,7 @@
                                                 @unless($textOnly)
                                                     @if($item->image_url)
                                                         <div class="vf-media">
-                                                            <img src="{{ $item->image_url }}"
-                                                                 alt="{{ $item->title }}"
-                                                                 loading="lazy"
-                                                                 decoding="async"
-                                                                 referrerpolicy="no-referrer">
+                                                            <x-news-image :src="$item->image_url" :alt="$item->title" sizes="164px" />
                                                         </div>
                                                     @else
                                                         <div class="vf-media img-err"></div>
@@ -427,11 +399,7 @@
                                         <a href="{{ route('articles.show', $cLead->slug) }}">
                                             @if($cLead->image_url)
                                                 <div class="vf-media">
-                                                    <img src="{{ $cLead->image_url }}"
-                                                         alt="{{ $cLead->title }}"
-                                                         loading="lazy"
-                                                         decoding="async"
-                                                         referrerpolicy="no-referrer">
+                                                    <x-news-image :src="$cLead->image_url" :alt="$cLead->title" sizes="(min-width: 1025px) 632px, (min-width: 641px) 100vw, 88px" />
                                                 </div>
                                             @else
                                                 <div class="vf-media img-err"></div>
@@ -482,11 +450,7 @@
                                             <a href="{{ route('articles.show', $item->slug) }}">
                                                 @if($item->image_url)
                                                     <div class="vf-media">
-                                                        <img src="{{ $item->image_url }}"
-                                                             alt="{{ $item->title }}"
-                                                             loading="lazy"
-                                                             decoding="async"
-                                                             referrerpolicy="no-referrer">
+                                                        <x-news-image :src="$item->image_url" :alt="$item->title" sizes="(min-width: 1025px) 304px, (min-width: 641px) 50vw, 88px" />
                                                     </div>
                                                     @if($item->publisher_name)
                                                         <p class="vf-credit">{{ __('Ảnh: :publisher', ['publisher' => $item->publisher_name]) }}</p>
@@ -507,11 +471,7 @@
                                             <a href="{{ route('articles.show', $item->slug) }}">
                                                 @if($item->image_url)
                                                     <div class="vf-media">
-                                                        <img src="{{ $item->image_url }}"
-                                                             alt="{{ $item->title }}"
-                                                             loading="lazy"
-                                                             decoding="async"
-                                                             referrerpolicy="no-referrer">
+                                                        <x-news-image :src="$item->image_url" :alt="$item->title" sizes="(min-width: 1025px) 304px, (min-width: 641px) 50vw, 88px" />
                                                     </div>
                                                     @if($item->publisher_name)
                                                         <p class="vf-credit">{{ __('Ảnh: :publisher', ['publisher' => $item->publisher_name]) }}</p>
