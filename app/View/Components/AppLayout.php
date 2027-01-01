@@ -9,6 +9,9 @@ use Illuminate\View\View;
 
 class AppLayout extends Component
 {
+    /** @param  bool  $plain  Keep the normal look on this page even while a season is on, as for sad news. */
+    public function __construct(public bool $plain = false) {}
+
     /**
      * Get the view / contents that represents the component.
      */

@@ -1,9 +1,10 @@
 @php
-    $vfSeason = app(\App\Content\SiteSeason::class)->current();
+    $vfSeason = $plain ? null : app(\App\Content\SiteSeason::class)->current();
     $vfCover = $vfSeason !== null && request()->routeIs('home');
+    $vfInside = $vfSeason !== null && request()->routeIs('articles.show', 'study.read');
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"@if($vfSeason) data-season="{{ $vfSeason }}"@endif{{ $vfCover ? ' data-cover' : '' }}>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"@if($vfSeason) data-season="{{ $vfSeason }}"@endif{{ $vfCover ? ' data-cover' : '' }}{{ $vfInside ? ' data-inside' : '' }}>
 <head>
     {{-- Apply theme BEFORE any CSS loads to prevent FOUC (flash of dark on light pages, or vice versa) --}}
     <script>
@@ -271,7 +272,7 @@ $vfI18n = [
 @endphp
 <script>window.VF_I18N = {!! json_encode($vfI18n, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
 @vite(['resources/js/app.js'])
-@if($vfCover)
+@if($vfCover || $vfInside)
     @vite(['resources/js/tet.js'])
 @endif
 @stack('scripts')

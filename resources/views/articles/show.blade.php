@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout :plain="(bool) $article->season_off">
     <x-slot name="title">{{ $article->title }} — VietFeed</x-slot>
     <x-slot name="meta">
         <x-share-meta type="article" :title="$article->title" :url="\App\Support\ShareMeta::url('articles.show', $article->slug)"

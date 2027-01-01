@@ -99,6 +99,9 @@ to that admin only.
 - A season is a special printed issue of the same paper, not stickers on top of it. Trang chủ is the cover: lattice frame,
   couplets, goat seal, apricot branch. Every other page only takes the colours and the paper, and long text is read on
   plain paper. *Why: reading comes first.*
+- Articles and the study reader get a quiet version: an apricot branch in each side margin, whose buds open as the reader
+  gets further, and the goat seal at the foot of the text. Nothing is drawn behind the words.
+- Sad news keeps the normal look: "Không trang trí theo mùa ở bài này" when editing the article in admin.
 - Two inks beside the black: red is the drawing plate, ochre the flat colour plate, printed slightly out of register.
   While Tết is on they replace VietFeed red. Hoa mai stays bright yellow in the dark too.
 - Petals gather on the lines of the page while the reader rests, and a scroll sweeps them to both sides. They never lie on

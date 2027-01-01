@@ -77,7 +77,8 @@ function engrave(R, ink) {
 export function initBronzeDrum() {
     const main = document.querySelector('.vf-article-main');
     const wide = window.matchMedia('(min-width: 1200px)');
-    if (!main || !document.getElementById('vf-read')) return;
+    // At Tết the branches of tet/breeze.js stand in the margins instead.
+    if (!main || !document.getElementById('vf-read') || document.documentElement.dataset.season === 'tet') return;
 
     const root = document.documentElement;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');

@@ -1,7 +1,7 @@
-// The Tết issue of the front page. Loaded only while the season is on, and only there.
+// The Tết issue: the front page in full dress, articles and the study reader in a quiet one. Loaded only while the season is on.
 import { startBreeze } from './tet/breeze.js';
 import { startCover } from './tet/cover.js';
-import { startDecor } from './tet/decor.js';
+import { startDecor, startInside } from './tet/decor.js';
 import { preparePlates } from './tet/kit.js';
 
 // Measured once the type is there, or soon after without it and once more when it comes.
@@ -17,4 +17,8 @@ if (document.querySelector('.vf-front')) {
     startBreeze();
     // The page goes to press once a visit; the class is set in the head, before the first paint.
     setTimeout(() => document.documentElement.classList.remove('gp-press'), 1800);
+} else {
+    preparePlates();
+    startInside(whenReady);
+    startBreeze();
 }
