@@ -1,5 +1,9 @@
+@php
+    $vfSeason = app(\App\Content\SiteSeason::class)->current();
+    $vfCover = $vfSeason !== null && request()->routeIs('home');
+@endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"@if($vfSeason) data-season="{{ $vfSeason }}"@endif{{ $vfCover ? ' data-cover' : '' }}>
 <head>
     {{-- Apply theme BEFORE any CSS loads to prevent FOUC (flash of dark on light pages, or vice versa) --}}
     <script>
@@ -11,6 +15,12 @@
             } catch (e) {
                 document.documentElement.setAttribute('data-theme', 'dark');
             }
+            @if($vfCover)
+            try { // the cover is printed before the reader's eyes once a visit
+                if (!sessionStorage.getItem('vf-tet-in')) document.documentElement.classList.add('gp-press');
+                sessionStorage.setItem('vf-tet-in', '1');
+            } catch (e) {}
+            @endif
         })();
     </script>
 
@@ -43,6 +53,9 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
     @vite(['resources/css/app.css'])
+    @if($vfSeason)
+        @vite(['resources/css/tet.css'])
+    @endif
     @stack('styles')
 
     {{-- Hover/touch prefetch for plain pages. Article pages are excluded: opening one
@@ -253,10 +266,15 @@ $vfI18n = [
     'Bổ sung bài viết' => __('Bổ sung bài viết'),
     ':count bài viết' => __(':count bài viết'),
     'Chưa có dữ liệu.' => __('Chưa có dữ liệu.'),
+    'Xin chữ đầu xuân' => __('Xin chữ đầu xuân'),
+    'Xin chữ khác' => __('Xin chữ khác'),
 ];
 @endphp
 <script>window.VF_I18N = {!! json_encode($vfI18n, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
 @vite(['resources/js/app.js'])
+@if($vfCover)
+    @vite(['resources/js/tet.js'])
+@endif
 @stack('scripts')
 </body>
 </html>

@@ -83,3 +83,17 @@ look like a typical Vietnamese news portal.
   movement. *Check: stylelint bans `transition: all`.*
 - Show article images with `<x-news-image>`: it asks the publisher's own image server for a copy that fits the slot
   (`srcset`, `sizes`). Signed addresses (VnExpress, Dân trí, the Guardian) cannot be resized and stay as they are.
+
+## Seasons
+The owner approved the Tết issue on 2027-01-01. A super admin turns it on under "Giao diện mùa"; `?season=tet` shows it
+to that admin only.
+- A season is a special printed issue of the same paper, not stickers on top of it. Trang chủ is the cover: lattice frame,
+  couplets, goat seal, apricot branch. Every other page only takes the colours and the paper, and long text is read on
+  plain paper. *Why: reading comes first.*
+- Two inks beside the black: red is the drawing plate, ochre the flat colour plate, printed slightly out of register.
+  While Tết is on they replace VietFeed red. Hoa mai stays bright yellow in the dark too.
+- Petals gather on the lines of the page while the reader rests, and a scroll sweeps them to both sides. They never lie on
+  words. Reduced motion shows the same picture, still.
+- The goat seal gives one word a day ("xin chữ"): red paper, a brush, the seal pressed last.
+- A season may not slow the page: its files load only while it is on, the canvas sleeps when nothing moves, and the switch
+  between light and dark changes one attribute, with no page-wide fade.

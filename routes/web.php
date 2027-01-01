@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\FindController as AdminFind;
 use App\Http\Controllers\Admin\ProcessingController;
 use App\Http\Controllers\Admin\ReportController as AdminReport;
 use App\Http\Controllers\Admin\SanctionController as AdminSanction;
+use App\Http\Controllers\Admin\SeasonController as AdminSeason;
 use App\Http\Controllers\Admin\SourceController as AdminSource;
 use App\Http\Controllers\Admin\StoryBriefController;
 use App\Http\Controllers\Admin\UserController as AdminUser;
@@ -205,6 +206,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     AdminRoutes::resource('sanctions', AdminSanction::class, ['index', 'store', 'show', 'update']);
 
     Route::get('authorization/audit', AuthorizationAuditController::class)->middleware(AdminRoutes::middleware('authorization.audit'))->name('authorization.audit');
+
+    Route::get('season', [AdminSeason::class, 'index'])->middleware(AdminRoutes::middleware('season.index'))->name('season.index');
+    Route::put('season', [AdminSeason::class, 'update'])->middleware(AdminRoutes::middleware('season.update'))->name('season.update');
 
     Route::prefix('data')->name('data.')->group(function () {
         Route::get('/', [AdminData::class, 'index'])->middleware(AdminRoutes::middleware('data.index'))->name('index');

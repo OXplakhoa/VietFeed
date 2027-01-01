@@ -50,6 +50,13 @@
             </div>
         </div>
 
+        @if($vfCover ?? false)
+            <div class="gp gp-band" lang="vi">
+                <div class="gp-art" aria-hidden="true"></div>
+                <p class="gp-issue"><span>Giai phẩm Xuân <b>Đinh Mùi</b></span></p>
+            </div>
+        @endif
+
         @php $vfEdition = $currentEdition ?? \App\Content\Edition::VIET_NAM; @endphp
         <div class="vf-mast__folio">
             <span>{{ $vfFolio }}</span>

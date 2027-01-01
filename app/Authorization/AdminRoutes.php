@@ -23,7 +23,7 @@ final class AdminRoutes
         Permissions::USERS => ['users.index', 'users.edit', 'users.update', 'users.destroy', 'users.recover'],
         Permissions::DATA_EXPORT => ['data.index', 'data.export'],
         Permissions::DATA_BACKUP => ['data.backups.index', 'data.backups.store', 'data.backups.download', 'data.backups.destroy'],
-        Permissions::SUPER => ['authorization.audit'],
+        Permissions::SUPER => ['authorization.audit', 'season.index', 'season.update'],
     ];
 
     public static function ability(?string $routeName): ?string

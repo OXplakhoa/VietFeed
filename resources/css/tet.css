@@ -1,0 +1,188 @@
+/* The Tết issue (DESIGN.md › Seasons). Loaded only while the season is on.
+   data-season: palette and paper on every public page. data-cover: the full dress, front page only.
+   --gp-1 is the drawing plate, --gp-2 the flat colour plate, --gp-cut bare paper inside solid ink. */
+[data-season]{--gp-ease:cubic-bezier(.16,1,.3,1);--gp-reg:2.5px;--gp-tile:1024px}
+
+[data-season=tet][data-theme=light]{--gp-paper:url(../images/tet/paper-light.webp);--bg:#f4ead7;--surface:#fbf5e8;--surface-alt:#f8f0e0;--border:#dac8a9;--text:#23150f;--text-muted:#6d5946;--text-secondary:#5a4737;--accent:#b5231b;--accent-hover:#8f1711;--vf-paper-tint:#ecdec2;--vf-ink-soft:#49372b;--vf-line-strong:#c6ae86;--vf-tone:#e2d2b3;--vf-story-bg:#8f1b15;--vf-story-card:#7c1510;--vf-story-border:#b5534a;--vf-accent-on-dark:#ffd27a;--gp-1:#b5231b;--gp-2:#e9ae3a;--gp-cut:#fbeccb;--gp-solid:#a41a14;--gp-foot:#3a100c}
+[data-season=tet][data-theme=dark]{--gp-paper:url(../images/tet/paper-dark.webp);--bg:#1a1210;--surface:#241916;--surface-alt:#2b1e1a;--border:#3f2d27;--text:#f4e7d3;--text-muted:#b19c88;--text-secondary:#cdbba6;--accent:#f0604c;--accent-hover:#ff7a66;--vf-paper-tint:#221714;--vf-ink-soft:#d3c2ad;--vf-line-strong:#523a31;--vf-tone:#2e211c;--vf-story-bg:#4e120e;--vf-story-card:#3f0e0b;--vf-story-border:#7d3029;--vf-accent-on-dark:#ffcb70;--gp-1:#e2523f;--gp-2:#dba42a;--gp-cut:#fbe6c2;--gp-solid:#a3231b;--gp-foot:#120b09}
+
+/* paper stock */
+[data-season] body{background-color:var(--bg);background-image:var(--gp-paper);background-size:var(--gp-tile);position:relative}
+[data-season] body:has(.vf-article-main,.hoc-spread){background-image:none} /* long text is read on plain paper */
+[data-season] body:not(:has(.vf-article-main,.hoc-spread)) .vf-mast{background:none}
+[data-season] .vf-media{border-radius:0}[data-season] .vf-media:after{border-radius:0}
+
+/* plates */
+.gp{pointer-events:none}.gp-frame,.gp-strip,.gp-doi,.gp-art{isolation:isolate}
+.gp-plate{display:block;position:absolute;left:0;top:0;overflow:visible}
+.gp-one{color:var(--gp-1)}
+.gp-two{color:var(--gp-2);translate:var(--gp-reg) calc(var(--gp-reg)*.6)}
+
+/* nameplate */
+[data-cover] .vf-mast__wordmark{position:relative;z-index:1;isolation:auto}
+[data-cover] .vf-mast__wordmark:before{content:"VietFeed";position:absolute;z-index:-1;left:0;top:0;padding:inherit;color:var(--gp-2);translate:.036em .036em}
+.gp-band{position:relative;height:46px;margin-top:8px}
+.gp-art{position:absolute;inset:0}
+.gp-issue{position:relative;margin:0;height:100%;display:flex;align-items:center;justify-content:center;font:italic 600 27px/1 var(--vf-serif);letter-spacing:-.01em;color:var(--text)}
+.gp-issue span{white-space:nowrap;padding-bottom:.12em}.gp-issue b{font-weight:600;color:var(--accent)}
+@media (width<=640px){.gp-issue{font-size:21px}.gp-band{height:38px;margin-top:4px}}
+
+/* printed rules */
+[data-season] .vf-morning-band,[data-season] .vf-story-band,[data-season] footer.vf-footer{position:relative;border-top:0;border-bottom:0}
+[data-season] .vf-morning-band{background-color:color-mix(in srgb,var(--vf-paper-tint) 82%,transparent)}
+[data-season] .vf-morning-band:before,[data-season] .vf-morning-band:after,[data-season] footer.vf-footer:before{content:"";position:absolute;left:0;right:0;top:9px;height:var(--gp-rule-h);background:var(--gp-rule) 0 0/var(--gp-rule-w) var(--gp-rule-h) round no-repeat}
+[data-season] .vf-morning-band:after{top:auto;bottom:9px}
+[data-season] footer.vf-footer:before{background-image:var(--gp-rule-cut);opacity:.75}
+[data-season] footer.vf-footer{background:var(--gp-foot)}
+[data-season] .vf-morning-band{padding-top:52px;padding-bottom:52px}
+
+/* ---- Tết: a closed cover, framed, with the couplet hung either side of the lead ---- */
+.gp-frame{position:absolute;z-index:0}
+.gp-strip{position:absolute;left:0;width:100vw;height:28px;overflow:clip}
+[data-cover] .vf-mast{padding-top:40px}
+.gp-doi{position:absolute;z-index:0}[data-cover] .vf-lead .vf-media{z-index:1}
+.gp-doi .gp-two{translate:4px 4px}[data-theme=light] .gp-doi .gp-two{color:#f6c862}
+.gp-doi__red{inset:0;background:var(--gp-solid);color:var(--gp-cut)}
+.gp-doi__red .gp-cut{color:var(--gp-cut)}
+.gp-doi p{position:absolute;margin:0;display:flex;align-items:center;justify-content:space-evenly;font:700 22px/1.05 var(--vf-serif);color:var(--gp-cut)}
+[data-cover] .vf-lead{position:relative}
+[data-cover] .vf-lead .vf-media{margin:48px 0 52px}
+[data-cover] .vf-front{padding-bottom:26px}
+@media (width<=640px){.gp-doi p{font-size:20px;letter-spacing:-.02em;justify-content:center;gap:.24em}[data-cover] .vf-morning-band{margin-top:56px}}
+@media (width>640px){.gp-doi p{flex-direction:column}[data-cover] .vf-lead .vf-media{margin:0 104px}[data-cover] .vf-lead .vf-credit{margin-right:104px}}
+@media (width>=1200px){
+[data-cover] .vf-mast{padding-top:66px}
+[data-cover] .vf-mast__wordmark{font-size:6.6rem}
+[data-cover] .vf-front:not(.vf-front--single){grid-template-columns:264px minmax(0,1fr) 264px;grid-template-rows:auto auto 1fr;gap:0 32px;padding:26px 0 48px}
+[data-cover] .vf-side{display:contents}
+[data-cover] .vf-lead{grid-area:1/2/-1/3}
+[data-cover] .vf-lead .vf-media{aspect-ratio:auto;height:332px}
+[data-cover] .vf-lead h2{text-align:center;font-size:44px}
+[data-cover] .vf-lead__dek{text-align:center;margin-inline:auto}
+[data-cover] .vf-side>h2{grid-area:1/1;margin:0;font-size:22px}
+[data-cover] .vf-side-lead{grid-area:1/1/3/2;margin-top:40px}
+[data-cover] .vf-side .vf-si{display:block;border-bottom:0;border-top:1px solid var(--border);padding:16px 0 18px}
+[data-cover] .vf-side .vf-si .vf-media{width:100%;aspect-ratio:16/9;margin-top:10px}
+[data-cover] .vf-side .vf-si:nth-of-type(2){grid-area:3/1}
+[data-cover] .vf-side .vf-si:nth-of-type(3){grid-area:1/3;border-top:0;padding-top:0}
+[data-cover] .vf-side .vf-si:nth-of-type(4){grid-area:2/3}
+[data-cover] .vf-side .vf-si:nth-of-type(5){grid-area:3/3}
+[data-cover] .vf-side-lead{border-bottom:0}
+}
+
+/* ---- going to press: flat colour, then the drawing, then the key ---- */
+@keyframes gp-two{from{opacity:0;transform:translate(26px,-16px) rotate(.5deg) scale(1.012)}35%{opacity:1}to{opacity:1;transform:none}}
+@keyframes gp-one{from{opacity:0;transform:translate(-20px,13px) rotate(-.35deg) scale(1.01)}35%{opacity:1}to{opacity:1;transform:none}}
+@keyframes gp-key{from{opacity:0;transform:translateY(-10px) scale(1.012)}30%{opacity:1}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference){
+.gp-press .gp-two,.gp-press .vf-mast__wordmark:before{animation:gp-two .5s var(--gp-ease) backwards}
+.gp-press .gp-one{animation:gp-one .5s var(--gp-ease) .1s backwards}
+.gp-press .gp-issue{animation:gp-key .45s var(--gp-ease) .24s backwards}
+.gp-press .gp-cut{animation:none}
+.gp-press .gp-one,.gp-press .gp-two{will-change:transform,opacity}
+}
+
+/* on the red page, quiet text and lines are tints of the red, never grey */
+[data-season=tet] .vf-story__sub,[data-season=tet] .vf-brief p{color:#f3cfb4}
+[data-season=tet] .vf-tl__step,[data-season=tet] .vf-tl__pub{color:#f6d8bd}
+[data-season=tet] .vf-tl:before{background:#c9695a}[data-season=tet] .vf-tl li{border-bottom-color:#b0463b}
+[data-season=tet] ::selection{background:var(--gp-2);color:#23150f}
+
+/* the lattice of the frame: one small picture, repeated a whole number of times */
+.gp-luoi{position:absolute;background:var(--gp-luoi) 0 0/auto 100% round}
+.gp-luoi.is-doc{background:var(--gp-luoi-doc) 0 0/100% auto round}
+
+/* ═══ Below and beside the cover ═══ */
+.tt{pointer-events:none}.tt svg{display:block;overflow:visible}
+
+/* couplets in the margins; breeze.js swings them from the rod */
+.tt-ben{position:absolute;left:0;top:0;z-index:-1}
+.tt-ben>div{position:absolute}
+.tt-lien{color:var(--gp-1);transform-origin:50% 0;will-change:transform;outline:1px solid transparent}
+.tt-lien svg{position:absolute;left:0;top:0}
+.tt-lien .tt-cat{position:static;overflow:hidden}
+.tt-lien .tt-lien__nen{color:var(--gp-2);opacity:.3;translate:3px 3px}
+.tt-lien__truc{position:absolute;left:-5px;right:-5px;height:7px;background:var(--gp-1);border-radius:1px}
+.tt-lien p{position:absolute;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font:700 28px/1 var(--vf-serif);color:var(--accent)}
+.tt-lien.is-nho p{font-size:20px;letter-spacing:-.045em;gap:10px}
+.tt-lien.is-nho .tt-lien__truc{left:-3px;right:-3px;height:5px}
+
+/* section labels: the sizes are here so nothing moves when tet.js prints the red tab; only then does the title turn to paper */
+[data-cover] .vf-sh{position:relative;align-items:center;min-height:50px;padding-bottom:0;border-bottom:1.5px solid var(--gp-1)}
+[data-cover] .vf-sh h2{position:relative;z-index:0;padding:7px 26px 9px;font-size:23px;line-height:1.15}
+[data-cover] .vf-sh h2:has(.tt-o){color:var(--gp-cut)}
+.tt-o{position:absolute;inset:0;z-index:-1;color:var(--gp-solid)}.tt-o svg{position:absolute;left:0;top:0}
+@media (width<=640px){[data-cover] .vf-sh{min-height:44px}[data-cover] .vf-sh h2{white-space:nowrap}}
+
+/* corners of the feature card */
+[data-cover] .vf-feature-wrap{position:relative}
+.tt-goc{position:absolute;inset:0;color:var(--gp-1)}.tt-goc svg{position:absolute}
+@media (width<=640px){.tt-goc{display:none}}
+
+/* closing greeting */
+.tt-ket{padding:28px 0 56px;text-align:center;color:var(--gp-1)}
+.tt-ket__hang{display:flex;align-items:center;justify-content:center;gap:26px}
+.tt-ket p{margin:0;font:italic 600 30px/1.2 var(--vf-serif);white-space:nowrap;color:var(--text)}
+@media (width<=640px){.tt-ket__hang{gap:12px}.tt-ket__canh{display:none}.tt-ket p{font-size:25px}}
+[data-cover] footer.vf-footer{margin-top:0}
+
+/* the goat's seal gives a word */
+[data-cover] .vf-mast__row{position:relative}
+.tt-an{position:absolute;rotate:-3deg}
+.tt-an__nut{all:unset;display:block;position:relative;cursor:pointer;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .16s var(--gp-ease)}
+.tt-an__nut:after{content:"";position:absolute;inset:-6px}
+.tt-an__nut:active{transform:scale(.94)}
+.tt-an__nut:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+@media (hover:hover) and (pointer:fine){.tt-an__nut:hover{transform:scale(1.04)}.tt-an__nut:active{transform:scale(.94)}}
+@media (prefers-reduced-motion:reduce){.tt-an__nut,.tt-an__nut:hover,.tt-an__nut:active{transform:none}}
+
+/* ═══ The breeze: one sheet of air over the page, drawn by breeze.js ═══ */
+.gio{position:absolute;left:0;top:0;z-index:900;display:block;pointer-events:none;user-select:none;contain:strict;opacity:0;transition:opacity .45s ease-out}
+.gio.is-san{opacity:1}
+@media (prefers-reduced-motion:reduce){.gio{transition:none}}
+@media print{.gio{display:none}}
+
+/* Xin chữ: a sheet is laid down from the seal, the word is written on it, the seal is pressed last.
+   Only transform and opacity move here; the writing has its own small canvas. */
+.xc{position:absolute;z-index:950;visibility:hidden;opacity:0;perspective:900px;transition:opacity .16s ease-out,visibility .16s}
+.xc.is-mo{visibility:visible;opacity:1;pointer-events:auto}
+.xc-khung{position:relative;width:100%;height:100%;transform-origin:var(--ox,50%) 0;transform:translateY(-10px) rotateX(-38deg) scale(.96);transition:transform .16s ease-out;will-change:transform}
+.xc.is-mo .xc-khung{transform:none;transition:transform .46s cubic-bezier(.2,.9,.25,1)}
+.xc.is-yen,.xc.is-yen .xc-khung{transition:none}
+.xc-to{position:absolute;inset:0;will-change:transform,opacity}
+.xc-giay{position:relative;height:100%}
+.xc .xc-nen{display:block;overflow:visible;filter:drop-shadow(0 9px 13px rgb(60 16 8/.26))}
+.xc-muc{position:absolute;left:0;top:0;pointer-events:none}
+.xc-loi{position:absolute;margin:0;text-align:center;text-wrap:balance}
+.xc-loi{font:italic 500 17px/1.4 var(--vf-serif)}
+.xc-an{position:absolute;width:38px;height:38px;rotate:-4deg}.xc-an svg{width:100%;height:100%;overflow:visible}
+.xc-khac{all:unset;position:absolute;display:flex;align-items:center;gap:8px;min-height:40px;white-space:nowrap;font:600 14px/1 var(--vf-sans);color:#ffe9bd;cursor:pointer;touch-action:manipulation;transition:transform .16s var(--gp-ease),color .16s}
+.xc-khac:before{content:"";position:absolute;inset:-2px -8px}
+.xc .xc-khac svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s var(--gp-ease)}
+.xc-khac[hidden]{display:none}.xc-khac:active{transform:scale(.96)}.xc-khac:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media (hover:hover) and (pointer:fine){.xc-khac:hover{color:#fff}.xc-khac:hover svg{transform:rotate(60deg)}}
+
+/* giấy điều: a small pile of sheets, so there is always another one underneath */
+.xc-khung:before,.xc-khung:after{content:"";position:absolute;inset:4px;background:#a92217;box-shadow:0 4px 10px rgb(60 16 8/.2)}
+.xc-khung:before{rotate:2.4deg}.xc-khung:after{rotate:-1.6deg;background:#b4261a}
+.xc-to{z-index:1}
+.xc-loi{left:28px;right:28px;top:190px;color:#ffe9bd}
+.xc-an{right:26px;bottom:24px}.xc-khac{left:28px;bottom:23px}
+.xc-an{--gp-solid:#fbeccb;--gp-cut:#b5231b}
+
+
+/* what waits until the word is finished */
+.is-viet .xc-loi,.is-viet .xc-an,.is-viet .xc-khac{opacity:0}
+.is-viet .xc-khac{visibility:hidden}
+.is-xong .xc-loi{animation:xc-loi .42s cubic-bezier(.2,.8,.3,1) both}
+.is-xong .xc-an{animation:xc-dong .26s cubic-bezier(.35,0,.25,1) .3s both}
+.is-xong .xc-giay{animation:xc-nhun .3s ease-out .46s}
+.is-xong .xc-khac{visibility:visible;animation:xc-mo .28s ease-out .62s both}
+/* the sheet on top is taken away to the side */
+.xc-to.is-di{z-index:2;pointer-events:none;animation:xc-di .42s cubic-bezier(.4,0,.6,1) both}
+@keyframes xc-loi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes xc-mo{from{opacity:0}to{opacity:1}}
+@keyframes xc-dong{from{opacity:0;transform:scale(1.5)}45%{opacity:1}to{opacity:1;transform:none}}
+@keyframes xc-nhun{0%{transform:none}35%{transform:scale(.988)}to{transform:none}}
+@keyframes xc-di{to{opacity:0;transform:translate(74px,-22px) rotate(9deg)}}
+@media (prefers-reduced-motion:reduce){.xc .xc-khung,.xc.is-mo .xc-khung,.xc-khac:active{transform:none;transition:none}}
