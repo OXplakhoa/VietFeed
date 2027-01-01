@@ -673,11 +673,11 @@ function initLiveSearch() {
 function showSearchSkeleton(container) {
     container.style.display = 'block';
     container.innerHTML = Array(4).fill(`
-        <div class="skeleton-search-item">
-            <div class="sk-thumb skeleton"></div>
-            <div class="sk-stack">
-                <div class="skeleton skeleton-text" style="width:80%"></div>
-                <div class="skeleton skeleton-text sm" style="width:45%"></div>
+        <div class="live-search-item" aria-hidden="true">
+            <div class="ls-placeholder skeleton"></div>
+            <div class="ls-text">
+                <div class="ls-title"><i class="sk-line skeleton"></i><i class="sk-line skeleton d-sm-none" style="width:60%"></i></div>
+                <div class="ls-meta"><i class="sk-line skeleton" style="width:45%"></i></div>
             </div>
         </div>`).join('');
 }
@@ -838,17 +838,16 @@ function appendSkeletons(grid, count) {
     return Array.from({ length: count }, () => {
         const el = document.createElement('div');
         el.className = 'col-sm-6 col-lg-4 mb-1';
+        // The real card's own classes, so the placeholder is always the size of what replaces it.
         el.innerHTML = `
-            <div class="skeleton-card h-100 d-flex flex-column" aria-hidden="true">
-                <div class="sk-img skeleton"></div>
-                <div class="sk-body d-flex flex-column flex-grow-1">
-                    <div class="sk-line skeleton mb-2" style="width:28%;height:10px"></div>
-                    <div class="sk-line sk-w100 skeleton mb-2"></div>
-                    <div class="sk-line sk-w80 skeleton mb-3"></div>
-                    <div class="d-flex align-items-center gap-2 mt-auto">
-                        <div class="sk-line sk-w55 skeleton mb-0" style="height:10px"></div>
-                        <div class="skeleton ms-auto" style="width:46px;height:26px;border-radius:999px"></div>
-                        <div class="skeleton" style="width:28px;height:28px;border-radius:6px"></div>
+            <div class="article-card vf-card is-loading" aria-hidden="true">
+                <div class="article-card-media-link"><div class="article-card-img skeleton"></div></div>
+                <div class="article-card-body">
+                    <span class="article-card-cat"><i class="sk-line skeleton" style="width:72px"></i></span>
+                    <div class="article-card-title"><i class="sk-line skeleton"></i><i class="sk-line skeleton"></i><i class="sk-line skeleton" style="width:55%"></i></div>
+                    <div class="article-card-meta">
+                        <div class="article-card-byline"><i class="sk-line skeleton" style="width:70%"></i></div>
+                        <div class="article-card-actions"><span class="boost-btn"><i class="bi bi-lightning-charge"></i><span class="boost-count">0</span></span><span class="bookmark-btn"><i class="bi bi-bookmark"></i></span></div>
                     </div>
                 </div>
             </div>`;
