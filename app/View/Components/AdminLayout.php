@@ -31,6 +31,7 @@ class AdminLayout extends Component
             ['users', 'Tài khoản', ['admin.users.index'], 'admin.users.*', null, 4],
             ['processing', 'Tiến trình', ['admin.processing.index'], 'admin.processing.*', 'processing', null],
             ['data', 'Dữ liệu', ['admin.data.index', 'admin.data.backups.index'], 'admin.data.*', null, null],
+            ['season', 'Giao diện mùa', ['admin.season.index'], 'admin.season.*', null, null],
             ['log', 'Nhật ký phân quyền', ['admin.authorization.audit'], 'admin.authorization.*', null, null],
         ],
     ];
