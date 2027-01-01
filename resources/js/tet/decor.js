@@ -1,3 +1,4 @@
+import { strip } from './cover.js';
 import { goat } from './goat.js';
 import { at, fill, lattice, line, maiFlat, maiLine, n, rng } from './kit.js';
 import { word } from './word.js';
@@ -104,6 +105,11 @@ function seal() {
     const e = add(row, 'tt-an');
     e.style.cssText = `left:${n(before ? b.left - a.left - s - (small ? 8 : 14) : b.right - a.left + 16)}px;top:${n(b.bottom - a.top - s - (small ? 2 : 14))}px;width:${s}px;height:${s}px`;
 
+    e.innerHTML = stamp(s);
+    word.mount(e);
+}
+
+function stamp(s) {
     const q = rng(9);
     const steps = 14;
     let edge = ''; // a stamped edge is never quite straight
@@ -120,8 +126,39 @@ function seal() {
         const r = n(.3 + q() * q() * 1.5);
         bare += `M${n(x - r)} ${n(y)}a${r} ${r} 0 1 0 ${n(2 * r)} 0a${r} ${r} 0 1 0 ${n(-2 * r)} 0`;
     }
-    e.innerHTML = `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><path d="${edge}Z" fill="var(--gp-solid)"/><rect x="6" y="6" width="88" height="88" fill="none" stroke="var(--gp-cut)" stroke-width="2.4"/><g transform="translate(9 11) scale(.408)" style="color:var(--gp-cut);--cat:var(--gp-solid)">${goat}</g><g fill="var(--gp-cut)" opacity=".55"><path d="${bare}"/></g></svg>`;
-    word.mount(e);
+    return `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><path d="${edge}Z" fill="var(--gp-solid)"/><rect x="6" y="6" width="88" height="88" fill="none" stroke="var(--gp-cut)" stroke-width="2.4"/><g transform="translate(9 11) scale(.408)" style="color:var(--gp-cut);--cat:var(--gp-solid)">${goat}</g><g fill="var(--gp-cut)" opacity=".55"><path d="${bare}"/></g></svg>`;
+}
+
+/* ---------- inside pages: a strip of lattice on top, the seal where the text ends ---------- */
+// A print is signed at its foot: a reader who gets there finds the goat's seal, and a word in it.
+function colophon() {
+    const text = $('.vf-article-main .vf-article-body');
+    if (!text) return;
+    const row = add(text.parentNode, 'tt-trien', text.nextSibling);
+    row.removeAttribute('aria-hidden');
+    const rule = `<svg width="120" height="12" viewBox="0 0 120 12" aria-hidden="true">${fill('M0 6L82 4.4L108 6L82 7.6Z')}${line('M34 1.6H104M34 10.4H104', .6)}</svg>`;
+    row.innerHTML = `${rule}<div class="tt tt-an">${stamp(54)}</div>${rule}`;
+    word.mount(row.querySelector('.tt-an'));
+}
+
+
+export function startInside(whenReady) {
+    const mast = $('.vf-mast');
+    let drawn = '';
+    const draw = () => {
+        const key = [root.clientWidth, $('.vf-mast__wordmark').offsetWidth].join();
+        if (key === drawn) return;
+        drawn = key;
+        word.unmount();
+        nodes.forEach((e) => e.remove());
+        nodes = [];
+        const e = add(document.body, 'gp-strip');
+        e.style.top = 0;
+        e.innerHTML = strip(root.clientWidth);
+        colophon();
+    };
+    whenReady(draw);
+    new ResizeObserver(() => requestAnimationFrame(draw)).observe(mast);
 }
 
 /* ---------- putting it together ---------- */

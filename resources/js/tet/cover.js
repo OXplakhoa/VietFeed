@@ -44,6 +44,9 @@ function couplet(text, w, h) {
   return `${svg(w, h, `<rect width="${n(w)}" height="${n(h)}" fill="currentColor"/>`, 'gp-two')}<div class="gp-plate gp-one gp-doi__red">${svg(w, h, `<g opacity=".5">${fill(salt)}</g>${cut}`, 'gp-cut')}<p style="${tall ? `inset:${n(S * .78)}px 0 ${n(S * .8)}px` : 'inset:0 10px'}">${words.map((x) => `<span>${x}</span>`).join(' ')}</p></div>`;
 }
 
+/** A strip of lattice as wide as the page. */
+export const strip = (W) => svg(W, 28, `<path fill="currentColor" opacity=".55" d="M0 2H${W}V26H0Z"/>`, 'gp-two') + svg(W, 28, at(0, 4, lattice(W, 20)[0]) + line(`M0 1H${W}M0 27H${W}`, 1.8), 'gp-one');
+
 /** The closed cover: lattice frame, swelled rules beside the issue line, and the couplet hung either side of the lead photo. */
 export function startCover(whenReady) {
     const mast = document.getElementById('vf-mast');
@@ -84,9 +87,9 @@ export function startCover(whenReady) {
             frameEl.style.cssText = `left:${x}px;top:${y}px`;
             frameEl.innerHTML = frame(W - 2 * x, bottom - y + 8, 26);
         } else { // no room for a frame: one strip of lattice above the cover, one below
-            const strip = (top) => `<div class="gp-strip" style="top:${n(top)}px">${svg(W, 28, `<path fill="currentColor" opacity=".55" d="M0 2H${W}V26H0Z"/>`, 'gp-two')}${svg(W, 28, at(0, 4, lattice(W, 20)[0]) + line(`M0 1H${W}M0 27H${W}`, 1.8), 'gp-one')}</div>`;
+            const at = (top) => `<div class="gp-strip" style="top:${n(top)}px">${strip(W)}</div>`;
             frameEl.style.cssText = 'left:0;top:0';
-            frameEl.innerHTML = strip(0) + strip(bottom + 4);
+            frameEl.innerHTML = at(0) + at(bottom + 4);
         }
 
         const L = lead.getBoundingClientRect();

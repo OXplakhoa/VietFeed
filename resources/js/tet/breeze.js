@@ -538,7 +538,27 @@ function readLedges(W, frame, frameBox) {
     return ledges.sort((a, b) => a.y - b.y);
 }
 
+// An article has no front to dress. Wide: a branch in each margin, fixed to the window. Narrow: one sprig over the masthead.
+function readInside(text) {
+    const W = root.clientWidth, vh = innerHeight, all = { W, frame: null, words: () => false, ledges: [], inside: true };
+    const main = document.querySelector('.vf-article-main'), side = document.querySelector('.vf-article-side');
+    if (!main || W < 1200) {
+        const keep = [...document.querySelectorAll('.vf-mast button,.vf-mast a,.vf-ticker,.tt-an')].filter((el) => el.offsetWidth).map(pageBox);
+        const free = (x0, y0, x1, y1) => !keep.some((t) => t.x < x1 && t.x + t.w > x0 && t.y < y1 && t.y + t.h > y0);
+        return { ...all, H: 240, free, site: [W, keep.map((t) => [t.x, t.y])].flat(3).map(Math.round).join() };
+    }
+    const m = pageBox(main), b = pageBox(text);
+    const list = side && side.offsetWidth ? [...side.children].reduce((low, el) => Math.max(low, el.offsetHeight), 0) + m.y : 0;
+    const beside = { l: m.x - 26, r: m.x + m.w + 26, list, sky: Math.max(m.y, pageBox(document.querySelector('.vf-mast')).h) + 44 };
+    return {
+        ...all, H: vh, beside, text: b, free: () => true,
+        site: [W, vh, beside.l, beside.r, list, beside.sky].map(Math.round).join(),
+    };
+}
+
 function readPage() {
+    const text = document.querySelector('.vf-article-body,.hoc-spread');
+    if (!document.querySelector('.vf-front') && text) return readInside(text);
     const W = root.clientWidth, taken = readWords();
     document.querySelectorAll(KEEP_CLEAR).forEach((el) => {
         if (!el.closest('.vf-sections') && el.offsetWidth) taken.push(pageBox(el));
@@ -687,7 +707,8 @@ function dress(t, ids, k, thick) {
     const flower = (j, at, ang, big) => {
         const s = k * big * ran(.88, 1.12);
         rnd(); // not used, but it keeps its place in the order of the draws
-        const q = rnd();
+        const q = rnd(), first = t.prints.length;
+        if (t.blooms && q < .74) addPrint(t, j, at, pick(CELLS.bud), 12 * s, ang, 'bud', { give: .4 });
         if (q < .56) {
             const size = 17.5 * s;
             addPrint(t, j, at, pick(CELLS.open), size, ran(0, TAU), 'mai', {
@@ -696,6 +717,10 @@ function dress(t, ids, k, thick) {
         } else if (q < .74) addPrint(t, j, at, pick(CELLS.side), 17 * s, ang, 'mai', { give: .55, open: true });
         else if (q < .86) addPrint(t, j, at, pick(CELLS.half), 15 * s, ang, 'mai', { give: .5 });
         else addPrint(t, j, at, pick(CELLS.bud), 11 * s, ang, 'bud', { give: .4 });
+        if (!t.blooms || q >= .74) return;
+        const bud = t.prints[first], bloom = t.prints[first + 1];
+        bud.into = bloom; // the bud this flower comes out of
+        Object.assign(bloom, { when: rnd(), bl: 0 });
     };
     ids.forEach((id, i) => {
         const j = t.joints[id], s = rnd() < .5 ? 1 : -1, a = j.abs0 + Math.PI / 2;
@@ -857,7 +882,7 @@ function prune(t, page) {
 
 // One branch over the masthead and, where the margin is wide enough, one hanging down the right side.
 function plant(page) {
-    const trees = [], { W, frame } = page, t = newTree();
+    const trees = [], { W, frame, beside } = page, t = newTree();
     const put = (tree, zone) => {
         tree.zone = zone;
         stillTree(tree);
@@ -866,6 +891,29 @@ function plant(page) {
         trees.push(tree);
     };
     seed = 2027;
+    if (beside) {
+        // Left, a tree that stands below the window and grows up beside the text; right, a branch that leans in under the list.
+        const { l, r, list, sky } = beside, vh = page.H, m = W - r;
+        const grow = (pts, k, r0, r1, density, zone) => {
+            const b = newTree();
+            b.blooms = true;
+            blossomLimb(b, pts, k, r0, r1, density);
+            put(b, zone);
+        };
+        const left = [-999, l - 14], right = [r + 14, W + 999];
+        if (l > 120) {
+            const k = clamp(l / 470, .6, 1.12), crown = Math.max(.27, sky / vh);
+            const at = (x, y) => [l * x, vh * (1 - (1 - y) * (1 - crown) / .73)];
+            grow([at(-.06, 1.05), at(.13, .9), at(.1, .77), at(.27, .66), at(.23, .54), at(.43, .44), at(.41, .34), at(.56, .27)], k, 12 * k, 2, 1, left);
+            grow([at(-.08, .93), at(.2, .87), at(.38, .9), at(.56, .83), at(.74, .86)], k * .94, 6 * k, 1.8, 1, left);
+        }
+        const y = Math.max(vh * .63, list + 118 * clamp(m / 470, .6, 1.12));
+        if (m > 120 && y < vh - 90) {
+            const k = clamp(m / 470, .6, 1.12), at = (x, dy) => [W - m * x, y + dy * k];
+            grow([at(-.06, -34), at(.14, 6), at(.27, -8), at(.44, 44), at(.58, 36), at(.76, 84)], k, 9 * k, 2, 1, right);
+        }
+        return trees;
+    }
     if (frame) {
         const X = frame.r, Y = frame.y, m = W - X, k = clamp(W / 1700, .84, 1.12);
         blossomLimb(t, [
@@ -957,8 +1005,10 @@ function begin() {
     const air = makeAir(), listening = new AbortController();
     let G = {}, block = null, inks = null, dark = false, ready = false, renew = false;
     let page = null, trees = [], petals = [];
+    let progress = 0;
     let W = 0, H = 0, vh = 0, top = 0, pad = 0, dpr = 1, fine = 2, time = 0, sy = scrollY;
     const small = () => W < 640;
+    const still = () => calm.matches || (page?.inside && root.getAttribute('data-read-motion') === 'off');
     // `value` turns true when the page moves and false once it has been quiet a moment.
     const scrolling = { value: false, y: scrollY, at: 0, timer: 0 };
 
@@ -1061,7 +1111,7 @@ function begin() {
             () => { size(); trees = plant(page); },
             scatter,
             hang,
-            () => { anchor(); draw(); },
+            () => { if (still()) openUp(0); anchor(); draw(); },
         ];
         for (const job of jobs) {
             job();
@@ -1073,9 +1123,9 @@ function begin() {
             draw();
         }
         canvas.classList.add('is-san');
-        if (calm.matches) return;
+        if (still()) return;
         await pause(260);
-        if (sy < vh) { // the first breeze, from the branch across the page
+        if (sy < vh && !page.beside) { // the first breeze, from the branch across the page
             air.all(-.26, .04, 1);
             shedWait = .3;
         }
@@ -1085,7 +1135,13 @@ function begin() {
     function size() {
         W = page.W;
         vh = innerHeight;
-        pad = Math.round(vh * (small() ? .34 : .2));
+        pad = page.inside ? 0 : Math.round(vh * (small() ? .34 : .2));
+        canvas.classList.toggle('is-ben', !!page.beside);
+        if (page.beside) {
+            sy = 0;
+            canvas.style.setProperty('--tt-l', `${Math.round(page.beside.l)}px`);
+            canvas.style.setProperty('--tt-r', `${Math.round(page.beside.r)}px`);
+        } else sy = scrollY;
         H = Math.min(page.H, vh + pad * 2);
         dpr = Math.min(fine, 1.5, devicePixelRatio || 1, Math.sqrt(5e6 / (W * H)));
         const w = Math.round(W * dpr), h = Math.round(H * dpr);
@@ -1174,7 +1230,7 @@ function begin() {
     let shedWait = 0, driftWait = 0, fillWait = 0, lull = 0, rush = 0, rushY = 1;
 
     function shed(t) { // one petal leaves an open flower of this branch
-        const open = t.prints.filter((q) => q.open && q.y > sy - 20 && q.y < sy + vh * .9 && q.x > 0 && q.x < W);
+        const open = t.prints.filter((q) => q.open && (q.bl ?? 1) === 1 && q.y > sy - 20 && q.y < sy + vh * .9 && q.x > 0 && q.x < W);
         if (!open.length || petals.length > 700) return false;
         const q = pick(open), p = makePetal(small()), [wx, wy] = air.at(q.x, q.y - sy);
         petals.push(Object.assign(p, { x: q.x, y: q.y, z: 10, vx: wx * 200, vy: 12 + wy * 60 }));
@@ -1185,7 +1241,7 @@ function begin() {
         petals.push(Object.assign(p, { x: W * ran(.12, 1), y: sy - 16, z: 26, vx: air.gx * 160, vy: 50 }));
     }
     function driftWhileScrolling() {
-        if (!scrolling.value || driftWait > 0 || Math.abs(air.gy) <= .12) return;
+        if (page.inside || !scrolling.value || driftWait > 0 || Math.abs(air.gy) <= .12) return;
         driftWait = ran(.5, .9);
         const lines = page.ledges.filter((l) => l.y > sy && l.y < sy + vh);
         const lying = lines.reduce((n, l) => n + l.rest.length, 0), enough = lines.reduce((n, l) => n + quota(l), 0) * 1.15;
@@ -1195,6 +1251,7 @@ function begin() {
     }
     // Left alone, the page slowly fills: a petal sets out for a line that still has room.
     function gather(dt) { // true while there is still something to fall
+        if (page.inside) return false;
         const rested = (performance.now() - scrolling.at) / 1000;
         if (rested < .7) return true;
         fillWait -= dt;
@@ -1295,6 +1352,7 @@ function begin() {
         if (!windy || air.gx * air.gx + air.gy * air.gy < .02) busy = gather(dt) || busy;
         lull = windy ? 0 : lull + dt;
         busy = stepTrees(dt, windy) || busy;
+        busy = openUp(dt) || busy;
         driftWhileScrolling();
         return stepPetals(dt, windy) || busy;
     }
@@ -1312,9 +1370,28 @@ function begin() {
             if (!windy && !t.live) continue;
             t.live = moveTree(t, dt, air, sy, time) > .006;
             busy = busy || t.live;
-            if (shedWait > 0 || !inSight(t) || flying() >= cap()) continue;
+            if (shedWait > 0 || !inSight(t) || flying() >= cap() || (page.inside && !page.beside)) continue;
             const [wx, wy] = air.at((t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2 - sy), m = Math.hypot(wx, wy);
-            if (m > .1 && shed(t)) shedWait = m > .9 ? ran(.09, .2) : ran(.5, 1.1);
+            if (m > .1 && shed(t)) shedWait = (m > .9 ? ran(.09, .2) : ran(.5, 1.1)) * (page.beside ? 3 : 1);
+        }
+        return busy;
+    }
+
+    // Beside an article the buds open as it is read, and stay open.
+    // A fifth stays in bud: at Tết the buds still to open are the luck still to come.
+    const OPENING = .9;
+    function openUp(dt) {
+        const { text } = page;
+        if (!text) return false;
+        const far = (scrollY + vh * .9 - text.y) / Math.max(1, text.h);
+        progress = dt ? Math.max(progress, clamp(far)) : 1;
+        let busy = false;
+        for (const t of trees) {
+            for (const q of t.prints) {
+                if (q.when === undefined || q.bl === 1 || q.when > .15 + progress * .67) continue;
+                q.bl = dt ? Math.min(1, q.bl + dt / OPENING) : 1;
+                busy = true;
+            }
         }
         return busy;
     }
@@ -1491,11 +1568,21 @@ function begin() {
 
     function printOut(q) {
         if (nS >= MAXS) return;
+        let size = q.size, turn = 0;
+        if (q.when !== undefined) { // a flower on its way out of the bud
+            if (!q.bl) return;
+            const go = 1 - (1 - q.bl) ** 3;
+            size *= .2 + .8 * go;
+            turn = (go - 1) * .8;
+        } else if (q.into?.bl) {
+            size *= 1 - q.into.bl * 2.2;
+            if (size <= 1) return;
+        }
         const ink = inks[q.ink], o = nS++ * FS;
         printData[o] = q.x;
         printData[o + 1] = q.y;
-        printData[o + 2] = q.a;
-        printData[o + 3] = q.size;
+        printData[o + 2] = q.a + turn;
+        printData[o + 3] = size;
         printData[o + 4] = q.cell;
         printData[o + 5] = q.foot;
         printData[o + 6] = q.nod;
@@ -1631,7 +1718,8 @@ function begin() {
     }
     function wake() {
         if (!ready || raf || document.hidden) return;
-        if (calm.matches) {
+        if (still()) {
+            openUp(0);
             draw();
             return;
         }
@@ -1652,7 +1740,7 @@ function begin() {
         ht = now;
         hx = x;
         hy = y;
-        if (calm.matches) return;
+        if (still()) return;
         if (gap > 120) {
             px = x;
             py = y;
@@ -1682,11 +1770,12 @@ function begin() {
     /* the turning page; the air comes down from above and parts to both sides */
     function turnPage() {
         const y = scrollY, now = performance.now(), dy = y - scrolling.y, gap = clamp(now - scrolling.at, 8, 60);
-        sy = scrolling.y = y;
+        scrolling.y = y;
+        sy = page?.beside ? 0 : y;
         scrolling.at = now;
         if (!ready) return;
         const shifted = anchor();
-        if (Math.abs(dy) < 1 || calm.matches) {
+        if (Math.abs(dy) < 1 || still()) {
             if (shifted) draw();
             return;
         }
@@ -1721,7 +1810,7 @@ function begin() {
             start(next);
             return;
         }
-        if (Math.abs(next.H - page.H) < 1 && next.ledges.length === page.ledges.length && next.ledges.every(unmoved)) return;
+        if (!page.inside && Math.abs(next.H - page.H) < 1 && next.ledges.length === page.ledges.length && next.ledges.every(unmoved)) return;
         for (const l of next.ledges) {
             const o = before.get(l.el);
             if (!o) continue;
@@ -1786,6 +1875,7 @@ function begin() {
     on(window, 'touchstart', () => { ht = -999; });
     on(window, 'touchmove', (e) => { if (e.touches[0]) hand(e.touches[0].clientX, e.touches[0].clientY); });
     on(window, 'scroll', turnPage);
+    on(window, 'resize', () => { if (page?.inside) measureSoon(); });
     on(document, 'visibilitychange', () => { if (document.hidden) stop(); else wake(); });
     on(calm, 'change', () => {
         if (!ready) return;
@@ -1808,15 +1898,15 @@ function begin() {
         wake();
     });
     sizeWatch.observe(document.body);
-    themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-read-motion'] });
     warm().catch(quit);
 }
 
 let started = false;
 
-/** Lays the breeze over the home page. Does nothing on other pages, without WebGL2, or when called again. */
+/** Lays the breeze over the front page, or beside an article. Does nothing on other pages, without WebGL2, or when called again. */
 export function startBreeze() {
-    if (started || !document.querySelector('.vf-front')) return;
+    if (started || !document.querySelector('.vf-front,.vf-article-body,.hoc-spread')) return;
     started = true;
     const fonts = Promise.race([document.fonts?.ready, new Promise((r) => { setTimeout(r, 1200); })]);
     fonts.then(() => setTimeout(() => requestAnimationFrame(begin), 260)); // the ornaments of the page come first

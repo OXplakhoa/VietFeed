@@ -186,3 +186,16 @@
 @keyframes xc-nhun{0%{transform:none}35%{transform:scale(.988)}to{transform:none}}
 @keyframes xc-di{to{opacity:0;transform:translate(74px,-22px) rotate(9deg)}}
 @media (prefers-reduced-motion:reduce){.xc .xc-khung,.xc.is-mo .xc-khung,.xc-khac:active{transform:none;transition:none}}
+
+/* ═══ Inside pages: articles and the study reader ═══ */
+[data-inside] .vf-mast{padding-top:36px}
+[data-inside] .gp-band{height:34px;margin-top:2px}[data-inside] .gp-issue{font-size:21px}
+[data-inside] .gp-strip{z-index:21}
+/* beside an article the branches are fixed to the window, behind everything, and fade out before the text */
+.gio.is-ben{position:fixed;z-index:-1;-webkit-mask-image:var(--tt-lo);mask-image:var(--tt-lo);--tt-lo:linear-gradient(90deg,#000 calc(var(--tt-l) - 70px),#0000 var(--tt-l),#0000 var(--tt-r),#000 calc(var(--tt-r) + 70px))}
+/* the seal at the foot of the text */
+.tt-trien{display:flex;align-items:center;justify-content:center;gap:20px;margin:36px 0 30px;color:var(--gp-1)}
+.tt-trien>svg:last-child{scale:-1 1}
+.tt-trien .tt-an{position:relative}
+/* the first letter, cut in wood */
+[data-season=tet] .vf-article-body--cap p:first-child::first-letter{font-size:calc((var(--vf-read-gap)*2 + .68)*1em/.708*.6);margin:.13em .2em 0 0;padding:.3em .2em .18em;color:var(--gp-cut);background:var(--gp-solid);box-shadow:inset 0 0 0 3px var(--gp-solid),inset 0 0 0 4.2px var(--gp-cut)}

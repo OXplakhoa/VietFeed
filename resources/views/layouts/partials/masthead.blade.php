@@ -50,7 +50,7 @@
             </div>
         </div>
 
-        @if($vfCover ?? false)
+        @if(($vfCover ?? false) || ($vfInside ?? false))
             <div class="gp gp-band" lang="vi">
                 <div class="gp-art" aria-hidden="true"></div>
                 <p class="gp-issue"><span>Giai phẩm Xuân <b>Đinh Mùi</b></span></p>
