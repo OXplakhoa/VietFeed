@@ -17,8 +17,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ config('app.name', 'VietFeed') }} — {{ $title }}</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=laravel-2">
-    <link rel="alternate icon" href="{{ asset('favicon.ico') }}?v=laravel-2" sizes="32x32">
+    @include('layouts.partials.site-icon', ['season' => app(\App\Content\SiteSeason::class)->current()])
     @include('layouts.partials.pwa-head', ['themeColor' => '#F5F5F0'])
 
     <link rel="preconnect" href="https://fonts.googleapis.com">

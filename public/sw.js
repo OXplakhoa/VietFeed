@@ -6,7 +6,7 @@
  * - Same-origin GET only. API, billing, admin, auth and cross-origin
  *   requests are never touched.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `vf-shell-${VERSION}`;
 const PAGES = 'vf-pages';
 const ASSETS = 'vf-assets';

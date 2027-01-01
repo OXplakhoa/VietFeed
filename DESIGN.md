@@ -84,6 +84,15 @@ look like a typical Vietnamese news portal.
 - Show article images with `<x-news-image>`: it asks the publisher's own image server for a copy that fits the slot
   (`srcset`, `sizes`). Signed addresses (VnExpress, Dân trí, the Guardian) cannot be resized and stay as they are.
 
+## The mark
+
+- The mark is a V standing on the red dot of "Việt" (the dấu nặng). `public/favicon.svg` is the drawing;
+  the `.ico` and the PNG files in `public/icons/` are the same mark at fixed sizes.
+- The V never changes. A season may change the dot and the ground only (Tết: an apricot flower on seal
+  red, `favicon-tet.svg`), and only in the browser tab. Installed apps keep the year-round mark,
+  because phones rarely refresh their icons.
+- The nameplate stays the word VietFeed. Do not set the mark beside it in the masthead.
+
 ## Seasons
 The owner approved the Tết issue on 2027-01-01. A super admin turns it on under "Giao diện mùa"; `?season=tet` shows it
 to that admin only.

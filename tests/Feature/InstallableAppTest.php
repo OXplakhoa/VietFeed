@@ -11,7 +11,7 @@ class InstallableAppTest extends TestCase
         $manifest = json_decode(file_get_contents(public_path('manifest.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
         $this->assertSame('standalone', $manifest['display']);
         foreach ($manifest['icons'] as $icon) {
-            $this->assertFileExists(public_path(ltrim($icon['src'], '/')));
+            $this->assertFileExists(public_path(ltrim(parse_url($icon['src'], PHP_URL_PATH), '/')));
         }
         $this->assertFileExists(public_path('sw.js'));
 
