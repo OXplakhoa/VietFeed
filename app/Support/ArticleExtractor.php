@@ -10,6 +10,9 @@ class ArticleExtractor
 {
     private const EXCLUDED_ANCESTORS = 'nav, footer, aside, header, figure:not([data-spacefinder-type$="KeyTakeawaysBlockElement"]), figcaption, script, style, noscript';
 
+    /** VnExpress photo stories print every caption twice: once for the full-screen viewer, hidden, and once under the photo. */
+    private const HIDDEN = '[hidden], [style*="display:none" i], [style*="display: none" i]';
+
     private const MAX_FEED_HTML_BYTES = 524288;
 
     private const EMPTY_FEED_TEXT = ['paragraphs' => [], 'byline' => null, 'republished' => false, 'authors' => [], 'translators' => [], 'original_url' => null];
@@ -187,7 +190,7 @@ class ArticleExtractor
         $rawParagraphs = [];
 
         foreach ($container->querySelectorAll('p') as $paragraph) {
-            if ($paragraph->closest(self::EXCLUDED_ANCESTORS) !== null) {
+            if ($paragraph->closest(self::EXCLUDED_ANCESTORS) !== null || $paragraph->closest(self::HIDDEN) !== null) {
                 continue;
             }
 

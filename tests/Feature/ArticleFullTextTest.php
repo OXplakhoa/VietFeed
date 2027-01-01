@@ -373,6 +373,26 @@ HTML;
         );
     }
 
+    public function test_job_reads_a_vnexpress_photo_caption_once_when_the_page_also_has_a_hidden_copy(): void
+    {
+        $url = 'https://vnexpress.net/10-ngoi-sao-1.html';
+        $article = $this->createArticle($url, 'Mười ngôi sao', 'Tóm tắt.', 'VnExpress', Edition::VIET_NAM);
+        $intro = 'Nhiều ngôi sao chưa đáp ứng kỳ vọng ở nửa đầu mùa giải và cần tìm lại phong độ.';
+        $caption = 'Tiền đạo ký hợp đồng mới. '.trim(str_repeat('Anh chỉ ghi ba bàn sau mười bốn trận. ', 6));
+
+        Http::fake([$url => Http::response(
+            '<html><body><article class="fck_detail"><p class="Normal">'.$intro.'</p>'
+            .'<div class="desc_cation" style="display: none; height: 0;"><p class="Normal">'.$caption.'</p></div>'
+            .'<div class="desc_cation"><p class="Normal">'.$caption.'</p></div></article></body></html>',
+            200,
+            ['Content-Type' => 'text/html; charset=utf-8'],
+        )]);
+
+        (new MeasureReadingTime((string) $article->getKey()))->handle();
+
+        $this->assertSame([$intro, $caption], ArticleText::find((string) $article->getKey())->paragraphs);
+    }
+
     public function test_job_accepts_short_two_paragraph_japanese_article_and_rejects_single_paragraph_flash(): void
     {
         $twoParagraphArticle = $this->createArticle(

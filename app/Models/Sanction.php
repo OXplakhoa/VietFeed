@@ -173,26 +173,6 @@ class Sanction extends Model
         return $query->whereNotNull('revoked_at');
     }
 
-    public function scopeWarnings($query)
-    {
-        return $query->where('type', 'warning');
-    }
-
-    public function scopeMutes($query)
-    {
-        return $query->where('type', 'mute');
-    }
-
-    public function scopeTemporaryBans($query)
-    {
-        return $query->where('type', 'temporary_ban');
-    }
-
-    public function scopePermanentBans($query)
-    {
-        return $query->where('type', 'permanent_ban');
-    }
-
     public function scopePendingAppeals($query)
     {
         return $query->where('appeal_status', 'pending');

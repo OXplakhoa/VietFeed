@@ -280,11 +280,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasActiveSanction(['permanent_ban']);
     }
 
-    public function isTempBanned(): bool
-    {
-        return $this->hasActiveSanction(['temporary_ban']);
-    }
-
     public function canComment(): bool
     {
         return ! $this->isMuted();

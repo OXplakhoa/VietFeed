@@ -676,7 +676,6 @@ html[lang="ja"][data-theme="light"] {
 html[lang="ja"] body,
 html[lang="ja"] .vf-auth-body,
 html[lang="ja"] .vf-textarea,
-html[lang="ja"] .vf-form-control,
 html[lang="ja"] .category-badge,
 html[lang="ja"] .vf-foot h3 {
     font-family: 'Noto Sans JP', 'Be Vietnam Pro', sans-serif;
@@ -715,10 +714,7 @@ html[lang="ja"] .article-card-title {
     line-height: 1.4;
     font-style: normal;
 }
-html[lang="ja"] .article-hero-title,
-html[lang="ja"] .article-hero-sm-title,
 html[lang="ja"] .welcome-banner-title,
-html[lang="ja"] .sidebar-title,
 html[lang="ja"] .section-header h2,
 html[lang="ja"] .vf-modal-title,
 html[lang="ja"] .vf-auth-headline,

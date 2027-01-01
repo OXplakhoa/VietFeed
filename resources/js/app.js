@@ -1318,7 +1318,7 @@ function initStoryLens() {
             updates.forEach(({ name, section, items }) => {
                 const element = elements[name];
                 element.dataset.state = section.state;
-                element.querySelector('[data-section-status]').textContent = `${labels[section.state]} (${section.state})`;
+                element.querySelector('[data-section-status]').textContent = labels[section.state];
                 element.querySelector('[data-section-data]').replaceChildren(...items);
             });
             stopped = names.every(name => elements[name].dataset.state === 'ready');

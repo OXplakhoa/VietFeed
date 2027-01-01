@@ -92,21 +92,6 @@ class Report extends Model
         return $query->where('status', 'pending');
     }
 
-    public function scopeActioned($query)
-    {
-        return $query->where('status', 'actioned');
-    }
-
-    public function scopeDismissed($query)
-    {
-        return $query->where('status', 'dismissed');
-    }
-
-    public function scopeFalseReport($query)
-    {
-        return $query->where('status', 'false_report');
-    }
-
     public static function severityOf(?string $reason): int
     {
         return match ($reason) {
@@ -137,17 +122,6 @@ class Report extends Model
             'dismissed' => 'Bác bỏ',
             'false_report' => 'Báo cáo sai',
             default => 'Không xác định',
-        };
-    }
-
-    public function statusColor(): string
-    {
-        return match ($this->status) {
-            'pending' => '#f59e0b',
-            'actioned' => '#22c55e',
-            'dismissed' => '#6b7280',
-            'false_report' => '#ef4444',
-            default => '#6b7280',
         };
     }
 }
