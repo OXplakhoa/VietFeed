@@ -108,11 +108,7 @@
                 @if($article->image_url)
                     <figure class="vf-article-figure">
                         <div class="vf-media vf-article-hero-media">
-                            <img src="{{ $article->image_url }}"
-                                 alt="{{ $article->title }}"
-                                 fetchpriority="high"
-                                 decoding="async"
-                                 referrerpolicy="no-referrer">
+                            <x-news-image :src="$article->image_url" :alt="$article->title" sizes="(min-width: 1025px) 800px, 100vw" priority />
                         </div>
                         @if($article->publisher_name)
                             <figcaption class="vf-credit">{{ __('Ảnh: :publisher', ['publisher' => $article->publisher_name]) }}</figcaption>
@@ -362,11 +358,7 @@
                                 <a href="{{ route('articles.show', $r->slug) }}" class="vf-side-next__item vf-card">
                                     @if($r->image_url)
                                         <div class="vf-media vf-side-next__thumb">
-                                            <img src="{{ $r->image_url }}"
-                                                 alt="{{ $r->title }}"
-                                                 loading="lazy"
-                                                 decoding="async"
-                                                 referrerpolicy="no-referrer">
+                                            <x-news-image :src="$r->image_url" :alt="$r->title" sizes="120px" />
                                         </div>
                                     @else
                                         <div class="vf-media vf-side-next__thumb img-err">

@@ -81,4 +81,5 @@ look like a typical Vietnamese news portal.
 - Use one ease everywhere: `cubic-bezier(0.16,1,0.3,1)`.
 - Don't animate keyboard-triggered actions. The reduced-motion path keeps opacity and drops
   movement. *Check: stylelint bans `transition: all`.*
-- Article images go through a resizing proxy with `srcset`, never raw publisher originals.
+- Show article images with `<x-news-image>`: it asks the publisher's own image server for a copy that fits the slot
+  (`srcset`, `sizes`). Signed addresses (VnExpress, Dân trí, the Guardian) cannot be resized and stay as they are.

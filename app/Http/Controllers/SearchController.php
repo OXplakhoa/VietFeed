@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Search\OrderedArticles;
 use App\Search\SearchEngine;
 use App\Search\TextNormalizer;
+use App\Support\NewsImage;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -131,7 +132,7 @@ class SearchController extends Controller
         return response()->json($items->map(fn ($a) => [
             'title' => $a->title,
             'url' => route('articles.show', $a->slug),
-            'image' => $a->image_url,
+            'image' => NewsImage::atLeast($a->image_url, 160),
             'category' => $a->category ? __($a->category->name) : null,
             'date' => $a->published_at?->diffForHumans(),
         ])->values())->header('X-Search-Terms', rawurlencode(json_encode(array_values(array_unique($terms)), JSON_UNESCAPED_UNICODE)));
