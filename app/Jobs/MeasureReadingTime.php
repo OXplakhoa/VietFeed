@@ -30,6 +30,9 @@ class MeasureReadingTime implements ShouldBeUnique, ShouldQueue
 
     public array $backoff = [60, 300, 900];
 
+    /** Longer than all tries together. Without an end, a worker that died would keep the article locked for good. */
+    public int $uniqueFor = 3600;
+
     public function __construct(public string $articleId) {}
 
     public function uniqueId(): string

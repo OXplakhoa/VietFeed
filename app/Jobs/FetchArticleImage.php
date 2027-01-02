@@ -16,6 +16,9 @@ class FetchArticleImage implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 3;
 
+    /** A worker that died must not keep the lock for good. */
+    public int $uniqueFor = 3600;
+
     public array $backoff = [60, 300, 900];
 
     public function __construct(public string $articleId)
