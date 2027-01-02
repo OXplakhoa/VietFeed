@@ -260,6 +260,14 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->activeSanctions()->first();
     }
 
+    /** The sanction that bans the account (a permanent ban first), whatever newer warning or mute there is. */
+    public function banningSanction(): ?Sanction
+    {
+        $sanctions = $this->activeSanctions();
+
+        return $sanctions->firstWhere('type', 'permanent_ban') ?? $sanctions->firstWhere('type', 'temporary_ban');
+    }
+
     public function blockingCommentSanction(): ?Sanction
     {
         return $this->activeSanctions()->first(fn (Sanction $s) => in_array($s->type, ['mute', 'temporary_ban', 'permanent_ban'], true));
@@ -278,11 +286,6 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isPermanentlyBanned(): bool
     {
         return $this->hasActiveSanction(['permanent_ban']);
-    }
-
-    public function isTempBanned(): bool
-    {
-        return $this->hasActiveSanction(['temporary_ban']);
     }
 
     public function canComment(): bool

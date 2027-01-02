@@ -1,8 +1,10 @@
 // The Tết issue: the front page in full dress, articles and the study reader in a quiet one. Loaded only while the season is on.
-import { startBreeze } from './tet/breeze.js';
 import { startCover } from './tet/cover.js';
 import { startDecor, startInside } from './tet/decor.js';
 import { preparePlates } from './tet/kit.js';
+
+// The branches come last and are most of the code, so they travel apart from what the first look needs.
+const startBreeze = () => import('./tet/breeze.js').then((part) => part.startBreeze());
 
 // Measured once the type is there, or soon after without it and once more when it comes.
 const whenReady = (draw) => {

@@ -31,6 +31,8 @@
     transition: transform .16s var(--ease), opacity .16s var(--ease), scale .16s var(--ease);
 }
 .vf-look-btn[hidden] { display: none; }
+/* Keyboard readers only: how to mark a word without a pointer. */
+.vf-look-on .vf-look-btn:focus-visible::before { content: attr(aria-description); position: absolute; right: calc(100% + 12px); top: 50%; translate: 0 -50%; width: max-content; max-width: min(260px, 60vw); padding: 8px 12px; border-radius: 8px; background: var(--text); color: var(--bg); font: 500 13px/1.45 'Be Vietnam Pro', sans-serif; text-align: left; }
 .vf-look-btn.is-covered { opacity: 0; scale: .9; pointer-events: none; }
 .vf-look-btn::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--hl); opacity: 0; transition: opacity .16s ease; }
 .vf-look-btn:focus-visible, .vf-look-pop :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

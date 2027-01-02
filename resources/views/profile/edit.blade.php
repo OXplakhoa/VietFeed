@@ -106,34 +106,72 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2 class="modal-title vf-p-modal__title" id="deleteModalTitle">Xác nhận xóa tài khoản</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    <h2 class="modal-title vf-p-modal__title" id="deleteModalTitle">{{ __('Xác nhận xóa tài khoản') }}</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Đóng') }}"></button>
                 </div>
                 <form method="POST" action="{{ route('profile.destroy') }}">
                     @csrf @method('DELETE')
                     <div class="modal-body">
+                        @if($hasPassword)
                         <p class="vf-p-lead mt-0 mb-3">
-                            Tài khoản sẽ bị khóa ngay và có thể khôi phục trong {{ $recoveryDays }} ngày. Vui lòng nhập mật khẩu để xác nhận.
+                            {{ __('Tài khoản sẽ bị khóa ngay và có thể khôi phục trong :days ngày. Vui lòng nhập mật khẩu để xác nhận.', ['days' => $recoveryDays]) }}
                         </p>
                         <div class="vf-p-field">
-                            <label for="delete-account-password" class="vf-p-label">Mật khẩu hiện tại</label>
+                            <label for="delete-account-password" class="vf-p-label">{{ __('Mật khẩu hiện tại') }}</label>
                             <input type="password"
                                    id="delete-account-password"
                                    name="password"
                                    class="vf-p-input"
-                                   placeholder="Nhập mật khẩu hiện tại"
+                                   placeholder="{{ __('Nhập mật khẩu hiện tại') }}"
                                    autocomplete="current-password"
                                    required>
                             @error('password', 'userDeletion')
                             <div class="vf-p-error">{{ $message }}</div>
                             @enderror
                         </div>
+                        @else
+                        <p class="vf-p-lead mt-0 mb-3">
+                            {{ __('Tài khoản sẽ bị khóa ngay và có thể khôi phục trong :days ngày. Để xác nhận, hãy nhập mã gồm 6 số được gửi đến :email.', ['days' => $recoveryDays, 'email' => $user->email]) }}
+                        </p>
+                        @if(session('status') === 'deletion-code-sent')
+                        <div class="vf-p-alert vf-p-alert--ok" role="status">
+                            <i class="bi bi-check-circle" aria-hidden="true"></i>
+                            <span>{{ __('Đã gửi mã xác nhận. Hãy kiểm tra hộp thư của bạn.') }}</span>
+                        </div>
+                        @endif
+                        {{-- Belongs to the form below: Enter in the code field must submit the deletion, not send another code. --}}
+                        <button type="submit" form="deletion-code-form" class="vf-p-btn vf-p-btn--outline vf-p-btn--sm mb-3">
+                            {{ session('status') === 'deletion-code-sent' ? __('Gửi lại mã') : __('Gửi mã xác nhận') }}
+                        </button>
+                        <div class="vf-p-field">
+                            <label for="delete-account-code" class="vf-p-label">{{ __('Mã xác nhận gồm 6 số') }}</label>
+                            <input type="text"
+                                   id="delete-account-code"
+                                   name="code"
+                                   class="vf-p-input vf-p-input--code"
+                                   inputmode="numeric"
+                                   maxlength="12"
+                                   autocomplete="one-time-code"
+                                   placeholder="000000"
+                                   data-vf-code-input
+                                   @error('code', 'userDeletion') aria-invalid="true" aria-describedby="delete-account-code-error" @enderror
+                                   required>
+                            @error('code', 'userDeletion')
+                            <div class="vf-p-error" id="delete-account-code-error">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        @endif
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="vf-p-btn vf-p-btn--outline" data-bs-dismiss="modal">Hủy</button>
-                        <button type="submit" class="vf-p-btn vf-p-btn--primary">Xóa tài khoản</button>
+                        <button type="button" class="vf-p-btn vf-p-btn--outline" data-bs-dismiss="modal">{{ __('Hủy') }}</button>
+                        <button type="submit" class="vf-p-btn vf-p-btn--primary">{{ __('Xóa tài khoản') }}</button>
                     </div>
                 </form>
+                @unless($hasPassword)
+                <form method="POST" action="{{ route('profile.deletion-code') }}" id="deletion-code-form">
+                    @csrf
+                </form>
+                @endunless
             </div>
         </div>
     </div>
@@ -158,11 +196,13 @@
     </script>
     @endpush
 
-    @if($errors->userDeletion->isNotEmpty())
+    @if($errors->userDeletion->isNotEmpty() || session('status') === 'deletion-code-sent')
     @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteModal')).show();
+            const modal = document.getElementById('deleteModal');
+            modal.addEventListener('shown.bs.modal', () => modal.querySelector('.modal-body input').focus(), { once: true });
+            window.vfBootstrap().then(({ Modal }) => Modal.getOrCreateInstance(modal).show());
         });
     </script>
     @endpush

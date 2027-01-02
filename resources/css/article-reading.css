@@ -94,7 +94,7 @@
     .vf-read.is-open .vf-read__face { clip-path: inset(0 round 0 16px 16px 0); transition-duration: .44s; }
     .vf-read .vf-read__tab { position: absolute; left: 0; top: calc(50% - 40px); width: 38px; height: 80px; color: var(--text); font: 600 18px/1 'Faustina', Georgia, serif; transition: opacity .16s .1s; }
     .vf-read .vf-read__tab:focus-visible { outline-offset: -4px; }
-    .vf-read.is-open .vf-read__tab { opacity: 0; pointer-events: none; transition-delay: 0s; }
+    .vf-read.is-open .vf-read__tab { opacity: 0; visibility: hidden; transition-delay: 0s; }
     .vf-read__body { opacity: 0; visibility: hidden; transform: translateX(-10px); transition: opacity .14s, transform .3s var(--ease), visibility 0s .14s; }
     .vf-read.is-open .vf-read__body { opacity: 1; visibility: visible; transform: none; transition: opacity .26s .08s, transform .44s var(--ease); }
     .vf-read__head h2 { font-size: 15px; }

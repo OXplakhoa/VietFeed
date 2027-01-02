@@ -141,7 +141,7 @@
                             @if($canEditComment)
                                 <button type="button"
                                         class="vf-p-btn vf-p-btn--outline vf-p-btn--sm"
-                                        onclick="const f = document.getElementById('{{ $editId }}'); f.hidden = !f.hidden;">
+                                        data-toggle-form="{{ $editId }}">
                                     <i class="bi bi-pencil" aria-hidden="true"></i>Sửa
                                 </button>
                             @endif
@@ -176,7 +176,7 @@
                                     <button type="submit" class="vf-p-btn vf-p-btn--primary vf-p-btn--sm">Lưu bình luận</button>
                                     <button type="button"
                                             class="vf-p-btn vf-p-btn--ghost vf-p-btn--sm"
-                                            onclick="document.getElementById('{{ $editId }}').hidden = true;">
+                                            data-toggle-form="{{ $editId }}">
                                         Hủy
                                     </button>
                                 </div>

@@ -7,11 +7,11 @@
             <form action="{{ route('search') }}" method="GET" class="vf-search-form d-flex"
                   style="max-width:600px" autocomplete="off">
                 <input type="text" name="q" class="form-control"
-                       placeholder="{{ __('Tìm kiếm bài viết…') }}"
+                       placeholder="{{ __('Tìm kiếm bài viết…') }}" aria-label="{{ __('Tìm kiếm') }}"
                        value="{{ $q }}" @unless($q) autofocus @endunless>
                 @if($compare)<input type="hidden" name="compare" value="1">@endif
-                <button type="submit" class="btn px-4">
-                    <i class="bi bi-search"></i>
+                <button type="submit" class="btn px-4" aria-label="{{ __('Tìm kiếm') }}">
+                    <i class="bi bi-search" aria-hidden="true"></i>
                 </button>
             </form>
         </div>

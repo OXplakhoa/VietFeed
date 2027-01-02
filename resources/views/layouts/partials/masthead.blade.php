@@ -117,7 +117,7 @@
             <form action="{{ route('search') }}" method="GET" class="vf-search__form" autocomplete="off" role="search">
                 {!! $vfIcon['search'] !!}
                 <input id="live-search-input" type="text" inputmode="search" enterkeyhint="search" name="q"
-                       placeholder="{{ __('Tìm bài viết, chủ đề, tờ báo…') }}" value="{{ request('q') }}" autocomplete="off"
+                       placeholder="{{ __('Tìm bài viết, chủ đề, tờ báo…') }}" value="{{ is_string(request('q')) ? request('q') : '' }}" autocomplete="off"
                        aria-label="{{ __('Tìm kiếm') }}">
                 <button type="button" class="vf-search__close" data-search-close aria-label="{{ __('Đóng tìm kiếm') }}">{{ __('Đóng') }}</button>
             </form>

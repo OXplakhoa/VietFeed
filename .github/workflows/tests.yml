@@ -48,6 +48,7 @@ jobs:
 
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
+      - run: npm run test:storylens
 
       - name: Prepare the app
         run: |

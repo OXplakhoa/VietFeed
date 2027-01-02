@@ -120,7 +120,11 @@ class FeedIngestionService
             ]);
 
             return $result;
-        } catch (FeedFetchException $e) {
+        } catch (\Throwable $e) {
+            if (! $e instanceof FeedFetchException) {
+                report($e);
+                $e = new FeedFetchException($e->getMessage(), 'unexpected_error');
+            }
             $durationMs = $this->durationMs($startedAt);
             $this->history->publish($attempt, 2, [
                 'status' => 'failed',
@@ -236,7 +240,7 @@ class FeedIngestionService
             return null;
         }
 
-        if (preg_match('/document\.cookie\s*=\s*"([^"]+)"/', $body, $matches)) {
+        if (preg_match('/document\.cookie\s*=\s*"([^"\r\n]+)"/', $body, $matches)) {
             return explode(';', $matches[1], 2)[0];
         }
 
@@ -265,7 +269,8 @@ class FeedIngestionService
             $url = trim((string) $rss->link);
             $title = $this->decode((string) $rss->title);
 
-            if (blank($url) || blank($title)) {
+            // The address becomes a link on the page, so only a web address is taken.
+            if (blank($title) || ! $this->isWebUrl($url)) {
                 $metrics['invalid_items']++;
 
                 continue;
@@ -320,7 +325,7 @@ class FeedIngestionService
                 'slug' => $this->uniqueSlug($title, $url),
                 'description' => $description,
                 'image_url' => $stripImages ? null : ($imageUrl ?? $existing?->image_url),
-                'published_at' => $publishedAt,
+                'published_at' => $publishedAt ?? $existing?->published_at,
             ];
             if ($feedTextPayload !== null && $feedTextPayload['reading_minutes'] !== null) {
                 $articleData['reading_minutes'] = $feedTextPayload['reading_minutes'];
@@ -353,6 +358,11 @@ class FeedIngestionService
         }
 
         return $metrics;
+    }
+
+    private function isWebUrl(string $url): bool
+    {
+        return preg_match('#^https?://[^/\s]#i', $url) === 1;
     }
 
     private function normalizeArticleUrl(string $url): string
@@ -484,7 +494,7 @@ class FeedIngestionService
 
     private function durationMs(Carbon $startedAt): int
     {
-        return max(1, $startedAt->diffInMilliseconds(now()));
+        return max(1, (int) $startedAt->diffInMilliseconds(now()));
     }
 
     private function uniqueSlug(string $title, string $url): string
@@ -534,6 +544,10 @@ class FeedIngestionService
             foreach ($media->content as $content) {
                 $attrs = $content->attributes();
                 $url = (string) ($attrs['url'] ?? '');
+                $kind = strtolower((string) ($attrs['medium'] ?? '') ?: (string) ($attrs['type'] ?? ''));
+                if ($kind !== '' && ! str_starts_with($kind, 'image')) {
+                    continue; // a video or a sound
+                }
                 $width = (int) ($attrs['width'] ?? 0);
                 if ($url !== '' && $width > $bestWidth) {
                     $best = $url;
@@ -552,8 +566,8 @@ class FeedIngestionService
         }
 
         $desc = (string) $rss->description;
-        if (preg_match('/<img[^>]+src=["\']([^"\']+)["\']/', $desc, $matches)) {
-            return $matches[1];
+        if (preg_match('/<img\b[^>]*\ssrc=["\']([^"\']+)["\']/i', $desc, $matches)) {
+            return html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
 
         return null;

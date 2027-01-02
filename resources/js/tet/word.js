@@ -291,7 +291,11 @@ document.addEventListener('keydown', (e) => {
         const again = card.querySelector('.xc-to:not(.is-di) .xc-khac'), here = document.activeElement;
         const to = !e.shiftKey && here === button && getComputedStyle(again).visibility === 'visible' ? again
             : e.shiftKey && here === again ? button : null;
-        if (!to) return;
+        if (!to) {
+            if (here === again) button.focus({ preventScroll: true }); // and on from the seal, not from the end of the page
+            if (here === again || (e.shiftKey && here === button)) close(true); // left behind, it would cover what comes next
+            return;
+        }
         e.preventDefault();
         to.focus({ preventScroll: true });
         return;

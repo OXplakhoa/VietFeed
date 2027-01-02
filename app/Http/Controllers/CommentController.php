@@ -8,6 +8,7 @@ use App\Models\Comment;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class CommentController extends Controller
 {
@@ -17,7 +18,7 @@ class CommentController extends Controller
         $user = Auth::user();
 
         if (! $user->canComment()) {
-            $sanction = $user->activeSanction();
+            $sanction = $user->blockingCommentSanction();
             $msg = 'Bạn không thể bình luận.';
             if ($sanction) {
                 $msg = match ($sanction->type) {
@@ -33,7 +34,9 @@ class CommentController extends Controller
 
         $request->validate([
             'body' => 'required|string|max:2000',
-            'parent_id' => 'nullable|string|exists:mongodb.comments,_id',
+            // The page shows one level of replies: any other parent would store a comment nobody can see.
+            'parent_id' => ['nullable', 'string', Rule::exists('mongodb.comments', '_id')->where(fn ($query) => $query
+                ->where('article_id', (string) $article->id)->whereNull('parent_id')->where('is_hidden', '!=', true))],
         ]);
 
         $article->comments()->create([

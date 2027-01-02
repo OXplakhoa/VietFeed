@@ -27,7 +27,7 @@ html[lang="ja"] .vf-share__head h2 { font-family: 'Noto Serif JP', serif; }
 
 .vf-share__link { display: flex; gap: 6px; margin-top: 14px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; }
 .vf-share__link:focus-within { border-color: var(--text-muted); }
-.vf-share__link input { flex: 1; min-width: 0; padding: 0 10px; border: 0; outline: 0; background: none; color: var(--text-muted); font-size: 16px; text-overflow: ellipsis; }
+.vf-share__link input { flex: 1; min-width: 0; padding: 0 10px; border: 0; background: none; outline: 0; color: var(--text-muted); font-size: 16px; text-overflow: ellipsis; }
 /* Both labels share one cell, so the button keeps its width when it turns into "copied". */
 .vf-share__link button { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 7px; background: var(--text); color: var(--surface); font-size: .9rem; font-weight: 600; white-space: nowrap; }
 .vf-share__link button span { grid-area: 1 / 1; transition: opacity .15s var(--ease), transform .15s var(--ease); }

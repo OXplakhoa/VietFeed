@@ -70,7 +70,7 @@ Route::post('/an-ban', [EditionController::class, 'update'])->middleware('thrott
 
 // Banned page
 Route::get('/banned', function () {
-    $sanction = auth()->user()?->activeSanction();
+    $sanction = auth()->user()?->banningSanction();
 
     return view('sanctions.banned', compact('sanction'));
 })->middleware('auth')->name('sanctions.banned');
@@ -99,7 +99,8 @@ Route::middleware('auth')->group(function () {
     // Profile must stay available to unverified users so they can resend verification.
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:10,1,profile-destroy')->name('profile.destroy');
+    Route::post('/profile/deletion-code', [ProfileController::class, 'sendDeletionCode'])->middleware('throttle:6,1,profile-deletion-code')->name('profile.deletion-code');
     Route::post('/profile/email/old-code', [ProfileEmailController::class, 'requestOldCode'])->middleware('throttle:6,1,profile-email-old')->name('profile.email.old-code');
     Route::post('/profile/email/request', [ProfileEmailController::class, 'requestChange'])->middleware('throttle:6,1,profile-email-request')->name('profile.email.request');
     Route::post('/profile/email/confirm', [ProfileEmailController::class, 'confirmChange'])->middleware('throttle:10,1,profile-email-confirm')->name('profile.email.confirm');

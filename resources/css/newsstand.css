@@ -83,7 +83,8 @@ b.hoc-down { font-weight: 700; line-height: 1.36; }
 }
 
 /* ── The opened paper ── */
-.hoc-paper { width: min(720px, calc(100vw - 24px)); max-height: min(780px, calc(100dvh - 32px)); padding: 0; border: 0; border-radius: 4px; background: var(--surface); color: var(--text); box-shadow: 0 24px 70px rgba(0, 0, 0, .45); overflow: hidden; }
+/* One height for every paper: the tabs stay under the finger when the next paper has fewer stories. */
+.hoc-paper { width: min(720px, calc(100vw - 24px)); height: min(780px, calc(100dvh - 32px)); max-height: none; padding: 0; border: 0; border-radius: 4px; background: var(--surface); color: var(--text); box-shadow: 0 24px 70px rgba(0, 0, 0, .45); overflow: hidden; }
 .hoc-paper[open] { display: flex; flex-direction: column; }
 .hoc-paper::backdrop { background: rgba(14, 10, 6, .58); }
 .hoc-top { display: flex; align-items: center; gap: 8px; padding: 12px 14px 0 20px; }
@@ -106,7 +107,7 @@ li:first-child > .hoc-row b { font: 700 24px/1.32 'Playfair Display', 'Noto Seri
 .hoc-note .hoc-link:hover { color: var(--accent); }
 @media (hover: hover) { .hoc-row:hover { color: var(--text); } .hoc-row:hover b { color: var(--accent); } }
 @media (max-width: 600px) {
-    .hoc-paper { width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; border-radius: 14px 14px 0 0; }
+    .hoc-paper { width: 100vw; max-width: 100vw; height: 92dvh; margin: auto 0 0; border-radius: 14px 14px 0 0; }
     .hoc-top { padding-inline: 16px 8px; }
     :is(.hoc-tabs, .hoc-rows, .hoc-note) { padding-inline: 16px; }
     li:first-child > .hoc-row b { font-size: 21px; }

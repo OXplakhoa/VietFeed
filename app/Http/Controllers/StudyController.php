@@ -108,21 +108,17 @@ class StudyController extends Controller
                 ->first();
         }
 
+        if ($existing !== null && $existing->hasReaderText()) {
+            if ($existing->article_id === null) {
+                $existing->update(['article_id' => (string) $article->id]);
+            }
+
+            return redirect()->to($articleUrl);
+        }
+
         $articleText = ArticleText::find((string) $article->id);
 
         if ($articleText !== null && $articleText->isReady()) {
-            if (
-                $existing !== null
-                && $existing->status === StudyItem::STATUS_READY
-                && $existing->origin === StudyItem::ORIGIN_CAPTURE
-            ) {
-                if ($existing->article_id === null) {
-                    $existing->update(['article_id' => (string) $article->id]);
-                }
-
-                return redirect()->to($articleUrl);
-            }
-
             $paragraphs = StudyText::clean($articleText->paragraphs);
             if ($paragraphs !== []) {
                 $lang = StudyText::detectLang(array_merge([$title], $paragraphs), $edition);
@@ -157,7 +153,7 @@ class StudyController extends Controller
             if (
                 $existing !== null
                 && $existing->status === StudyItem::STATUS_READY
-                && in_array($existing->origin, [StudyItem::ORIGIN_FETCH, StudyItem::ORIGIN_CAPTURE], true)
+                && $existing->origin === StudyItem::ORIGIN_FETCH
             ) {
                 if ($existing->article_id === null) {
                     $existing->update(['article_id' => (string) $article->id]);
@@ -195,23 +191,7 @@ class StudyController extends Controller
             return redirect()->to($articleUrl);
         }
 
-        if (
-            $existing !== null
-            && $existing->status === StudyItem::STATUS_READY
-            && $existing->origin === StudyItem::ORIGIN_CAPTURE
-        ) {
-            if ($existing->article_id === null) {
-                $existing->update(['article_id' => (string) $article->id]);
-            }
-
-            return redirect()->to($articleUrl);
-        }
-
-        $paragraphs = StudyText::clean((string) ($article->description ?? ''));
-        if ($paragraphs === []) {
-            $paragraphs = StudyText::clean($title);
-        }
-
+        $paragraphs = StudyItem::excerptOf($article);
         $lang = StudyText::detectLang(array_merge([$title], $paragraphs), $edition);
 
         if ($existing !== null) {
@@ -220,7 +200,7 @@ class StudyController extends Controller
                 'title' => $title,
                 'lang' => $lang,
                 'paragraphs' => $paragraphs,
-                'origin' => StudyItem::ORIGIN_PASTE,
+                'origin' => StudyItem::ORIGIN_EXCERPT,
                 'status' => StudyItem::STATUS_READY,
             ]);
         } else {
@@ -231,7 +211,7 @@ class StudyController extends Controller
                 'title' => $title,
                 'lang' => $lang,
                 'paragraphs' => $paragraphs,
-                'origin' => StudyItem::ORIGIN_PASTE,
+                'origin' => StudyItem::ORIGIN_EXCERPT,
                 'status' => StudyItem::STATUS_READY,
             ]);
         }

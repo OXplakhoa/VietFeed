@@ -15,7 +15,7 @@
             <div class="row g-2 align-items-end">
                 <div class="col-sm-4">
                     <input type="text" name="q" class="form-control form-control-sm"
-                           placeholder="{{ __('Tìm kiếm…') }}" value="{{ request('q') }}">
+                           placeholder="{{ __('Tìm kiếm…') }}" value="{{ is_string(request('q')) ? request('q') : '' }}">
                 </div>
                 <div class="col-sm-3">
                     <select name="category" class="form-select form-select-sm">

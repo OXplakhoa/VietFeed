@@ -2,7 +2,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const appJs = fs.readFileSync('resources/js/app.js', 'utf8');
-const i18nHelpers = appJs.slice(0, appJs.indexOf("document.addEventListener('DOMContentLoaded'"));
+// The sandbox runs plain scripts: the imports are for other parts of app.js.
+const i18nHelpers = appJs.slice(0, appJs.indexOf("document.addEventListener('DOMContentLoaded'")).replace(/^import .*$/gm, '');
 const source = i18nHelpers + '\n' + appJs.slice(appJs.indexOf('function initStoryLens()'));
 function fixture(states = ['pending', 'pending'], present = true) {
     const timers = new Map();

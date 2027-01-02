@@ -19,6 +19,9 @@ class FetchStudyText implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 3;
 
+    /** A worker that died must not keep the lock for good. */
+    public int $uniqueFor = 3600;
+
     public array $backoff = [15, 60, 180];
 
     public function __construct(public string $studyItemId)
@@ -35,11 +38,7 @@ class FetchStudyText implements ShouldBeUnique, ShouldQueue
     {
         $item = StudyItem::find($this->studyItemId);
 
-        if ($item === null) {
-            return;
-        }
-
-        if ($item->status === StudyItem::STATUS_READY && $item->origin === StudyItem::ORIGIN_CAPTURE) {
+        if ($item === null || $item->status !== StudyItem::STATUS_FETCHING) {
             return;
         }
 
@@ -68,7 +67,7 @@ class FetchStudyText implements ShouldBeUnique, ShouldQueue
     {
         $item = StudyItem::find($this->studyItemId);
 
-        if ($item !== null && $item->status === StudyItem::STATUS_FETCHING) {
+        if ($item !== null) {
             $this->markFailed($item);
         }
     }
@@ -200,7 +199,7 @@ class FetchStudyText implements ShouldBeUnique, ShouldQueue
         $edition = $item->article?->source?->edition;
         $lang = StudyText::detectLang(array_merge([$item->title], $paragraphs), $edition);
 
-        $item->update([
+        $this->settle($item, [
             'paragraphs' => $paragraphs,
             'lang' => $lang,
             'origin' => StudyItem::ORIGIN_FETCH,
@@ -265,8 +264,20 @@ class FetchStudyText implements ShouldBeUnique, ShouldQueue
 
     private function markFailed(StudyItem $item): void
     {
-        $item->update([
+        $this->settle($item, [
             'status' => StudyItem::STATUS_FAILED,
         ]);
+    }
+
+    /**
+     * One atomic write, only while the item still waits for this fetch: a paste or capture that landed meanwhile wins.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function settle(StudyItem $item, array $attributes): void
+    {
+        StudyItem::whereKey($item->getKey())
+            ->where('status', StudyItem::STATUS_FETCHING)
+            ->update($attributes);
     }
 }

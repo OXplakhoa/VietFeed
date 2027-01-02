@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Accounts\AccountDeletionCode;
+use App\Accounts\AccountDeletionCodes;
 use App\Accounts\AccountLifecycle;
 use App\Auth\EmailChangeCodes;
 use App\Auth\UserSessionIndex;
@@ -26,8 +28,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
@@ -446,16 +450,58 @@ class ProfileController extends Controller
         return back()->with('status', 'preferences-updated');
     }
 
+    /** An account without a password (Google sign-in) confirms its deletion with a code sent to its own address. */
+    public function sendDeletionCode(Request $request, AccountDeletionCodes $codes): RedirectResponse
+    {
+        $user = $request->user();
+        $back = redirect()->route('profile.edit', ['tab' => 'nguy-hiem']);
+        if ($user->hasPassword()) {
+            return $back;
+        }
+
+        try {
+            $code = $codes->issue($user);
+        } catch (Throwable $e) {
+            report($e);
+            $code = null;
+        }
+        if ($code === null) {
+            return $back->withErrors(['code' => __('Vui lòng chờ một lát trước khi gửi lại mã xác nhận.')], 'userDeletion');
+        }
+
+        Notification::route('mail', $user->email)->notify(new AccountDeletionCode($code, $codes->expireMinutes()));
+
+        return $back->with('status', 'deletion-code-sent');
+    }
+
+    private function confirmDeletionCode(Request $request, AccountDeletionCodes $codes): void
+    {
+        $code = preg_replace('/\D+/', '', (string) $request->input('code'));
+        try {
+            $confirmed = strlen($code) === 6 && $codes->consume($request->user(), $code);
+        } catch (Throwable $e) {
+            report($e);
+            $confirmed = false;
+        }
+        if (! $confirmed) {
+            throw ValidationException::withMessages(['code' => __('Mã xác nhận gồm 6 số không đúng hoặc đã hết hạn.')])
+                ->errorBag('userDeletion')->redirectTo(route('profile.edit', ['tab' => 'nguy-hiem']));
+        }
+    }
+
     /**
      * Schedule the account for deletion (recoverable until the purge date).
      */
-    public function destroy(Request $request, AccountLifecycle $lifecycle): RedirectResponse
+    public function destroy(Request $request, AccountLifecycle $lifecycle, AccountDeletionCodes $codes): RedirectResponse
     {
-        $request->validateWithBag('userDeletion', [
-            'password' => ['required', 'current_password'],
-        ]);
-
         $user = $request->user();
+        if ($user->hasPassword()) {
+            $request->validateWithBag('userDeletion', [
+                'password' => ['required', 'current_password'],
+            ]);
+        } else {
+            $this->confirmDeletionCode($request, $codes);
+        }
 
         $lifecycle->request($user, $user, AccountLifecycle::ORIGIN_SELF);
         Auth::logout();

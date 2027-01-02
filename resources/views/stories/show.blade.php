@@ -39,7 +39,7 @@
             @php $section = $lens['sections'][$name]; @endphp
             <section data-section="{{ $name }}" data-state="{{ $section['state'] }}" class="p-3 mb-4 rounded" style="background:var(--surface);border:1px solid var(--border)" aria-labelledby="{{ $name }}-title">
                 <h2 id="{{ $name }}-title" class="h4">{{ $title }}</h2>
-                <p data-section-status role="status" aria-live="polite">{{ ['pending' => __('Đang xử lý'), 'ready' => __('Sẵn sàng'), 'failed' => __('Tạm thời chưa thể tải mục này. Hệ thống sẽ thử lại.')][$section['state']] }} ({{ $section['state'] }})</p>
+                <p data-section-status role="status" aria-live="polite">{{ ['pending' => __('Đang xử lý'), 'ready' => __('Sẵn sàng'), 'failed' => __('Tạm thời chưa thể tải mục này. Hệ thống sẽ thử lại.')][$section['state']] }}</p>
                 <ul data-section-data>
                     @if($section['state'] === 'ready')
                         @forelse($section['data'] as $row)

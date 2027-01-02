@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Accounts\AccountDeletionCode;
 use App\Models\Article;
 use App\Models\Bookmark;
 use App\Models\Boost;
@@ -410,12 +411,44 @@ class ProfileTest extends TestCase
         $this->assertNotNull($user->fresh());
     }
 
+    public function test_google_only_user_deletes_the_account_with_an_emailed_code(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['google_id' => 'google-123', 'has_password' => false]);
+        $danger = route('profile.edit', ['tab' => 'nguy-hiem']);
+
+        // A code mailed for an email change must not delete the account.
+        $this->actingAs($user)->post('/profile/email/old-code')->assertSessionHasNoErrors();
+        $emailCode = null;
+        Notification::assertSentOnDemand(EmailChangeCode::class, function (EmailChangeCode $n) use (&$emailCode): bool {
+            return ($emailCode = $n->code) !== '';
+        });
+        $this->post('/profile/deletion-code')->assertSessionHasNoErrors()->assertRedirect($danger);
+        $this->get($danger)->assertOk()->assertSee('id="delete-account-code"', false)->assertDontSee('id="delete-account-password"', false)
+            ->assertSee('window.vfBootstrap().then(', false);
+        $code = null;
+        Notification::assertSentOnDemand(AccountDeletionCode::class, function (AccountDeletionCode $n, array $channels, object $to) use (&$code, $user): bool {
+            $code = $n->code;
+
+            return $to->routes['mail'] === $user->email && str_contains((string) $n->toMail($to)->render(), $n->code);
+        });
+
+        foreach (['', $emailCode === $code ? '000000' : $emailCode] as $wrong) {
+            $this->delete('/profile', ['code' => $wrong])->assertRedirect($danger)->assertSessionHasErrorsIn('userDeletion', 'code');
+        }
+        $this->assertNull($user->fresh()->getAttribute('deletion'));
+
+        $this->delete('/profile', ['code' => $code])->assertRedirect('/');
+        $this->assertGuest();
+        $this->assertSame('pending', $user->fresh()->deletion['state']);
+    }
+
     public function test_failed_account_deletion_reopens_the_delete_modal(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)->from('/profile')->delete('/profile', ['password' => 'wrong'])->assertRedirect('/profile');
-        $this->get('/profile')->assertOk()->assertSee("getOrCreateInstance(document.getElementById('deleteModal')).show()", false);
+        $this->get('/profile')->assertOk()->assertSee('window.vfBootstrap().then(', false);
     }
 
     public function test_unverified_redirect_never_lands_on_an_api_url(): void

@@ -49,6 +49,7 @@ function remove(toast, sideways = false) {
     toasts = toasts.filter((other) => other !== toast);
     toast.el.style.transition = '';
     toast.el.classList.add(sideways ? 'is-swiped' : 'is-out');
+    if (toast.el.contains(document.activeElement) && toast.from?.isConnected) toast.from.focus({ preventScroll: true });
     toast.el.inert = true;
     setTimeout(() => toast.el.remove(), 420);
     if (!toasts.length) fanned = false;
@@ -144,6 +145,7 @@ export function showToast(message, { type = 'success', action = null, image = nu
     const toast = { el, height: 0, left: duration, timer: 0, since: 0 };
     const act = () => { remove(toast); action?.run(); };
     button.addEventListener('click', act);
+    el.addEventListener('focusin', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) toast.from = e.relatedTarget; });
     swipe(toast, act);
 
     box.append(el);
@@ -152,5 +154,7 @@ export function showToast(message, { type = 'success', action = null, image = nu
     while (toasts.length > VISIBLE + 1) remove(toasts.at(-1));
     layout();
     start(toast);
+    // A step the reader must take, after a key press: Tab would need the whole page to get here.
+    if (action && document.activeElement?.matches(':is(a, button):focus-visible')) button.focus({ preventScroll: true });
     return () => remove(toast);
 }

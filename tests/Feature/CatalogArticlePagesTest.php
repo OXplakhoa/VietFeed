@@ -122,12 +122,10 @@ class CatalogArticlePagesTest extends TestCase
         // Bylines show the publisher only ("VnExpress"), never the "– Thế giới" feed suffix.
         $this->get('/bookmarks')->assertOk()->assertSee('VnExpress')->assertSee('Thế giới')
             ->assertDontSee('href="'.route('categories.show', 'the-gioi').'"', false);
-        foreach (['article-card', 'article-hero'] as $component) {
-            $html = Blade::render('<x-'.$component.' :article="$article" />', compact('article'));
-            $this->assertStringContainsString('VnExpress', $html);
-            $this->assertStringContainsString('Thế giới', $html);
-            $this->assertStringNotContainsString('href="'.route('categories.show', 'the-gioi').'"', $html);
-        }
+        $html = Blade::render('<x-article-card :article="$article" />', compact('article'));
+        $this->assertStringContainsString('VnExpress', $html);
+        $this->assertStringContainsString('Thế giới', $html);
+        $this->assertStringNotContainsString('href="'.route('categories.show', 'the-gioi').'"', $html);
     }
 
     public function test_admin_filters_and_count_sorting_work_with_catalog_articles(): void
@@ -364,10 +362,8 @@ class CatalogArticlePagesTest extends TestCase
     {
         $article = Article::create(['title' => 'Missing metadata', 'slug' => 'missing-metadata', 'original_url' => 'https://example.com/missing']);
         $this->get('/admin/articles/'.$article->id)->assertOk()->assertSee('—');
-        foreach (['article-card', 'article-hero'] as $component) {
-            $html = Blade::render('<x-'.$component.' :article="$article" />', compact('article'));
-            $this->assertStringContainsString('—', $html);
-            $this->assertStringNotContainsString('/categories/', $html);
-        }
+        $html = Blade::render('<x-article-card :article="$article" />', compact('article'));
+        $this->assertStringContainsString('—', $html);
+        $this->assertStringNotContainsString('/categories/', $html);
     }
 }

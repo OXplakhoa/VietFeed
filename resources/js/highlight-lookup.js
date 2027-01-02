@@ -148,6 +148,7 @@ export function initHighlightLookup() {
         button.classList.toggle('is-covered', !pop.hidden && a.right > x && a.bottom > y && a.top < innerHeight);
     };
     const close = (keepInk = false) => {
+        if (pop.contains(document.activeElement)) button.focus({ preventScroll: true });
         request?.abort();
         request = null;
         selection = null;
@@ -163,12 +164,15 @@ export function initHighlightLookup() {
         const roof = Math.max(12, document.getElementById('vf-mast')?.getBoundingClientRect().bottom || 0) + 8;
         pop.style.maxHeight = 'none';
         pop.style.minHeight = 0;
-        const need = Math.max(pop.offsetHeight, selection.tallest || 0);
+        const need = Math.max(pop.offsetHeight, selection.tallest || (selection.answer ? 0 : 320)); // while it loads: the room most answers take
         const down = innerHeight - 12 - (bottom + 10); // may use the round button's corner
         const clear = innerHeight - 88 - (bottom + 10);
         const up = first.top - 10 - roof;
         const fits = need <= clear;
-        const below = fits || (need > up && down >= up);
+        // It stays on the side of the word where it opened, so the answer does not jump away from where the eye is waiting.
+        const kept = selection.below;
+        const below = kept != null && (kept ? down : up) >= Math.min(need, 240) ? kept : fits || (need > up && down >= up);
+        selection.below = below;
         pop.style.maxHeight = `${Math.max(140, below ? (fits ? clear : down) : up)}px`;
         if (!below && selection.tallest) pop.style.minHeight = `${Math.min(selection.tallest, up)}px`;
         const left = Math.max(12, Math.min(first.left + first.width / 2 - pop.offsetWidth / 2, document.documentElement.clientWidth - pop.offsetWidth - 12));
@@ -236,7 +240,7 @@ export function initHighlightLookup() {
 
         pop.querySelector('.vf-look-x').onclick = () => close();
         const more = pop.querySelector('.vf-look-more');
-        if (more) more.onclick = () => show({ n: one ? undefined : n, full: true });
+        if (more) more.onclick = (e) => { show({ n: one ? undefined : n, full: true }); if (!e.detail) pop.querySelector('.vf-look-x').focus({ preventScroll: true }); };
         const back = pop.querySelector('.vf-look-back');
         if (back) back.onclick = () => { show(); pop.querySelector('[data-n]').focus({ preventScroll: true }); };
         const tabs = [...pop.querySelectorAll('[data-n]')];
@@ -250,9 +254,15 @@ export function initHighlightLookup() {
             };
         });
         const saveButton = pop.querySelector('[data-save]');
-        if (saveButton) saveButton.onclick = () => (keep.can ? toggleSaved(saveButton, word, sel) : toggleTip(saveButton));
+        if (saveButton) {
+            saveButton.dataset.key = `word ${word.headword}`;
+            saveButton.onclick = () => (keep.can ? toggleSaved(saveButton, word, sel) : toggleTip(saveButton));
+        }
         const cutButton = pop.querySelector('[data-cut]');
-        if (cutButton) cutButton.onclick = () => (keep.can ? toggleCut(cutButton, sel) : toggleTip(cutButton));
+        if (cutButton) {
+            cutButton.dataset.key = `clip ${clipOf(sel)}`;
+            cutButton.onclick = () => (keep.can ? toggleCut(cutButton, sel) : toggleTip(cutButton));
+        }
     };
 
     const toggleTip = (el, open = !el.parentNode.classList.contains('is-open')) => {
@@ -267,17 +277,27 @@ export function initHighlightLookup() {
         return res.status === 204 ? null : res.json();
     };
     // The button answers at once; `work` runs behind it and a failure takes the answer back.
-    const press = async (el, value, work, apply = () => {}) => {
-        if (el.dataset.busy) return;
-        el.dataset.busy = '1';
-        const set = (now) => { apply(now); el.setAttribute('aria-pressed', String(now)); el.classList.toggle('is-hop', now); };
+    // Another tab redraws the button, so what is on its way is remembered by what it keeps, not by the element.
+    const busy = new Set();
+    const press = async (el, value, work, apply) => {
+        const { key } = el.dataset;
+        if (busy.has(key)) return;
+        busy.add(key);
+        const shown = () => (pop.hidden ? null : [...pop.querySelectorAll('.vf-look-save')].find((other) => other.dataset.key === key));
+        const set = (now) => {
+            apply(now);
+            const button = shown();
+            button?.setAttribute('aria-pressed', String(now));
+            button?.classList.toggle('is-hop', now);
+        };
         set(value);
         try { await work(); } catch {
             set(!value);
-            const says = el.closest('.vf-look-foot')?.firstElementChild;
+            const says = shown()?.closest('.vf-look-foot').firstElementChild;
             if (says) says.textContent = T.save_error;
+            else window.showToast?.(T.save_error, 'error');
         }
-        delete el.dataset.busy;
+        busy.delete(key);
     };
     const tell = (detail) => document.dispatchEvent(new CustomEvent('vf:kept', { detail }));
     const toggleSaved = (el, word, sel) => {
@@ -294,10 +314,9 @@ export function initHighlightLookup() {
         return press(el, !id, async () => {
             if (id) {
                 await send(`${clipUrl}/${id}`, 'DELETE');
-                clips.delete(text);
             } else clips.set(text, (await send(clipUrl, 'POST', { article_id: articleId, lang, text })).id);
             tell({ clip: { id: id ?? clips.get(text), text }, kept: !id, from: el });
-        });
+        }, (value) => { if (value) clips.set(text, id); else clips.delete(text); });
     };
 
     // A browser may never answer (a frame without permission, a stuck download): the reader must not wait for ever.
@@ -331,7 +350,8 @@ export function initHighlightLookup() {
             put(`<p class="vf-look-note">${esc(T.download_hint)}</p><button type="button" class="vf-look-save vf-look-get">${esc(T.download)}</button>`);
             const get = alive() && el.querySelector('button');
             if (get) get.onclick = async () => {
-                get.disabled = true;
+                if (get.ariaBusy) return;
+                get.ariaBusy = 'true';
                 const progress = (percent) => { get.textContent = T.downloading.replace(':percent', percent); };
                 progress(0);
                 try { await run(progress); } catch { none(); }
@@ -476,7 +496,50 @@ export function initHighlightLookup() {
         e.preventDefault();
         toggle(false);
     };
+    // By keyboard, with the pen in focus: the arrows walk over the words, Shift takes more of them, Enter shows the meaning.
+    let at = null; // { block, data, from, to }
+    const walk = (e) => {
+        if (document.activeElement !== button || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'Enter' && at) {
+            e.preventDefault(); // otherwise the button would put the pen down
+            const { data, from, to } = at;
+            open(data, Math.min(from, to), Math.max(from, to)).then(() => {
+                if (!pop.hidden && document.activeElement === button) pop.querySelector('.vf-look-x')?.focus({ preventScroll: true });
+            });
+            return;
+        }
+        const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        if (!by) return;
+        e.preventDefault();
+        const roof = 72;
+        const rectOf = (data, i) => rectsOf(data, data.spans[i])[0];
+        if (!at) { // starts at the first word on the screen
+            for (const block of blocks()) {
+                const data = wordsOf(block);
+                const from = block.getBoundingClientRect().bottom < roof ? -1 : data.spans.findIndex((_, i) => rectOf(data, i)?.top >= roof);
+                if (from >= 0) { at = { block, data, from, to: from }; break; }
+            }
+            if (!at) return;
+        } else if (at.data.spans[at.to + by]) {
+            at.to += by;
+            if (!e.shiftKey) at.from = at.to;
+        } else if (!e.shiftKey) { // over the edge of a paragraph
+            const list = blocks();
+            let i = list.indexOf(at.block) + by;
+            while (list[i] && !wordsOf(list[i]).spans.length) i += by;
+            if (!list[i]) return;
+            const data = wordsOf(list[i]);
+            const to = by > 0 ? 0 : data.spans.length - 1;
+            at = { block: list[i], data, from: to, to };
+        }
+        const { data, from, to } = at;
+        if (!pop.hidden || selection) close(true);
+        const box = rectOf(data, to);
+        if (box.top < roof || box.bottom > innerHeight - 24) window.scrollBy({ top: box.top - innerHeight * 0.4, behavior: 'instant' });
+        paint(data, { start: data.spans[Math.min(from, to)].start, end: data.spans[Math.max(from, to)].end });
+    };
     const keys = (e) => {
+        walk(e);
         if (e.key !== 'Escape') return;
         if (!pop.hidden) close(); else toggle(false);
     };
@@ -497,7 +560,11 @@ export function initHighlightLookup() {
             article.prepend(ink);
             document.body.append(pop);
             getSelection()?.removeAllRanges();
-        } else close();
+        } else {
+            cancel();
+            close();
+            at = null;
+        }
         article[listen]('pointerdown', down);
         article[listen]('pointermove', move);
         article[listen]('pointerup', up);

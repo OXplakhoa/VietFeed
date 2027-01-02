@@ -9,11 +9,15 @@ use Illuminate\Console\Command;
 
 class FetchArticleTexts extends Command
 {
+    private const MAX_RETRIES = 3;
+
+    private const RETRY_AFTER_HOURS = 6;
+
     protected $signature = 'articles:fetch-text
         {--days=3 : Look back this many days}
         {--limit=300 : Maximum number of articles to queue}';
 
-    protected $description = 'Queue full-text and reading-time fetches for recent articles without stored text or with excluded URLs';
+    protected $description = 'Queue full-text and reading-time fetches for recent articles without stored text, with excluded URLs or whose last fetch failed';
 
     public function handle(): int
     {
@@ -42,10 +46,9 @@ class FetchArticleTexts extends Command
                     return true;
                 }
 
-                $existingStatuses = ArticleText::whereIn('_id', $ids)
-                    ->get(['_id', 'status'])
-                    ->mapWithKeys(fn (ArticleText $text): array => [(string) $text->getKey() => $text->status])
-                    ->all();
+                $existingTexts = ArticleText::whereIn('_id', $ids)
+                    ->get(['_id', 'status', 'retries', 'updated_at'])
+                    ->keyBy(fn (ArticleText $text): string => (string) $text->getKey());
 
                 foreach ($articles as $article) {
                     if (MeasureReadingTime::feedTextHost($article->original_url) !== null) {
@@ -54,15 +57,18 @@ class FetchArticleTexts extends Command
 
                     $articleId = (string) $article->getKey();
 
-                    if (array_key_exists($articleId, $existingStatuses)) {
-                        $status = $existingStatuses[$articleId];
+                    $existing = $existingTexts->get($articleId);
 
-                        if (
-                            $status === ArticleText::STATUS_UNSUPPORTED
-                            || MeasureReadingTime::fetchableHost($article->original_url) !== null
-                        ) {
+                    if ($existing?->status === ArticleText::STATUS_UNSUPPORTED) {
+                        continue;
+                    }
+
+                    if ($existing !== null && MeasureReadingTime::fetchableHost($article->original_url) !== null) {
+                        if (! $this->mayRetry($existing)) {
                             continue;
                         }
+
+                        ArticleText::whereKey($articleId)->increment('retries');
                     }
 
                     MeasureReadingTime::dispatch($articleId);
@@ -79,5 +85,17 @@ class FetchArticleTexts extends Command
         $this->info("Queued {$queued} ".($queued === 1 ? 'article' : 'articles').'.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Retries have their own counter: the job resets `attempts` to its number of tries whenever a fetch throws, so
+     * `attempts` never reaches a cap. Both the fetch and the counter touch updated_at, so a retry
+     * that is still queued is not counted again within the wait.
+     */
+    private function mayRetry(ArticleText $text): bool
+    {
+        return $text->status === ArticleText::STATUS_FAILED
+            && (int) $text->retries < self::MAX_RETRIES
+            && $text->updated_at?->lte(now()->subHours(self::RETRY_AFTER_HOURS));
     }
 }

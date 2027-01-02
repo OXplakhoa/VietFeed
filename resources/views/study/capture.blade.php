@@ -38,8 +38,6 @@
 
                     <div class="mb-4 ps-3 border-start" style="color:var(--text-muted)" data-capture-excerpt></div>
 
-                    <div class="alert alert-danger py-2 px-3 mb-3" role="alert" data-capture-error hidden></div>
-
                     <p class="mb-3" style="font-size:.85rem;color:var(--text-muted)">
                         {{ __('Chưa lưu vào tài khoản của bạn cho đến khi bạn bấm “Lưu để học”.') }}
                     </p>
@@ -52,6 +50,8 @@
                             {{ __('Hủy') }}
                         </a>
                     </div>
+                    {{-- Under the buttons, so that an error never moves the button the reader is about to press again. --}}
+                    <div class="alert alert-danger py-2 px-3 mb-0 mt-3" role="alert" data-capture-error hidden></div>
                 </div>
             </div>
         </div>

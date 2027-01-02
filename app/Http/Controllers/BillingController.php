@@ -46,7 +46,10 @@ class BillingController extends Controller
         }
 
         try {
-            return redirect()->away(app(BillingGateway::class)->checkout($request->user()), 303);
+            $url = app(BillingGateway::class)->checkout($request->user());
+
+            return $url !== null ? redirect()->away($url, 303) : redirect()->route('profile.reading-pass')
+                ->with('success', __('Bạn đã đăng ký VietFeed Pro. Trạng thái gói sẽ được cập nhật trong giây lát.'));
         } catch (BillingUnavailable) {
             return redirect()->route('pricing')->with('error', __('Stripe hiện không khả dụng. Vui lòng thử lại sau.'));
         }

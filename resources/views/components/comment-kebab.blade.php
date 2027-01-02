@@ -8,11 +8,11 @@
 <div class="dropdown">
     <button class="btn btn-sm dropdown-toggle"
             type="button"
-            data-bs-toggle="dropdown"
+            data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('Tùy chọn bình luận') }}"
             style="background:none;border:none;color:var(--text-muted);font-size:.8rem;padding:0"
             onmouseover="this.style.color='var(--text)'"
             onmouseout="this.style.color='var(--text-muted)'">
-        <i class="bi bi-three-dots-vertical"></i>
+        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
     </button>
     <ul class="dropdown-menu dropdown-menu-end" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;min-width:160px">
         @if($isOwn)
@@ -20,7 +20,7 @@
                 <button type="button"
                         class="dropdown-item"
                         style="font-size:.82rem;color:var(--text);background:none"
-                        onclick="document.getElementById('edit-comment-{{ $comment->id }}').classList.toggle('d-none')">
+                        data-toggle-form="edit-comment-{{ $comment->id }}">
                     <i class="bi bi-pencil me-2" style="color:var(--text-muted)"></i>{{ __('Sửa') }}
                 </button>
             </li>
@@ -52,12 +52,12 @@
 
 {{-- Report Modal --}}
 @if($canReport)
-<div class="modal fade" id="report-modal-{{ $comment->id }}" tabindex="-1">
+<div class="modal fade" id="report-modal-{{ $comment->id }}" tabindex="-1" aria-labelledby="report-title-{{ $comment->id }}">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="background:var(--surface);border:1px solid var(--border);border-radius:14px">
             <div class="modal-header" style="border-bottom:1px solid var(--border)">
-                <h5 class="modal-title serif" style="color:var(--text)">{{ __('Báo cáo bình luận') }}</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title serif" id="report-title-{{ $comment->id }}" style="color:var(--text)">{{ __('Báo cáo bình luận') }}</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ __('Đóng') }}"></button>
             </div>
             <form action="{{ route('reports.store', $comment) }}" method="POST">
                 @csrf

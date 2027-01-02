@@ -243,6 +243,13 @@ class SearchTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_a_list_in_the_address_is_ignored_instead_of_failing(): void
+    {
+        foreach (['/search?q[]=a', '/search?q=vang&ranker[]=bm25', '/api/live-search?q[]=ab', '/articles?q[]=a&category[]=b&source[$ne]=x'] as $address) {
+            $this->get($address)->assertOk();
+        }
+    }
+
     public function test_search_route_is_rate_limited_per_ip(): void
     {
         for ($i = 0; $i < 30; $i++) {

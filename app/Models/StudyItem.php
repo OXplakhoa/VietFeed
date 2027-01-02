@@ -17,6 +17,9 @@ class StudyItem extends Model
 
     public const ORIGIN_PASTE = 'paste';
 
+    /** Only the feed's short description, stored when the publisher's page cannot be fetched. */
+    public const ORIGIN_EXCERPT = 'excerpt';
+
     public const STATUS_READY = 'ready';
 
     public const STATUS_FETCHING = 'fetching';
@@ -100,9 +103,36 @@ class StudyItem extends Model
     public function needsCaptureFromSource(): bool
     {
         return $this->article_id !== null
-            && $this->origin === self::ORIGIN_PASTE
             && $this->source_url !== null
-            && ! $this->isAllowlistedHost();
+            && ! $this->isAllowlistedHost()
+            && $this->isExcerpt();
+    }
+
+    public function isExcerpt(): bool
+    {
+        if ($this->origin !== self::ORIGIN_PASTE || $this->article_id === null) {
+            return $this->origin === self::ORIGIN_EXCERPT;
+        }
+
+        // Excerpts were once stored as `paste` too; those still hold exactly the article's own description.
+        $article = $this->article;
+
+        return $article !== null && $this->paragraphs === self::excerptOf($article);
+    }
+
+    /** Ready text the reader brought themselves, by capture or by paste: nothing automatic may replace it. */
+    public function hasReaderText(): bool
+    {
+        return $this->status === self::STATUS_READY
+            && ($this->origin === self::ORIGIN_CAPTURE
+                || ($this->origin === self::ORIGIN_PASTE && ! $this->isExcerpt()));
+    }
+
+    /** @return array<int, string> */
+    public static function excerptOf(Article $article): array
+    {
+        return StudyText::clean((string) ($article->description ?? ''))
+            ?: StudyText::clean(StudyText::cleanTitle($article->title, __('Bài học')));
     }
 
     public function studyUrl(?Article $article = null): string
@@ -121,6 +151,7 @@ class StudyItem extends Model
         return match ($this->origin) {
             self::ORIGIN_FETCH => __('Tải từ bài gốc'),
             self::ORIGIN_CAPTURE => __('Gửi từ trình duyệt'),
+            self::ORIGIN_EXCERPT => __('Tóm tắt'),
             default => __('Dán thủ công'),
         };
     }

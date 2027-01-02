@@ -114,11 +114,6 @@ class Comment extends Model
         return $this->hasMany(Report::class, 'comment_id', '_id');
     }
 
-    public function scopeVisible($query)
-    {
-        return $query->where('is_hidden', false);
-    }
-
     /** Hidden comments stay visible to their author and staff with comments.manage. */
     public function scopeVisibleTo($query, ?User $viewer)
     {
@@ -132,10 +127,5 @@ class Comment extends Model
                 $q->orWhere('user_id', (string) $viewer->id);
             }
         });
-    }
-
-    public function scopeHidden($query)
-    {
-        return $query->where('is_hidden', true);
     }
 }

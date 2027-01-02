@@ -90,6 +90,20 @@ class ProSubscriptionTest extends TestCase
         $this->assertFalse($user->fresh()->isPro());
     }
 
+    public function test_checkout_reuses_an_open_session_and_refuses_a_second_live_subscription(): void
+    {
+        config(['services.stripe.pro_price_id' => 'price_gate7']);
+        $fake = new FakeStripeClient;
+        $this->app->instance(StripeClient::class, $fake);
+        $user = User::factory()->create(['stripe_customer_id' => 'cus_gate7']);
+
+        $fake->openCheckout = 'https://checkout.stripe.com/already_open';
+        $this->actingAs($user)->post('/billing/checkout')->assertStatus(303)->assertRedirect('https://checkout.stripe.com/already_open');
+        $fake->live = true; // paid in another tab, webhook not here yet
+        $this->post('/billing/checkout')->assertRedirect(route('profile.reading-pass'))->assertSessionHas('success');
+        $this->assertNotContains('checkout', array_column($fake->calls, 0));
+    }
+
     public function test_portal_success_guards_and_stripe_outage_flashes(): void
     {
         $fake = new FakeStripeClient;

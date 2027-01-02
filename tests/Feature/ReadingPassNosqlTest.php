@@ -166,6 +166,20 @@ class ReadingPassNosqlTest extends TestCase
         $this->actingAs($user)->get(route('profile.reading-pass'))->assertOk()->assertSee('Đã dùng 15/15 lượt trong 5 giờ qua');
     }
 
+    public function test_next_unlock_label_above_the_limit_waits_for_enough_unlocks_to_expire(): void
+    {
+        $user = $this->user();
+        $this->at('2026-06-03 12:00:00');
+        $this->seedUnlocks($user, 2, '4 hours');
+        $this->seedUnlocks($user, 1, '2 hours');
+        $this->seedUnlocks($user, 14, '1 hour');
+
+        // 17 of 15: the two from 08:00 and the one from 10:00 must expire before a pass is free, at 15:00.
+        $allowance = $this->service()->allowance($user);
+        $this->assertSame([17, 'Lượt kế tiếp sau 3 giờ 0 phút'], [$allowance['used'], $allowance['next_unlock_label']]);
+        $this->assertSame($allowance, $this->service()->accessOrLock($this->article('above-limit'), $user)['allowance']);
+    }
+
     public function test_pro_is_unlimited_and_recorded_admin_is_neither_and_admin_counts_skip_reservations(): void
     {
         $this->at('2026-06-03 12:00:00');

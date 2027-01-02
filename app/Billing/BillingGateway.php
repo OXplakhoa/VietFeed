@@ -29,7 +29,8 @@ class BillingGateway
         return DB::connection('mongodb')->getCollection($name);
     }
 
-    public function checkout(User $user): string
+    /** URL of the Checkout page, or null when Stripe already has a live Pro subscription (its webhook may still be on the way). */
+    public function checkout(User $user): ?string
     {
         return $this->stripeOperation('checkout', function () use ($user) {
             $customer = $user->stripe_customer_id;
@@ -49,9 +50,19 @@ class BillingGateway
                 Log::warning('Billing customer profile update unavailable', ['exception' => $e::class]);
             }
 
+            // Two tabs, or coming back before the webhook, must not end in two subscriptions.
+            $price = (string) config('services.stripe.pro_price_id');
+            if ($this->stripe->hasLiveSubscription($customer, $price)) {
+                return null;
+            }
+            if ($open = $this->stripe->openCheckoutUrl($customer, $price)) {
+                return $open;
+            }
+
             return $this->stripe->createCheckout([
                 'mode' => 'subscription', 'customer' => $customer,
-                'line_items' => [['price' => config('services.stripe.pro_price_id'), 'quantity' => 1]],
+                'line_items' => [['price' => $price, 'quantity' => 1]],
+                'metadata' => ['price_id' => $price],
                 'client_reference_id' => (string) $user->id,
                 'subscription_data' => ['metadata' => ['user_id' => (string) $user->id, 'type' => 'pro']],
                 'success_url' => route('billing.success').'?session_id={CHECKOUT_SESSION_ID}',
@@ -251,13 +262,6 @@ class BillingGateway
             throw new \UnexpectedValueException('Invalid subscription identity');
         }
         $subscriptions = $this->collection('subscriptions');
-        try {
-            $subscriptions->updateOne(['_id' => $id], ['$setOnInsert' => ['stripe_subscription_id' => $id]], ['upsert' => true]);
-        } catch (BulkWriteException $e) {
-            if ($e->getCode() !== 11000) {
-                throw $e;
-            }
-        }
         $token = bin2hex(random_bytes(16));
         // The lock and projection share one document: fencing is atomic. Its
         // lifetime cannot exceed the receipt lease, so an expired receipt owner
@@ -267,6 +271,14 @@ class BillingGateway
         // Each holder re-fetches current Stripe state, so serializing is sufficient.
         $deadline = microtime(true) + max(0, (int) config('services.stripe.lock_wait_ms', self::LOCK_WAIT_MS)) / 1000;
         while (true) {
+            // Inside the loop: the holder deletes the placeholder when its event has no known user.
+            try {
+                $subscriptions->updateOne(['_id' => $id], ['$setOnInsert' => ['stripe_subscription_id' => $id]], ['upsert' => true]);
+            } catch (BulkWriteException $e) {
+                if ($e->getCode() !== 11000) {
+                    throw $e;
+                }
+            }
             $lock = $subscriptions->updateOne([
                 '_id' => $id,
                 '$expr' => ['$and' => [
@@ -350,8 +362,8 @@ class BillingGateway
             }
             if ($user) {
                 User::where('_id', $user->id)->whereNull('stripe_customer_id')->update(['stripe_customer_id' => $customer]);
-                $this->cancelForPendingAccount($user, $subscription);
             }
+            $this->cancelForDeletedAccount($user, $subscription);
 
             return 'projected';
         } finally {
@@ -373,16 +385,30 @@ class BillingGateway
         return null;
     }
 
-    /** A subscription that became billable for an account awaiting deletion (e.g. a Checkout finished late) is canceled again. */
-    private function cancelForPendingAccount(User $user, array $subscription): void
+    /** A subscription that is billable for an account awaiting deletion or gone (e.g. a Checkout finished late) is canceled again. */
+    private function cancelForDeletedAccount(?User $user, array $subscription): void
     {
-        if ($user->isPendingDeletion() && in_array($subscription['status'], AccountLifecycle::BILLABLE, true)) {
-            try {
-                $this->stripe->cancelSubscription($subscription['id'], 'vietfeed-delete-cancel-'.$subscription['id']);
-            } catch (Throwable $e) {
-                // The purge worker repeats the cancellation (final step), so the webhook must still succeed.
-                Log::warning('Billing cancel for pending deletion deferred', ['exception' => $e::class]);
+        if (! in_array($subscription['status'], AccountLifecycle::BILLABLE, true)) {
+            return;
+        }
+        // Read again: a deletion requested while this event was applied may have listed the subscriptions before this one.
+        $user = $user ? User::find($user->id) : null;
+        if ($user && ! $user->isPendingDeletion()) {
+            return;
+        }
+        try {
+            $this->stripe->cancelSubscription($subscription['id'], 'vietfeed-delete-cancel-'.$subscription['id']);
+        } catch (Throwable $e) {
+            // Two ways to try again. Without its checkpoint the worker repeats the cancellation while the account is
+            // pending; and Stripe delivers the event again, which covers an account purged in the meantime. The
+            // projection is already applied and is skipped on the retry.
+            if ($user) {
+                app(AccountLifecycle::class)->workflows()->updateOne(
+                    ['_id' => (string) $user->id, 'state' => AccountLifecycle::PENDING],
+                    ['$unset' => ['steps.'.AccountLifecycle::STRIPE_STEP => '']],
+                );
             }
+            throw $e;
         }
     }
 }

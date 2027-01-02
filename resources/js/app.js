@@ -1,8 +1,4 @@
-import { initArticleReading } from './article-reading';
-import { initBronzeDrum } from './bronze-drum';
-import { initHighlightLookup } from './highlight-lookup';
-import { initRelatedStories } from './related-stories';
-import { initSharePanel } from './share-panel';
+import { initBootstrapOnDemand, loadBootstrap } from './bootstrap-on-demand';
 import { showToast as clip } from './toast';
 
 const t = (key, params = {}) => {
@@ -39,23 +35,27 @@ document.addEventListener('DOMContentLoaded', () => {
     initConfirmModal();
     initTicker();
     initStoryLens();
-    initRelatedStories();
+    initBootstrapOnDemand(() => showToast(t('Có lỗi xảy ra, vui lòng thử lại'), 'error'));
     initProCtaSheen();
     initSearchHighlight();
     initReadProgress();
     initBackToTop();
     initInstallableApp();
-    initStudyCapture();
-    initStudyFetchPoll();
-    initStudyLookup();
-    initHighlightLookup();
-    initSharePanel();
     initFlashToast();
-    initArticleReading();
-    initBronzeDrum();
 
     if (document.getElementById('infinite-scroll-anchor')) {
         initInfiniteScroll();
+    }
+    // Parts only a few pages have come as files of their own.
+    if (document.getElementById('story-related')) {
+        import('./related-stories').then((part) => part.initRelatedStories());
+    }
+    if (document.querySelector('#study-capture, [data-study-fetching], .vf-study-text[data-lookup-url]')) {
+        import('./study-tools').then((part) => {
+            part.initStudyCapture();
+            part.initStudyFetchPoll();
+            part.initStudyLookup();
+        });
     }
 });
 
@@ -261,9 +261,10 @@ function initBackToTop() {
     const halt = () => { cancelAnimationFrame(glide); glide = 0; };
     ['wheel', 'touchstart', 'keydown'].forEach((type) => window.addEventListener(type, () => { if (glide) halt(); }, { passive: true }));
     btn.addEventListener('animationend', () => btn.classList.remove('is-going'));
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
         halt();
-        if (reduce.matches) { window.scrollTo({ top: 0, behavior: 'instant' }); return; }
+        if (!e.detail) document.querySelector('.vf-mast__wordmark')?.focus({ preventScroll: true }); // this button hides at the top
+        if (reduce.matches || !e.detail) { window.scrollTo({ top: 0, behavior: 'instant' }); return; }
         btn.classList.add('is-going');
         const from = window.scrollY;
         const start = performance.now();
@@ -316,6 +317,11 @@ function initEditionSwitch() {
     window.addEventListener('resize', () => place(current(), false), { passive: true });
     document.fonts?.ready.then(() => place(current(), false));
 
+    const light = (btn) => opts.forEach((o) => {
+        o.classList.toggle('is-on', o === btn);
+        o.setAttribute('aria-pressed', o === btn ? 'true' : 'false');
+    });
+    const shown = current();
     let sent = false;
     form.addEventListener('submit', (e) => {
         const btn = e.submitter;
@@ -324,10 +330,7 @@ function initEditionSwitch() {
             return;
         }
         sent = true;
-        opts.forEach((o) => {
-            o.classList.toggle('is-on', o === btn);
-            o.setAttribute('aria-pressed', o === btn ? 'true' : 'false');
-        });
+        light(btn);
         place(btn, true);
         form.setAttribute('aria-busy', 'true');
         document.documentElement.classList.add('vf-switching');
@@ -336,6 +339,8 @@ function initEditionSwitch() {
     window.addEventListener('pageshow', (e) => {
         if (!e.persisted) return;
         sent = false;
+        light(shown);
+        place(shown, false);
         form.removeAttribute('aria-busy');
         document.documentElement.classList.remove('vf-switching');
     });
@@ -381,6 +386,7 @@ function initMasthead() {
 
     new IntersectionObserver(([entry]) => {
         const on = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+        if (!on && bar.contains(document.activeElement)) document.querySelector('.vf-mast__wordmark')?.focus({ preventScroll: true });
         bar.classList.toggle('is-on', on);
         bar.inert = !on;
     }).observe(sentinel);
@@ -427,7 +433,7 @@ function initSearchOverlay() {
         returnTo?.focus?.({ preventScroll: true });
     };
 
-    document.querySelectorAll('[data-search-open]').forEach(b => b.addEventListener('click', () => open(false)));
+    document.querySelectorAll('[data-search-open]').forEach(b => b.addEventListener('click', (e) => open(!e.detail)));
     box.querySelector('[data-search-close]')?.addEventListener('click', () => close(false));
     box.addEventListener('click', e => { if (e.target === box) close(false); });
     document.addEventListener('keydown', e => {
@@ -578,9 +584,9 @@ function initBoostToggle() {
         }
 
         const articleId = btn.dataset.articleId;
-        if (!articleId || btn.disabled) return;
+        if (!articleId || btn.ariaBusy) return;
 
-        btn.disabled = true;
+        btn.ariaBusy = 'true'; // not disabled: that would take the focus away
 
         try {
             const res = await fetch('/boosts/toggle', {
@@ -594,9 +600,10 @@ function initBoostToggle() {
             });
 
             if (res.status === 401) { window.location.href = '/login'; return; }
+            if (res.redirected) { window.location.href = res.url; return; }
 
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
+            if (!res.ok || !['added', 'removed'].includes(data.action)) {
                 showToast(data.message || t('Không thể Boost bài viết lúc này'), 'error');
                 return;
             }
@@ -607,7 +614,7 @@ function initBoostToggle() {
         } catch {
             showToast(t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
         } finally {
-            btn.disabled = false;
+            btn.ariaBusy = null;
         }
     });
 }
@@ -655,11 +662,14 @@ function initLiveSearch() {
             try {
                 const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
                 if (input.value.trim() !== q) return; // a newer query is on its way
+                if (!res.ok) throw new Error();
                 renderSearchResults(container, await res.json(), q);
                 let terms = [];
                 try { terms = JSON.parse(decodeURIComponent(res.headers.get('X-Search-Terms') || '%5B%5D')); } catch { /* no highlight */ }
                 markTerms(container.querySelectorAll('.ls-title'), terms);
-            } catch { container.style.display = 'none'; }
+            } catch {
+                if (input.value.trim() === q) container.innerHTML = `<div class="p-3 text-center" style="color:var(--text-muted);font-size:.85rem">${escHtml(t('Có lỗi xảy ra, vui lòng thử lại'))}</div>`;
+            }
         }, 300);
     });
 
@@ -673,11 +683,11 @@ function initLiveSearch() {
 function showSearchSkeleton(container) {
     container.style.display = 'block';
     container.innerHTML = Array(4).fill(`
-        <div class="skeleton-search-item">
-            <div class="sk-thumb skeleton"></div>
-            <div class="sk-stack">
-                <div class="skeleton skeleton-text" style="width:80%"></div>
-                <div class="skeleton skeleton-text sm" style="width:45%"></div>
+        <div class="live-search-item" aria-hidden="true">
+            <div class="ls-placeholder skeleton"></div>
+            <div class="ls-text">
+                <div class="ls-title"><i class="sk-line skeleton"></i><i class="sk-line skeleton d-sm-none" style="width:60%"></i></div>
+                <div class="ls-meta"><i class="sk-line skeleton" style="width:45%"></i></div>
             </div>
         </div>`).join('');
 }
@@ -838,17 +848,16 @@ function appendSkeletons(grid, count) {
     return Array.from({ length: count }, () => {
         const el = document.createElement('div');
         el.className = 'col-sm-6 col-lg-4 mb-1';
+        // The real card's own classes, so the placeholder is always the size of what replaces it.
         el.innerHTML = `
-            <div class="skeleton-card h-100 d-flex flex-column" aria-hidden="true">
-                <div class="sk-img skeleton"></div>
-                <div class="sk-body d-flex flex-column flex-grow-1">
-                    <div class="sk-line skeleton mb-2" style="width:28%;height:10px"></div>
-                    <div class="sk-line sk-w100 skeleton mb-2"></div>
-                    <div class="sk-line sk-w80 skeleton mb-3"></div>
-                    <div class="d-flex align-items-center gap-2 mt-auto">
-                        <div class="sk-line sk-w55 skeleton mb-0" style="height:10px"></div>
-                        <div class="skeleton ms-auto" style="width:46px;height:26px;border-radius:999px"></div>
-                        <div class="skeleton" style="width:28px;height:28px;border-radius:6px"></div>
+            <div class="article-card vf-card is-loading" aria-hidden="true">
+                <div class="article-card-media-link"><div class="article-card-img skeleton"></div></div>
+                <div class="article-card-body">
+                    <span class="article-card-cat"><i class="sk-line skeleton" style="width:72px"></i></span>
+                    <div class="article-card-title"><i class="sk-line skeleton"></i><i class="sk-line skeleton"></i><i class="sk-line skeleton" style="width:55%"></i></div>
+                    <div class="article-card-meta">
+                        <div class="article-card-byline"><i class="sk-line skeleton" style="width:70%"></i></div>
+                        <div class="article-card-actions"><span class="boost-btn"><i class="bi bi-lightning-charge"></i><span class="boost-count">0</span></span><span class="bookmark-btn"><i class="bi bi-bookmark"></i></span></div>
                     </div>
                 </div>
             </div>`;
@@ -867,16 +876,17 @@ function initFadeIn() {
     els.forEach(el => obs.observe(el));
 }
 
-// ── Comment Reply Toggle ───────────────────────────────────────
+// ── Reply, edit and appeal forms ───────────────────────────────────────
 function initCommentReplyToggle() {
     document.addEventListener('click', e => {
-        const btn = e.target.closest('.reply-toggle-btn');
-        if (!btn) return;
-        const target = document.getElementById(btn.dataset.target);
-        if (target) {
-            target.classList.toggle('d-none');
-            target.querySelector('textarea')?.focus();
-        }
+        const btn = e.target.closest('[data-toggle-form]');
+        const target = btn && document.getElementById(btn.dataset.toggleForm);
+        if (!target) return;
+        target.hidden = !target.hidden;
+        if (!target.hidden) { target.querySelector('textarea')?.focus(); return; }
+        // Closed: back to what opened it, or to the menu that holds it.
+        const opener = [...document.querySelectorAll(`[data-toggle-form="${CSS.escape(target.id)}"]`)].find((el) => !target.contains(el));
+        (opener?.closest('.dropdown')?.querySelector('[data-bs-toggle]') ?? opener)?.focus();
     });
 }
 
@@ -895,6 +905,28 @@ function initFlashToast() {
 }
 
 window.showToast = showToast;
+window.vfBootstrap = loadBootstrap;
+
+// ── A box over the page: focus goes in, cannot leave, and comes back to where it was ──
+const _boxes = new Map();
+
+function enterBox(box, first) {
+    if (_boxes.has(box)) return;
+    const behind = [...document.body.children].filter((el) => el !== box && !el.inert && el.tagName !== 'SCRIPT' && el.id !== 'toast-container');
+    _boxes.set(box, { behind, from: document.activeElement });
+    box.classList.add('open');
+    behind.forEach((el) => { el.inert = true; });
+    first?.focus();
+}
+
+function leaveBox(box) {
+    const was = _boxes.get(box);
+    if (!was) return;
+    _boxes.delete(box);
+    box.classList.remove('open');
+    was.behind.forEach((el) => { el.inert = false; });
+    if (was.from?.isConnected) was.from.focus({ preventScroll: true });
+}
 
 // ── Email Verification Modal ───────────────────────────────────
 function initVerificationModal() {
@@ -909,34 +941,38 @@ function initVerificationModal() {
     });
 
     document.getElementById('verify-modal-close')?.addEventListener('click', closeVerifyModal);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeVerifyModal(); });
 
     btn?.addEventListener('click', async () => {
-        if (btn.classList.contains('sent')) return;
-        btn.disabled = true;
+        if (btn.classList.contains('sent') || btn.ariaBusy) return;
+        btn.ariaBusy = 'true';
         btn.textContent = t('Đang gửi…');
         try {
-            await fetch('/email/verification-notification', {
+            const res = await fetch('/email/verification-notification', {
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
             });
+            if (!res.ok) throw new Error();
             btn.textContent = t('✓ Đã gửi! Kiểm tra hộp thư');
             btn.classList.add('sent');
+            btn.ariaBusy = null;
             setTimeout(() => closeVerifyModal(), 4000);
         } catch {
-            btn.disabled = false;
+            btn.ariaBusy = null;
             btn.textContent = t('Gửi lại email xác minh');
+            showToast(t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
         }
     });
 }
 
 function openVerifyModal() {
     const backdrop = document.getElementById('verify-modal-backdrop');
-    if (backdrop) backdrop.classList.add('open');
+    if (backdrop) enterBox(backdrop, document.getElementById('verify-resend-btn'));
 }
 
 function closeVerifyModal() {
     const backdrop = document.getElementById('verify-modal-backdrop');
-    if (backdrop) backdrop.classList.remove('open');
+    if (backdrop) leaveBox(backdrop);
 }
 
 function showVerifyToast(message = t('Xác minh email để sử dụng tính năng này.'), label = t('Xác minh ngay →'), duration = 8000) {
@@ -982,12 +1018,12 @@ function vfConfirm({ title, message, confirmText, icon, onConfirm }) {
     document.getElementById('vf-confirm-message').textContent = message     || t('Bạn có chắc muốn thực hiện hành động này?');
     document.getElementById('vf-confirm-btn').textContent     = confirmText || t('Xóa');
     _confirmCallback = onConfirm;
-    backdrop.classList.add('open');
-    setTimeout(() => document.getElementById('vf-cancel-btn')?.focus(), 50);
+    enterBox(backdrop, document.getElementById('vf-cancel-btn'));
 }
 
 function closeConfirmModal() {
-    document.getElementById('vf-confirm-backdrop')?.classList.remove('open');
+    const backdrop = document.getElementById('vf-confirm-backdrop');
+    if (backdrop) leaveBox(backdrop);
     _confirmCallback = null;
 }
 
@@ -1021,13 +1057,7 @@ function initTicker() {
     setInterval(() => { if (!document.hidden) _pollTicker(); }, 60_000);
 
     document.querySelectorAll('.vf-ticker-pill').forEach(pill => {
-        pill.addEventListener('click', () => _toggleTickerPopover(pill));
-        pill.addEventListener('keydown', e => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                _toggleTickerPopover(pill);
-            }
-        });
+        pill.addEventListener('click', (e) => _toggleTickerPopover(pill, !e.detail));
     });
 
     document.addEventListener('click', e => {
@@ -1036,9 +1066,12 @@ function initTicker() {
         }
     });
 
-    document.getElementById('vf-ticker-popover')
-        ?.querySelector('.vf-ticker-popover__close')
-        ?.addEventListener('click', _closeTickerPopover);
+    const popover = document.getElementById('vf-ticker-popover');
+    popover?.querySelector('.vf-ticker-popover__close')?.addEventListener('click', _closeTickerPopover);
+    popover?.addEventListener('keydown', e => {
+        if (e.key === 'Tab') _closeTickerPopover(); // its only control is the ×: Tab goes on from the price it belongs to
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && _tickerOpenMetric) _closeTickerPopover(); });
 }
 
 async function _pollTicker() {
@@ -1064,6 +1097,10 @@ function renderTicker(data) {
     _renderPill('sjc', data?.sjc);
 }
 
+const _flat = (d) => Math.abs(d.delta_pct ?? 0) < 0.005;
+// Arrow and colour say what the number beside them says; only a flat day takes them from the week's line.
+const _tickerUp = (d) => (_flat(d) ? d.trend === 'up' : d.delta_pct > 0);
+
 function _renderPill(metric, d) {
     const pill = document.querySelector(`.vf-ticker-pill[data-metric="${metric}"]`);
     if (!pill) return;
@@ -1085,17 +1122,17 @@ function _renderPill(metric, d) {
     pill.style.display = '';
     pill.classList.remove('is-loading');
 
-    const color = d.trend === 'up' ? '#22c55e' : 'var(--accent)';
+    const color = _tickerUp(d) ? '#22c55e' : 'var(--accent)';
     pill.style.setProperty('--spark-color', color);
 
     const arrowIcon = pill.querySelector('.vf-ticker-arrow');
-    const hideDelta = Math.abs(d.delta_pct ?? 0) < 0.005;
+    const hideDelta = _flat(d);
 
     if (valueEl)   valueEl.textContent   = metric === 'usd' ? _fmtVND(d.value) : _fmtGold(d.sell);
     // Hide what's weak: a flat day shows no "+0.00%" (DESIGN.md › Copy).
     if (deltaSpan) deltaSpan.textContent = hideDelta ? '' : ((d.delta_pct >= 0 ? '+' : '') + (d.delta_pct ?? 0).toFixed(2) + '%');
     deltaWrap?.toggleAttribute('hidden', hideDelta);
-    if (arrowIcon) arrowIcon.className   = `vf-ticker-arrow bi bi-arrow-${d.trend === 'up' ? 'up' : 'down'}-short`;
+    if (arrowIcon) arrowIcon.className   = `vf-ticker-arrow bi bi-arrow-${_tickerUp(d) ? 'up' : 'down'}-short`;
 
     _drawSparkline(pill.querySelector('.vf-ticker-spark'), d.history, 48, 20, 2.5);
 
@@ -1125,7 +1162,7 @@ function _drawSparkline(svg, history, W, H, pad) {
     if (dot) { dot.setAttribute('cx', last[0].toFixed(1)); dot.setAttribute('cy', last[1].toFixed(1)); }
 }
 
-function _toggleTickerPopover(pill) {
+function _toggleTickerPopover(pill, byKey = false) {
     const metric  = pill.dataset.metric;
     const popover = document.getElementById('vf-ticker-popover');
     if (!popover || !_tickerData?.[metric]) return;
@@ -1136,6 +1173,7 @@ function _toggleTickerPopover(pill) {
     }
 
     _tickerOpenMetric = metric;
+    _markTickerPills();
     _populatePopover(pill, _tickerData);
 
     // Position below the pill (fixed coords from viewport)
@@ -1149,7 +1187,13 @@ function _toggleTickerPopover(pill) {
     popover.style.left = `${left}px`;
     popover.style.display = 'block';
     popover.setAttribute('aria-hidden', 'false');
-    requestAnimationFrame(() => popover.classList.add('open'));
+    if (!byKey) { requestAnimationFrame(() => popover.classList.add('open')); return; }
+    popover.classList.add('open');
+    popover.querySelector('.vf-ticker-popover__close').focus({ preventScroll: true });
+}
+
+function _markTickerPills() {
+    document.querySelectorAll('.vf-ticker-pill').forEach((pill) => pill.setAttribute('aria-expanded', String(pill.dataset.metric === _tickerOpenMetric)));
 }
 
 function _populatePopover(pill, data) {
@@ -1158,7 +1202,7 @@ function _populatePopover(pill, data) {
     const popover = document.getElementById('vf-ticker-popover');
     if (!popover || !d) return;
 
-    const color = d.trend === 'up' ? '#22c55e' : 'var(--accent)';
+    const color = _tickerUp(d) ? '#22c55e' : 'var(--accent)';
     popover.style.setProperty('--spark-color', color);
 
     popover.querySelector('.vf-ticker-popover__title').textContent =
@@ -1168,7 +1212,7 @@ function _populatePopover(pill, data) {
         d.stale ? `<span class="vf-ticker-stale-tag">${escHtml(t('Dữ liệu cũ'))}</span>` : '';
 
     const valuesEl  = popover.querySelector('.vf-ticker-popover__values');
-    const hideDelta = Math.abs(d.delta_pct ?? 0) < 0.005;
+    const hideDelta = _flat(d);
     const sign      = d.delta_pct >= 0 ? '+' : '';
     const pctStr    = `${sign}${(d.delta_pct ?? 0).toFixed(4)}%`;
     const deltaRow  = hideDelta ? '' : `
@@ -1204,10 +1248,12 @@ function _populatePopover(pill, data) {
 
 function _closeTickerPopover() {
     const popover = document.getElementById('vf-ticker-popover');
-    if (!popover) return;
+    if (!popover || !_tickerOpenMetric) return;
+    if (popover.contains(document.activeElement)) document.querySelector(`.vf-ticker-pill[data-metric="${_tickerOpenMetric}"]`)?.focus({ preventScroll: true });
     popover.classList.remove('open');
     popover.setAttribute('aria-hidden', 'true');
     _tickerOpenMetric = null;
+    _markTickerPills();
     popover.addEventListener('transitionend', () => {
         if (!popover.classList.contains('open')) popover.style.display = 'none';
     }, { once: true });
@@ -1318,7 +1364,7 @@ function initStoryLens() {
             updates.forEach(({ name, section, items }) => {
                 const element = elements[name];
                 element.dataset.state = section.state;
-                element.querySelector('[data-section-status]').textContent = `${labels[section.state]} (${section.state})`;
+                element.querySelector('[data-section-status]').textContent = labels[section.state];
                 element.querySelector('[data-section-data]').replaceChildren(...items);
             });
             stopped = names.every(name => elements[name].dataset.state === 'ready');
@@ -1353,587 +1399,4 @@ function initProCtaSheen() {
     }, { threshold: 0.3 });
 
     btns.forEach((btn) => observer.observe(btn));
-}
-
-// ── Study Mode: bookmarklet receiver (/hoc/nhan) ───────────────
-function initStudyCapture() {
-    const root = document.getElementById('study-capture');
-    if (!root) return;
-
-    const waitingEl = root.querySelector('[data-capture-waiting]');
-    const noOpenerEl = root.querySelector('[data-capture-no-opener]');
-    const previewEl = root.querySelector('[data-capture-preview]');
-    const titleEl = root.querySelector('[data-capture-title]');
-    const hostEl = root.querySelector('[data-capture-host]');
-    const countEl = root.querySelector('[data-capture-count]');
-    const excerptEl = root.querySelector('[data-capture-excerpt]');
-    const saveBtn = root.querySelector('[data-capture-save]');
-    const errorEl = root.querySelector('[data-capture-error]');
-
-    if (!window.opener) {
-        if (waitingEl) waitingEl.hidden = true;
-        if (noOpenerEl) noOpenerEl.hidden = false;
-        return;
-    }
-
-    let captured = null;
-    let saving = false;
-
-    const showError = (message) => {
-        if (!errorEl) return;
-        errorEl.textContent = message;
-        errorEl.hidden = false;
-    };
-
-    window.addEventListener('message', (e) => {
-        if (e.source !== window.opener) return;
-        if (!e.data || typeof e.data !== 'object' || e.data.type !== 'vf-study') return;
-
-        const title = typeof e.data.title === 'string' ? e.data.title.trim() : '';
-        const url = typeof e.data.url === 'string' ? e.data.url.trim() : '';
-        const paragraphs = Array.isArray(e.data.paragraphs)
-            ? e.data.paragraphs.filter((p) => typeof p === 'string' && p.trim() !== '').map((p) => p.trim())
-            : [];
-
-        if (waitingEl) waitingEl.hidden = true;
-        if (previewEl) previewEl.hidden = false;
-
-        if (!paragraphs.length) {
-            if (saveBtn) saveBtn.disabled = true;
-            showError(root.dataset.labelEmpty || t('Không tìm thấy nội dung phù hợp từ trang vừa mở.'));
-            return;
-        }
-
-        captured = { title: title || url, url, paragraphs };
-
-        if (titleEl) titleEl.textContent = captured.title;
-        if (hostEl) {
-            try {
-                hostEl.textContent = url ? new URL(url).hostname.replace(/^www\./, '') : '';
-            } catch {
-                hostEl.textContent = '';
-            }
-        }
-        if (countEl) {
-            const tpl = root.dataset.labelParagraphs || ':n đoạn văn';
-            countEl.textContent = tpl.replace(':n', String(paragraphs.length));
-        }
-        if (excerptEl) {
-            excerptEl.replaceChildren(...paragraphs.slice(0, 3).map((text) => {
-                const p = document.createElement('p');
-                p.className = 'mb-2';
-                p.textContent = text;
-                return p;
-            }));
-        }
-        if (errorEl) errorEl.hidden = true;
-        if (saveBtn) saveBtn.disabled = false;
-    });
-
-    const signalReady = () => {
-        if (captured || !window.opener) return;
-        try { window.opener.postMessage({ type: 'vf-study-ready' }, '*'); } catch {}
-    };
-    signalReady();
-    setTimeout(signalReady, 300);
-
-    saveBtn?.addEventListener('click', async () => {
-        if (!captured || saving) return;
-        saving = true;
-        saveBtn.disabled = true;
-        saveBtn.textContent = root.dataset.labelSaving || t('Đang lưu…');
-        if (errorEl) errorEl.hidden = true;
-
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-
-        try {
-            const res = await fetch(root.dataset.storeUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrf,
-                    'Accept': 'application/json',
-                },
-                body: JSON.stringify(captured),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok || !data.url) {
-                throw new Error(data.message || root.dataset.labelError || t('Không thể lưu bài học lúc này. Vui lòng thử lại.'));
-            }
-            window.location.href = data.url;
-        } catch (err) {
-            saving = false;
-            saveBtn.disabled = false;
-            saveBtn.textContent = root.dataset.labelSave || t('Lưu để học');
-            showError(err instanceof Error && err.message ? err.message : (root.dataset.labelError || t('Không thể lưu bài học lúc này. Vui lòng thử lại.')));
-        }
-    });
-}
-
-// ── Study Mode: poll/refresh while fetching article text ───────
-function initStudyFetchPoll() {
-    const el = document.querySelector('[data-study-fetching]');
-    if (!el) return;
-
-    const pollUrl = el.dataset.pollUrl || window.location.href;
-    let timer;
-    let request;
-    let attempts = 0;
-    let stopped = false;
-
-    const schedule = (ms = 2000) => {
-        clearTimeout(timer);
-        if (!stopped && !document.hidden && attempts < 30) {
-            timer = setTimeout(poll, ms);
-        }
-    };
-
-    const poll = async () => {
-        if (stopped || document.hidden || request) return;
-        attempts += 1;
-        const controller = new AbortController();
-        request = controller;
-        const timeout = setTimeout(() => controller.abort(), 8000);
-
-        try {
-            const res = await fetch(pollUrl, {
-                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                cache: 'no-store',
-                signal: controller.signal,
-            });
-            if (!res.ok) throw new Error('Unavailable');
-            const data = await res.json();
-            if (data.status && data.status !== 'fetching') {
-                stopped = true;
-                window.location.reload();
-                return;
-            }
-        } catch {
-            // Keep polling until max attempts or user refreshes.
-        } finally {
-            clearTimeout(timeout);
-            request = null;
-            schedule();
-        }
-    };
-
-    document.addEventListener('visibilitychange', () => {
-        clearTimeout(timer);
-        if (document.hidden) request?.abort();
-        else schedule(1000);
-    });
-
-    schedule();
-}
-
-// ── Study Mode: inline word/sentence lookup popover ────────────
-function initStudyLookup() {
-    const container = document.querySelector('.vf-study-text[data-lookup-url]');
-    if (!container) return;
-
-    const lookupUrl = container.dataset.lookupUrl;
-    const saveUrl = container.dataset.saveWordUrl || '';
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-    let labels = {};
-    try { labels = JSON.parse(container.dataset.studyI18n || '{}'); } catch {}
-    const msg = (k, fallback) => labels[k] || t(fallback);
-
-    const pop = document.createElement('div');
-    pop.className = 'vf-study-card shadow-lg p-3';
-    pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', msg('title', 'Tra nghĩa'));
-    pop.hidden = true;
-    pop.style.cssText = 'position:fixed;z-index:1060;max-height:70vh;overflow-y:auto;color:inherit;';
-
-    const head = document.createElement('div');
-    head.className = 'd-flex align-items-center justify-content-between gap-2 mb-2';
-    const titleEl = document.createElement('div');
-    titleEl.className = 'small fw-semibold text-truncate';
-    titleEl.style.color = 'var(--text-muted)';
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'btn btn-sm p-0 border-0 bg-transparent ms-auto';
-    closeBtn.style.cssText = 'color:var(--text-muted);line-height:1;font-size:1.1rem;';
-    closeBtn.setAttribute('aria-label', msg('close', 'Đóng'));
-    closeBtn.textContent = '×';
-    head.append(titleEl, closeBtn);
-
-    const body = document.createElement('div');
-    body.setAttribute('aria-live', 'polite');
-    pop.append(head, body);
-    document.body.append(pop);
-
-    let activeRect = null;
-    let openScrollY = 0;
-    let lastKey = '';
-    let controller = null;
-    let debounceTimer = null;
-
-    const close = () => {
-        controller?.abort();
-        controller = null;
-        pop.hidden = true;
-        lastKey = '';
-        activeRect = null;
-    };
-
-    const position = (rect) => {
-        const pad = 12;
-        const popW = Math.min(340, window.innerWidth - pad * 2);
-        pop.style.width = `${popW}px`;
-        pop.hidden = false;
-        const popH = pop.offsetHeight || 120;
-        let left = rect.left + rect.width / 2 - popW / 2;
-        left = Math.max(pad, Math.min(left, window.innerWidth - popW - pad));
-        let top = rect.bottom + 8;
-        if (top + popH > window.innerHeight - pad && rect.top - popH - 8 >= pad) {
-            top = rect.top - popH - 8;
-        } else {
-            top = Math.max(pad, Math.min(top, window.innerHeight - popH - pad));
-        }
-        pop.style.left = `${Math.round(left)}px`;
-        pop.style.top = `${Math.round(top)}px`;
-    };
-
-    const showNote = (text, isError = false) => {
-        const p = document.createElement('p');
-        p.className = isError ? 'mb-0 small text-danger' : 'mb-0 small';
-        p.textContent = text;
-        body.replaceChildren(p);
-        if (activeRect) position(activeRect);
-    };
-
-    const showLoading = () => {
-        const wrap = document.createElement('div');
-        wrap.className = 'd-flex align-items-center gap-2 small';
-        wrap.style.color = 'var(--text-muted)';
-        const spin = document.createElement('span');
-        spin.className = 'spinner-border spinner-border-sm';
-        spin.setAttribute('aria-hidden', 'true');
-        const txt = document.createElement('span');
-        txt.textContent = msg('loading', 'Đang tra nghĩa…');
-        wrap.append(spin, txt);
-        body.replaceChildren(wrap);
-    };
-
-    const upsertChip = (word) => {
-        const wrap = document.querySelector('[data-study-words]');
-        const list = wrap?.querySelector('[data-study-words-list]');
-        const heading = wrap?.querySelector('[data-study-words-heading]');
-        if (!wrap || !list || !word?.headword) return;
-
-        wrap.hidden = false;
-        const existing = [...list.children].find((el) => el.dataset.studyWord === word.headword);
-        const chip = existing || document.createElement('span');
-        chip.className = 'vf-study-card d-inline-flex align-items-baseline gap-1 px-2 py-1 rounded-pill';
-        chip.dataset.studyWord = word.headword;
-        chip.style.cssText = 'font-size:.82rem;line-height:1.3;';
-        chip.title = [word.reading, word.meaning].filter(Boolean).join(' — ');
-
-        const hw = document.createElement('span');
-        hw.className = 'fw-medium';
-        hw.textContent = word.headword;
-        chip.replaceChildren(hw);
-        if (word.meaning) {
-            const m = document.createElement('span');
-            m.style.color = 'var(--text-muted)';
-            const short = word.meaning.length > 36 ? `${word.meaning.slice(0, 36)}…` : word.meaning;
-            m.textContent = `· ${short}`;
-            chip.append(m);
-        }
-        if (!existing) list.prepend(chip);
-        if (heading) {
-            const tpl = heading.dataset.labelTemplate || 'Từ đã lưu (:n)';
-            heading.textContent = tpl.replace(':n', String(list.children.length));
-        }
-    };
-
-    const mutedLine = (text) => {
-        const p = document.createElement('p');
-        p.className = 'mb-1 small';
-        p.style.color = 'var(--text-muted)';
-        p.textContent = text;
-        return p;
-    };
-
-    // Chrome and Edge ship an on-device translator: free, and the text never leaves the reader's machine.
-    const translateInBrowser = async (text, sourceLanguage, targetLanguage, signal) => {
-        const pair = { sourceLanguage, targetLanguage };
-        const unsupported = () => showNote(msg('translate_unsupported', 'Chưa dịch được đoạn này trên trình duyệt của bạn.'));
-        const run = async (onProgress) => {
-            const translator = await window.Translator.create({
-                ...pair,
-                monitor: (m) => m.addEventListener('downloadprogress', (e) => onProgress?.(Math.round(e.loaded * 100))),
-            });
-            try {
-                const translation = await translator.translate(text);
-                if (signal.aborted) return;
-                renderResult({ mode: 'sentence', translation }, '');
-                body.append(mutedLine(msg('translate_source', 'Dịch ngay trên trình duyệt của bạn.')));
-            } finally {
-                translator.destroy?.();
-            }
-        };
-
-        if (!('Translator' in window)) return unsupported();
-        try {
-            const state = await window.Translator.availability(pair);
-            if (signal.aborted) return;
-            if (state === 'unavailable') return unsupported();
-            if (state === 'available') return await run();
-
-            // Downloading needs a click, and the reader should know why there is a wait.
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'vf-btn btn-outline-accent btn-sm mt-1';
-            btn.textContent = msg('translate_download', 'Tải bộ dịch');
-            btn.addEventListener('click', async () => {
-                btn.disabled = true;
-                const progress = (percent) => {
-                    btn.textContent = msg('translate_downloading', 'Đang tải bộ dịch… :percent%').replace(':percent', String(percent));
-                };
-                progress(0);
-                try {
-                    await run(progress);
-                } catch {
-                    if (!signal.aborted) unsupported();
-                }
-            });
-            body.replaceChildren(mutedLine(msg('translate_download_hint', 'Lần đầu cần tải bộ dịch về trình duyệt.')), btn);
-            if (activeRect) position(activeRect);
-        } catch {
-            if (!signal.aborted) unsupported();
-        }
-    };
-
-    const renderResult = (data, sentence) => {
-        const frag = document.createDocumentFragment();
-        let picked = null;
-        let pickedReading = null;
-        if (data.mode === 'word') {
-            const top = document.createElement('div');
-            top.className = 'd-flex flex-wrap align-items-baseline gap-2 mb-2';
-            const hw = document.createElement('strong');
-            hw.textContent = data.headword || '';
-            top.append(hw);
-            if (data.reading) {
-                const rd = document.createElement('span');
-                rd.className = 'small';
-                rd.style.color = 'var(--text-muted)';
-                rd.textContent = data.reading;
-                top.append(rd);
-            }
-            frag.append(top);
-
-            const groups = Array.isArray(data.entries) ? data.entries : [{ part_of_speech: data.part_of_speech, meanings: data.meanings }];
-            const total = groups.reduce((n, g) => n + (g.meanings?.length || 0), 0);
-            picked = groups[0]?.meanings?.[0] ? String(groups[0].meanings[0]) : null;
-            pickedReading = groups[0]?.reading || null;
-            if (data.entries && groups.every((g) => g.lang === 'en') && container.lang === 'ja' && document.documentElement.lang.startsWith('vi')) {
-                frag.append(mutedLine(msg('english_only', 'Từ này chưa có nghĩa tiếng Việt.')));
-            }
-            groups.forEach((group) => {
-                const label = [group.part_of_speech, group.reading].filter(Boolean).join(' · ');
-                if (label) frag.append(mutedLine(label));
-                const ul = document.createElement('ul');
-                ul.className = 'mb-2 ps-3 small';
-                if (group.lang) ul.lang = group.lang;
-                (group.meanings || []).forEach((item) => {
-                    const li = document.createElement('li');
-                    li.textContent = String(item);
-                    if (saveUrl && total > 1) {
-                        const pick = () => {
-                            picked = String(item);
-                            pickedReading = group.reading || null;
-                            pop.querySelectorAll('[data-meaning]').forEach((el) => {
-                                el.setAttribute('aria-pressed', String(el === li));
-                                el.style.fontWeight = el === li ? '600' : '';
-                            });
-                        };
-                        li.dataset.meaning = '';
-                        li.tabIndex = 0;
-                        li.setAttribute('role', 'button');
-                        li.setAttribute('aria-pressed', 'false');
-                        li.style.cursor = 'pointer';
-                        li.addEventListener('click', pick);
-                        li.addEventListener('keydown', (e) => {
-                            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
-                        });
-                    }
-                    ul.append(li);
-                });
-                frag.append(ul);
-            });
-            if (saveUrl && total > 1) frag.append(mutedLine(msg('pick_meaning', 'Chạm vào nghĩa bạn muốn lưu.')));
-            if (data.sources?.length) frag.append(mutedLine(msg('source', 'Nguồn: :source').replace(':source', data.sources.join(', '))));
-
-            const foot = document.createElement('div');
-            foot.className = 'd-flex align-items-center justify-content-between gap-2 mt-2';
-            if (data.level) {
-                const lv = document.createElement('span');
-                lv.className = 'small';
-                lv.style.color = 'var(--text-muted)';
-                lv.textContent = msg('estimate', 'Ước lượng: :level').replace(':level', String(data.level));
-                foot.append(lv);
-            }
-            if (saveUrl) {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'vf-btn btn-outline-accent btn-sm ms-auto';
-                btn.textContent = msg('save', 'Lưu từ');
-                btn.addEventListener('click', async () => {
-                    if (btn.disabled) return;
-                    btn.disabled = true;
-                    btn.textContent = msg('saving', 'Đang lưu…');
-                    try {
-                        const res = await fetch(saveUrl, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
-                            body: JSON.stringify({
-                                headword: String(data.headword || '').slice(0, 40),
-                                reading: pickedReading || data.reading ? String(pickedReading || data.reading).slice(0, 60) : null,
-                                meaning: picked ? picked.slice(0, 200) : null,
-                                sentence: sentence ? sentence.slice(0, 300) : null,
-                            }),
-                        });
-                        const payload = await res.json().catch(() => ({}));
-                        if (!res.ok || !payload.word) throw new Error(payload.message || msg('save_error', 'Chưa lưu được từ lúc này, thử lại sau.'));
-                        btn.textContent = msg('saved', 'Đã lưu');
-                        upsertChip(payload.word);
-                    } catch (err) {
-                        btn.disabled = false;
-                        btn.textContent = msg('save', 'Lưu từ');
-                        showNote(err instanceof Error && err.message ? err.message : msg('save_error', 'Chưa lưu được từ lúc này, thử lại sau.'), true);
-                    }
-                });
-                foot.append(btn);
-            }
-            frag.append(foot);
-        } else {
-            const tr = document.createElement('p');
-            tr.className = 'mb-2 small';
-            tr.textContent = data.translation || '';
-            frag.append(tr);
-            const notes = Array.isArray(data.grammar) ? data.grammar.slice(0, 3) : [];
-            if (notes.length) {
-                const lbl = document.createElement('div');
-                lbl.className = 'small fw-semibold mb-1';
-                lbl.textContent = msg('grammar', 'Ngữ pháp');
-                const ul = document.createElement('ul');
-                ul.className = 'list-unstyled mb-0 small d-flex flex-column gap-1';
-                notes.forEach((n) => {
-                    const li = document.createElement('li');
-                    const pat = document.createElement('span');
-                    pat.className = 'fw-semibold';
-                    pat.textContent = n.pattern || '';
-                    const exp = document.createElement('span');
-                    exp.style.color = 'var(--text-muted)';
-                    exp.textContent = n.explanation ? ` — ${n.explanation}` : '';
-                    li.append(pat, exp);
-                    ul.append(li);
-                });
-                frag.append(lbl, ul);
-            }
-        }
-        body.replaceChildren(frag);
-        if (activeRect) position(activeRect);
-    };
-
-    const extractSentence = (para, range, selected) => {
-        const full = (para.textContent || '').normalize('NFC').replace(/\s+/g, ' ').trim();
-        if (!full) return '';
-        const pre = document.createRange();
-        pre.selectNodeContents(para);
-        pre.setEnd(range.startContainer, range.startOffset);
-        let idx = pre.toString().normalize('NFC').replace(/\s+/g, ' ').trimStart().length;
-        if (idx >= full.length) idx = Math.max(0, full.indexOf(selected));
-        const enders = /[.!?。！？]/;
-        let start = idx;
-        while (start > 0 && !enders.test(full[start - 1])) start -= 1;
-        let end = Math.min(full.length, idx + selected.length);
-        while (end < full.length && !enders.test(full[end])) end += 1;
-        if (end < full.length && enders.test(full[end])) end += 1;
-        let sentence = full.slice(start, end).trim();
-        if ([...sentence].length > 300) {
-            const rel = Math.max(0, sentence.indexOf(selected));
-            const sliceStart = Math.max(0, rel - 100);
-            sentence = [...sentence].slice(sliceStart, sliceStart + 300).join('').trim();
-        }
-        return sentence;
-    };
-
-    const handleSelection = async () => {
-        const sel = window.getSelection();
-        if (!sel || sel.isCollapsed || !sel.rangeCount) return;
-        const anchorEl = sel.anchorNode?.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
-        if (!(anchorEl instanceof Element) || !container.contains(anchorEl)) return;
-        const para = anchorEl.closest('p');
-        if (!para || !container.contains(para)) return;
-
-        const range = sel.getRangeAt(0).cloneRange();
-        const pRange = document.createRange();
-        pRange.selectNodeContents(para);
-        if (range.compareBoundaryPoints(Range.START_TO_START, pRange) < 0) range.setStart(pRange.startContainer, pRange.startOffset);
-        if (range.compareBoundaryPoints(Range.END_TO_END, pRange) > 0) range.setEnd(pRange.endContainer, pRange.endOffset);
-
-        const text = range.toString().normalize('NFC').replace(/\s+/g, ' ').trim();
-        if (!text) return;
-        const rect = range.getBoundingClientRect();
-        if (!rect.width && !rect.height) return;
-
-        const key = `${text}|${Math.round(rect.left)}|${Math.round(rect.top)}`;
-        if (key === lastKey && !pop.hidden) return;
-        lastKey = key;
-        activeRect = rect;
-        openScrollY = window.scrollY;
-        titleEl.textContent = text;
-
-        if ([...text].length > 400) {
-            showNote(msg('too_long', 'Chọn đoạn ngắn hơn (tối đa 400 ký tự).'));
-            return;
-        }
-
-        const sentence = extractSentence(para, range, text);
-        showLoading();
-        position(rect);
-
-        controller?.abort();
-        controller = new AbortController();
-        try {
-            const res = await fetch(lookupUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
-                body: JSON.stringify({ text, context: sentence }),
-                signal: controller.signal,
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-                showNote(data.message || msg('error', 'Chưa tra được lúc này, thử lại sau ít phút.'), true);
-                return;
-            }
-            if (data.mode === 'translate') {
-                await translateInBrowser(text, data.source, data.target, controller.signal);
-                return;
-            }
-            renderResult(data, sentence);
-        } catch (err) {
-            if (err?.name === 'AbortError') return;
-            showNote(msg('error', 'Chưa tra được lúc này, thử lại sau ít phút.'), true);
-        }
-    };
-
-    const scheduleCheck = (delay) => {
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(handleSelection, delay);
-    };
-
-    container.addEventListener('mouseup', () => scheduleCheck(10));
-    container.addEventListener('touchend', () => scheduleCheck(120), { passive: true });
-    document.addEventListener('selectionchange', () => scheduleCheck(280));
-    closeBtn.addEventListener('click', close);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) close(); });
-    document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target)) close(); });
-    window.addEventListener('scroll', () => {
-        if (!pop.hidden && Math.abs(window.scrollY - openScrollY) > 200) close();
-    }, { passive: true });
 }

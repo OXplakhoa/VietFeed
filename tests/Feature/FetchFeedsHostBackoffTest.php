@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\FetchArticleImage;
 use App\Jobs\FetchSourceFeedJob;
 use App\Jobs\MeasureReadingTime;
+use App\Models\Article;
 use App\Models\Category;
 use App\Models\Source;
 use App\Services\Rss\Exceptions\FeedFetchException;
@@ -272,5 +273,34 @@ class FetchFeedsHostBackoffTest extends TestCase
         $this->assertTrue($event->withoutOverlapping);
         $this->assertSame(25, $event->expiresAt);
         $this->assertTrue($event->runInBackground);
+    }
+
+    public function test_a_feed_cannot_store_a_script_address_a_video_as_photo_or_take_a_date_away(): void
+    {
+        $this->bootSourceHistory();
+        Queue::fake([MeasureReadingTime::class, FetchArticleImage::class]);
+        $category = Category::create(['name' => 'Thời sự', 'slug' => 'thoi-su']);
+        $source = Source::create([
+            'name' => 'Báo', 'url' => 'https://bao.example.com', 'feed_url' => 'https://bao.example.com/rss', 'category_id' => $category->id, 'is_active' => true,
+        ]);
+        $feed = fn (string $date): string => '<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>'
+            .'<item><title>Xấu</title><link>javascript:alert(1)</link></item>'
+            .'<item><title>Phim</title><link>https://bao.example.com/phim</link>'.$date
+            .'<media:content url="https://bao.example.com/clip.mp4" type="video/mp4" width="1920"/><media:content url="https://bao.example.com/anh.jpg" medium="image" width="600"/></item>'
+            .'<item><title>Ảnh</title><link>https://bao.example.com/anh</link><description><![CDATA[<img data-src="https://bao.example.com/cho.gif" src="https://bao.example.com/a.jpg?w=8&amp;q=9">]]></description></item>'
+            .'</channel></rss>';
+        Http::preventStrayRequests();
+        Http::fake(['https://bao.example.com/rss' => Http::sequence()
+            ->push($feed('<pubDate>Fri, 01 Jan 2027 08:00:00 +0700</pubDate>'))->push($feed(''))]);
+
+        $service = app(FeedIngestionService::class);
+        $this->assertSame(1, $service->fetchSource($source)->invalidItems);
+        $service->fetchSource($source);
+
+        $film = Article::where('original_url', 'https://bao.example.com/phim')->sole();
+        $this->assertSame('https://bao.example.com/anh.jpg', $film->image_url);
+        $this->assertSame('2027-01-01 01:00', $film->published_at->utc()->format('Y-m-d H:i'));
+        $this->assertSame('https://bao.example.com/a.jpg?w=8&q=9', Article::where('original_url', 'https://bao.example.com/anh')->sole()->image_url);
+        $this->assertSame(2, Article::count());
     }
 }

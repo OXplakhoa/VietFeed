@@ -1,6 +1,12 @@
 /* ═══ Frame: masthead, compact bar, search, page transitions ════════════
    Rules live in DESIGN.md (Interaction, Motion and production). */
 
+/* The scrollbar has its place from the first byte: the page is not re-centred when it grows past the window, nor while an
+   overlay holds the scrolling. Bootstrap's dialogs fill that place with padding, which is then one too many. */
+html { scrollbar-gutter: stable; }
+html:has(> .vf-auth-body) { scrollbar-gutter: auto; } /* it fits the window and paints its own ground to the edge */
+body.modal-open { padding-right: 0 !important; }
+
 :root {
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
     --dur-fast: 180ms;   /* small feedback */
@@ -208,6 +214,21 @@
 }
 .vf-mast .vf-ticker-pill:hover { transform: none; border-color: var(--border); }
 .vf-mast .vf-ticker-pill__icon { display: none; }
+/* Be Vietnam Pro has no tabular figures ("1" is much narrower than "4"), so each number gets the room of its widest digits.
+   On phones only while no change is shown: with one the line is already full. */
+@media (min-width: 992px) {
+    .vf-ticker-pill__value { min-width: 4.7em; }
+    .vf-ticker-pill[data-metric="sjc"] .vf-ticker-pill__value { min-width: 4.2em; }
+    .vf-ticker-delta-text { min-width: 3.9em; }
+}
+@media (max-width: 991.98px) {
+    .vf-ticker:not(:has(.vf-ticker-pill__delta:not([hidden]))) .vf-ticker-pill__value { min-width: 4.7em; }
+    .vf-ticker:not(:has(.vf-ticker-pill__delta:not([hidden]))) [data-metric="sjc"] .vf-ticker-pill__value { min-width: 4.2em; }
+}
+/* A narrow phone has no room for both changes and both lines: the lines wait behind the tap. */
+@media (max-width: 479.98px) {
+    .vf-ticker:has(.vf-ticker-pill__delta:not([hidden])) .vf-ticker-spark { display: none; }
+}
 .vf-ticker-pill__delta[hidden] { display: none !important; }
 .vf-ticker-sk {
     display: inline-block;
@@ -676,7 +697,6 @@ html[lang="ja"][data-theme="light"] {
 html[lang="ja"] body,
 html[lang="ja"] .vf-auth-body,
 html[lang="ja"] .vf-textarea,
-html[lang="ja"] .vf-form-control,
 html[lang="ja"] .category-badge,
 html[lang="ja"] .vf-foot h3 {
     font-family: 'Noto Sans JP', 'Be Vietnam Pro', sans-serif;
@@ -715,10 +735,7 @@ html[lang="ja"] .article-card-title {
     line-height: 1.4;
     font-style: normal;
 }
-html[lang="ja"] .article-hero-title,
-html[lang="ja"] .article-hero-sm-title,
 html[lang="ja"] .welcome-banner-title,
-html[lang="ja"] .sidebar-title,
 html[lang="ja"] .section-header h2,
 html[lang="ja"] .vf-modal-title,
 html[lang="ja"] .vf-auth-headline,

@@ -1337,9 +1337,18 @@ html.js .vf-media.img-err img {
     transition: background-color 180ms var(--ease), transform 150ms var(--ease);
 }
 .vf-article-actions .boost-btn--detail {
+    justify-content: center;
     min-height: 44px;
     padding: 0 14px;
 }
+/* "Boost" is shorter than "Boosted" by the width of "ed": the button has the wider size in both states. */
+.vf-article-actions .boost-btn--detail:not(.active) { padding-inline: calc(14px + .655em); }
+.vf-article-actions .boost-count { min-width: 1.05ch; text-align: center; }
+/* The button is as wide as the longer of its two labels, whichever one it shows. */
+.vf-article-actions .bookmark-label { display: inline-grid; justify-items: center; }
+.vf-article-actions .bookmark-label::before,
+.vf-article-actions .bookmark-label::after { height: 0; overflow: hidden; visibility: hidden; content: attr(data-saved-label); }
+.vf-article-actions .bookmark-label::after { content: attr(data-unsaved-label); }
 .vf-article-action-btn,
 .vf-share-btn {
     display: inline-flex;
@@ -1441,7 +1450,6 @@ html.js .vf-media.img-err img {
 
 /* ── Article Comments ───────────────────────────────────────────────── */
 .vf-article-comments {
-    scroll-margin-top: var(--bar-h); /* the page lands here after a comment is posted */
     min-width: 0;
     padding-top: 28px;
     border-top: 1px solid var(--border);
@@ -1768,7 +1776,7 @@ html.js .vf-media.img-err img {
 }
 .vf-prose h2 {
     margin: 32px 0 12px;
-    scroll-margin-top: calc(var(--bar-h) + 20px);
+    scroll-margin-top: 4px; /* on top of the page's scroll-padding */
     font: 700 clamp(21px, 2.4vw, 26px)/1.22 var(--vf-serif);
     letter-spacing: -0.015em;
     color: var(--text);
