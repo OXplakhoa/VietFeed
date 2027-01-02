@@ -39,7 +39,8 @@
 
 /* ---- Tết: a closed cover, framed, with the couplet hung either side of the lead ---- */
 .gp-frame{position:absolute;z-index:0}
-.gp-strip{position:absolute;left:0;width:100vw;height:28px;overflow:clip}
+/* never 100vw: that counts the scrollbar too, and the page could then be dragged sideways */
+.gp-strip{position:absolute;left:0;width:100%;height:28px;overflow:clip}
 [data-cover] .vf-mast{padding-top:40px}
 .gp-doi{position:absolute;z-index:0}[data-cover] .vf-lead .vf-media{z-index:1}
 .gp-doi .gp-two{translate:4px 4px}[data-theme=light] .gp-doi .gp-two{color:#f6c862}
@@ -97,7 +98,8 @@
 .tt{pointer-events:none}.tt svg{display:block;overflow:visible}
 
 /* couplets in the margins; breeze.js swings them from the rod */
-.tt-ben{position:absolute;left:0;top:0;z-index:-1}
+/* clipped at the sides: a board that swings 2px past the window would make a sideways scrollbar come and go */
+.tt-ben{position:absolute;left:0;top:0;width:100%;overflow-x:clip;z-index:-1}
 .tt-ben>div{position:absolute}
 .tt-lien{color:var(--gp-1);transform-origin:50% 0;will-change:transform;outline:1px solid transparent}
 .tt-lien svg{position:absolute;left:0;top:0}
@@ -120,7 +122,9 @@
 .tt-goc{position:absolute;inset:0;color:var(--gp-1)}.tt-goc svg{position:absolute}
 @media (width<=640px){.tt-goc{display:none}}
 
-/* closing greeting */
+/* closing greeting; its room is kept until decor.js prints it */
+html.js[data-cover] .vf-home-main:not(:has(.tt-ket)) .vf-latest{margin-bottom:120px}
+@media (width<=640px){html.js[data-cover] .vf-home-main:not(:has(.tt-ket)) .vf-latest{margin-bottom:114px}}
 .tt-ket{padding:28px 0 56px;text-align:center;color:var(--gp-1)}
 .tt-ket__hang{display:flex;align-items:center;justify-content:center;gap:26px}
 .tt-ket p{margin:0;font:italic 600 30px/1.2 var(--vf-serif);white-space:nowrap;color:var(--text)}
@@ -145,7 +149,7 @@
 
 /* Xin chữ: a sheet is laid down from the seal, the word is written on it, the seal is pressed last.
    Only transform and opacity move here; the writing has its own small canvas. */
-.xc{position:absolute;z-index:950;scroll-margin:70px 0 14px;visibility:hidden;opacity:0;perspective:900px;transition:opacity .16s ease-out,visibility .16s}
+.xc{position:absolute;z-index:950;scroll-margin:0 0 14px;visibility:hidden;opacity:0;perspective:900px;transition:opacity .16s ease-out,visibility .16s}
 .xc.is-mo{visibility:visible;opacity:1;pointer-events:auto}
 .xc-khung{position:relative;width:100%;height:100%;transform-origin:var(--ox,50%) 0;transform:translateY(-10px) rotateX(-38deg) scale(.96);transition:transform .16s ease-out;will-change:transform}
 .xc.is-tren .xc-khung{transform-origin:var(--ox,50%) 100%;transform:translateY(10px) rotateX(38deg) scale(.96)}
@@ -195,7 +199,8 @@
 [data-inside] .gp-strip{z-index:21}
 /* beside an article the branches are fixed to the window, behind everything, and fade out before the text */
 .gio.is-ben{position:fixed;z-index:-1;-webkit-mask-image:var(--tt-lo);mask-image:var(--tt-lo);--tt-lo:linear-gradient(90deg,#000 calc(var(--tt-l) - 70px),#0000 var(--tt-l),#0000 var(--tt-r),#000 calc(var(--tt-r) + 70px))}
-/* the seal at the foot of the text */
+/* the seal at the foot of the text; until decor.js prints it, the text keeps its room (36 + 80 + 30), so the buttons below never jump */
+html.js[data-inside] .vf-article-main:not(:has(.tt-trien,.vf-lock-card)) > .vf-article-body{margin-bottom:145.9px}
 .tt-trien{display:flex;align-items:flex-start;justify-content:center;gap:20px;margin:36px 0 30px;color:var(--gp-1)}
 .tt-trien>svg{flex:0 1 120px;min-width:0;margin-top:21px}
 .tt-trien>svg:last-child{scale:-1 1}

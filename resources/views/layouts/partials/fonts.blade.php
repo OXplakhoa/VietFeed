@@ -1,12 +1,6 @@
-{{-- The fonts live in resources/fonts (see scripts/fonts/build.py). What the first screen is set in starts loading
-     before the style sheet asks for it; rarer letters and weights come only when a page uses them. --}}
-@php
-    $vfCoreFonts = ['playfair-display-600-800-core', 'be-vietnam-pro-400-core', 'be-vietnam-pro-600-core'];
-    if (app()->getLocale() === 'vi') {
-        array_push($vfCoreFonts, 'playfair-display-600-800-vietnamese', 'be-vietnam-pro-400-vietnamese');
-    }
-@endphp
-@foreach ($vfCoreFonts as $vfFont)
+{{-- The fonts live in resources/fonts (see scripts/fonts/build.py). Only the headline and body faces start loading before
+     the style sheet asks for them: each further one held the first text back by about 50 ms on a slow phone. --}}
+@foreach (['playfair-display-600-800-core', 'be-vietnam-pro-400-core'] as $vfFont)
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ Vite::asset("resources/fonts/$vfFont.woff2") }}">
 @endforeach
 @if ($japanese ?? app()->getLocale() === 'ja')

@@ -32,7 +32,7 @@
                 <input id="password" type="password" name="password"
                        class="form-control @error('password') is-invalid @enderror"
                        placeholder="{{ __('Tối thiểu 8 ký tự') }}" required autocomplete="new-password">
-                <button type="button" class="pw-toggle" tabindex="-1" aria-label="{{ __('Hiện/ẩn mật khẩu') }}">
+                <button type="button" class="pw-toggle" aria-label="{{ __('Hiện/ẩn mật khẩu') }}">
                     <i class="bi bi-eye"></i>
                 </button>
             </div>
@@ -47,7 +47,7 @@
                 <input id="password_confirmation" type="password" name="password_confirmation"
                        class="form-control" placeholder="{{ __('Nhập lại mật khẩu') }}"
                        required autocomplete="new-password">
-                <button type="button" class="pw-toggle" tabindex="-1" aria-label="{{ __('Hiện/ẩn mật khẩu') }}">
+                <button type="button" class="pw-toggle" aria-label="{{ __('Hiện/ẩn mật khẩu') }}">
                     <i class="bi bi-eye"></i>
                 </button>
             </div>

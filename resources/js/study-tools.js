@@ -92,7 +92,8 @@ export function initStudyCapture() {
     saveBtn?.addEventListener('click', async () => {
         if (!captured || saving) return;
         saving = true;
-        saveBtn.disabled = true;
+        saveBtn.ariaDisabled = 'true'; // not disabled: that would take the focus away
+        saveBtn.style.minWidth = `${saveBtn.getBoundingClientRect().width}px`; // the shorter label must not pull the button beside it
         saveBtn.textContent = root.dataset.labelSaving || t('Đang lưu…');
         if (errorEl) errorEl.hidden = true;
 
@@ -115,7 +116,7 @@ export function initStudyCapture() {
             window.location.href = data.url;
         } catch (err) {
             saving = false;
-            saveBtn.disabled = false;
+            saveBtn.ariaDisabled = null;
             saveBtn.textContent = root.dataset.labelSave || t('Lưu để học');
             showError(err instanceof Error && err.message ? err.message : (root.dataset.labelError || t('Không thể lưu bài học lúc này. Vui lòng thử lại.')));
         }
@@ -340,7 +341,8 @@ export function initStudyLookup() {
             btn.className = 'vf-btn btn-outline-accent btn-sm mt-1';
             btn.textContent = msg('translate_download', 'Tải bộ dịch');
             btn.addEventListener('click', async () => {
-                btn.disabled = true;
+                if (btn.ariaDisabled) return;
+                btn.ariaDisabled = 'true';
                 const progress = (percent) => {
                     btn.textContent = msg('translate_downloading', 'Đang tải bộ dịch… :percent%').replace(':percent', String(percent));
                 };
@@ -434,8 +436,8 @@ export function initStudyLookup() {
                 btn.className = 'vf-btn btn-outline-accent btn-sm ms-auto';
                 btn.textContent = msg('save', 'Lưu từ');
                 btn.addEventListener('click', async () => {
-                    if (btn.disabled) return;
-                    btn.disabled = true;
+                    if (btn.ariaDisabled) return;
+                    btn.ariaDisabled = 'true';
                     btn.textContent = msg('saving', 'Đang lưu…');
                     try {
                         const res = await fetch(saveUrl, {
@@ -453,7 +455,7 @@ export function initStudyLookup() {
                         btn.textContent = msg('saved', 'Đã lưu');
                         upsertChip(payload.word);
                     } catch (err) {
-                        btn.disabled = false;
+                        btn.ariaDisabled = null;
                         btn.textContent = msg('save', 'Lưu từ');
                         showNote(err instanceof Error && err.message ? err.message : msg('save_error', 'Chưa lưu được từ lúc này, thử lại sau.'), true);
                     }

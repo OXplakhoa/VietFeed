@@ -261,9 +261,10 @@ function initBackToTop() {
     const halt = () => { cancelAnimationFrame(glide); glide = 0; };
     ['wheel', 'touchstart', 'keydown'].forEach((type) => window.addEventListener(type, () => { if (glide) halt(); }, { passive: true }));
     btn.addEventListener('animationend', () => btn.classList.remove('is-going'));
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
         halt();
-        if (reduce.matches) { window.scrollTo({ top: 0, behavior: 'instant' }); return; }
+        if (!e.detail) document.querySelector('.vf-mast__wordmark')?.focus({ preventScroll: true }); // this button hides at the top
+        if (reduce.matches || !e.detail) { window.scrollTo({ top: 0, behavior: 'instant' }); return; }
         btn.classList.add('is-going');
         const from = window.scrollY;
         const start = performance.now();
@@ -385,6 +386,7 @@ function initMasthead() {
 
     new IntersectionObserver(([entry]) => {
         const on = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+        if (!on && bar.contains(document.activeElement)) document.querySelector('.vf-mast__wordmark')?.focus({ preventScroll: true });
         bar.classList.toggle('is-on', on);
         bar.inert = !on;
     }).observe(sentinel);
@@ -431,7 +433,7 @@ function initSearchOverlay() {
         returnTo?.focus?.({ preventScroll: true });
     };
 
-    document.querySelectorAll('[data-search-open]').forEach(b => b.addEventListener('click', () => open(false)));
+    document.querySelectorAll('[data-search-open]').forEach(b => b.addEventListener('click', (e) => open(!e.detail)));
     box.querySelector('[data-search-close]')?.addEventListener('click', () => close(false));
     box.addEventListener('click', e => { if (e.target === box) close(false); });
     document.addEventListener('keydown', e => {
@@ -582,9 +584,9 @@ function initBoostToggle() {
         }
 
         const articleId = btn.dataset.articleId;
-        if (!articleId || btn.disabled) return;
+        if (!articleId || btn.ariaBusy) return;
 
-        btn.disabled = true;
+        btn.ariaBusy = 'true'; // not disabled: that would take the focus away
 
         try {
             const res = await fetch('/boosts/toggle', {
@@ -612,7 +614,7 @@ function initBoostToggle() {
         } catch {
             showToast(t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
         } finally {
-            btn.disabled = false;
+            btn.ariaBusy = null;
         }
     });
 }
@@ -874,16 +876,17 @@ function initFadeIn() {
     els.forEach(el => obs.observe(el));
 }
 
-// ── Comment Reply Toggle ───────────────────────────────────────
+// ── Reply, edit and appeal forms ───────────────────────────────────────
 function initCommentReplyToggle() {
     document.addEventListener('click', e => {
-        const btn = e.target.closest('.reply-toggle-btn');
-        if (!btn) return;
-        const target = document.getElementById(btn.dataset.target);
-        if (target) {
-            target.classList.toggle('d-none');
-            target.querySelector('textarea')?.focus();
-        }
+        const btn = e.target.closest('[data-toggle-form]');
+        const target = btn && document.getElementById(btn.dataset.toggleForm);
+        if (!target) return;
+        target.hidden = !target.hidden;
+        if (!target.hidden) { target.querySelector('textarea')?.focus(); return; }
+        // Closed: back to what opened it, or to the menu that holds it.
+        const opener = [...document.querySelectorAll(`[data-toggle-form="${CSS.escape(target.id)}"]`)].find((el) => !target.contains(el));
+        (opener?.closest('.dropdown')?.querySelector('[data-bs-toggle]') ?? opener)?.focus();
     });
 }
 
@@ -904,6 +907,27 @@ function initFlashToast() {
 window.showToast = showToast;
 window.vfBootstrap = loadBootstrap;
 
+// ── A box over the page: focus goes in, cannot leave, and comes back to where it was ──
+const _boxes = new Map();
+
+function enterBox(box, first) {
+    if (_boxes.has(box)) return;
+    const behind = [...document.body.children].filter((el) => el !== box && !el.inert && el.tagName !== 'SCRIPT' && el.id !== 'toast-container');
+    _boxes.set(box, { behind, from: document.activeElement });
+    box.classList.add('open');
+    behind.forEach((el) => { el.inert = true; });
+    first?.focus();
+}
+
+function leaveBox(box) {
+    const was = _boxes.get(box);
+    if (!was) return;
+    _boxes.delete(box);
+    box.classList.remove('open');
+    was.behind.forEach((el) => { el.inert = false; });
+    if (was.from?.isConnected) was.from.focus({ preventScroll: true });
+}
+
 // ── Email Verification Modal ───────────────────────────────────
 function initVerificationModal() {
     const backdrop = document.getElementById('verify-modal-backdrop');
@@ -917,10 +941,11 @@ function initVerificationModal() {
     });
 
     document.getElementById('verify-modal-close')?.addEventListener('click', closeVerifyModal);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeVerifyModal(); });
 
     btn?.addEventListener('click', async () => {
-        if (btn.classList.contains('sent')) return;
-        btn.disabled = true;
+        if (btn.classList.contains('sent') || btn.ariaBusy) return;
+        btn.ariaBusy = 'true';
         btn.textContent = t('Đang gửi…');
         try {
             const res = await fetch('/email/verification-notification', {
@@ -930,9 +955,10 @@ function initVerificationModal() {
             if (!res.ok) throw new Error();
             btn.textContent = t('✓ Đã gửi! Kiểm tra hộp thư');
             btn.classList.add('sent');
+            btn.ariaBusy = null;
             setTimeout(() => closeVerifyModal(), 4000);
         } catch {
-            btn.disabled = false;
+            btn.ariaBusy = null;
             btn.textContent = t('Gửi lại email xác minh');
             showToast(t('Có lỗi xảy ra, vui lòng thử lại'), 'error');
         }
@@ -941,12 +967,12 @@ function initVerificationModal() {
 
 function openVerifyModal() {
     const backdrop = document.getElementById('verify-modal-backdrop');
-    if (backdrop) backdrop.classList.add('open');
+    if (backdrop) enterBox(backdrop, document.getElementById('verify-resend-btn'));
 }
 
 function closeVerifyModal() {
     const backdrop = document.getElementById('verify-modal-backdrop');
-    if (backdrop) backdrop.classList.remove('open');
+    if (backdrop) leaveBox(backdrop);
 }
 
 function showVerifyToast(message = t('Xác minh email để sử dụng tính năng này.'), label = t('Xác minh ngay →'), duration = 8000) {
@@ -992,12 +1018,12 @@ function vfConfirm({ title, message, confirmText, icon, onConfirm }) {
     document.getElementById('vf-confirm-message').textContent = message     || t('Bạn có chắc muốn thực hiện hành động này?');
     document.getElementById('vf-confirm-btn').textContent     = confirmText || t('Xóa');
     _confirmCallback = onConfirm;
-    backdrop.classList.add('open');
-    setTimeout(() => document.getElementById('vf-cancel-btn')?.focus(), 50);
+    enterBox(backdrop, document.getElementById('vf-cancel-btn'));
 }
 
 function closeConfirmModal() {
-    document.getElementById('vf-confirm-backdrop')?.classList.remove('open');
+    const backdrop = document.getElementById('vf-confirm-backdrop');
+    if (backdrop) leaveBox(backdrop);
     _confirmCallback = null;
 }
 
@@ -1031,13 +1057,7 @@ function initTicker() {
     setInterval(() => { if (!document.hidden) _pollTicker(); }, 60_000);
 
     document.querySelectorAll('.vf-ticker-pill').forEach(pill => {
-        pill.addEventListener('click', () => _toggleTickerPopover(pill));
-        pill.addEventListener('keydown', e => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                _toggleTickerPopover(pill);
-            }
-        });
+        pill.addEventListener('click', (e) => _toggleTickerPopover(pill, !e.detail));
     });
 
     document.addEventListener('click', e => {
@@ -1046,9 +1066,12 @@ function initTicker() {
         }
     });
 
-    document.getElementById('vf-ticker-popover')
-        ?.querySelector('.vf-ticker-popover__close')
-        ?.addEventListener('click', _closeTickerPopover);
+    const popover = document.getElementById('vf-ticker-popover');
+    popover?.querySelector('.vf-ticker-popover__close')?.addEventListener('click', _closeTickerPopover);
+    popover?.addEventListener('keydown', e => {
+        if (e.key === 'Tab') _closeTickerPopover(); // its only control is the ×: Tab goes on from the price it belongs to
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && _tickerOpenMetric) _closeTickerPopover(); });
 }
 
 async function _pollTicker() {
@@ -1074,6 +1097,10 @@ function renderTicker(data) {
     _renderPill('sjc', data?.sjc);
 }
 
+const _flat = (d) => Math.abs(d.delta_pct ?? 0) < 0.005;
+// Arrow and colour say what the number beside them says; only a flat day takes them from the week's line.
+const _tickerUp = (d) => (_flat(d) ? d.trend === 'up' : d.delta_pct > 0);
+
 function _renderPill(metric, d) {
     const pill = document.querySelector(`.vf-ticker-pill[data-metric="${metric}"]`);
     if (!pill) return;
@@ -1095,17 +1122,17 @@ function _renderPill(metric, d) {
     pill.style.display = '';
     pill.classList.remove('is-loading');
 
-    const color = d.trend === 'up' ? '#22c55e' : 'var(--accent)';
+    const color = _tickerUp(d) ? '#22c55e' : 'var(--accent)';
     pill.style.setProperty('--spark-color', color);
 
     const arrowIcon = pill.querySelector('.vf-ticker-arrow');
-    const hideDelta = Math.abs(d.delta_pct ?? 0) < 0.005;
+    const hideDelta = _flat(d);
 
     if (valueEl)   valueEl.textContent   = metric === 'usd' ? _fmtVND(d.value) : _fmtGold(d.sell);
     // Hide what's weak: a flat day shows no "+0.00%" (DESIGN.md › Copy).
     if (deltaSpan) deltaSpan.textContent = hideDelta ? '' : ((d.delta_pct >= 0 ? '+' : '') + (d.delta_pct ?? 0).toFixed(2) + '%');
     deltaWrap?.toggleAttribute('hidden', hideDelta);
-    if (arrowIcon) arrowIcon.className   = `vf-ticker-arrow bi bi-arrow-${d.trend === 'up' ? 'up' : 'down'}-short`;
+    if (arrowIcon) arrowIcon.className   = `vf-ticker-arrow bi bi-arrow-${_tickerUp(d) ? 'up' : 'down'}-short`;
 
     _drawSparkline(pill.querySelector('.vf-ticker-spark'), d.history, 48, 20, 2.5);
 
@@ -1135,7 +1162,7 @@ function _drawSparkline(svg, history, W, H, pad) {
     if (dot) { dot.setAttribute('cx', last[0].toFixed(1)); dot.setAttribute('cy', last[1].toFixed(1)); }
 }
 
-function _toggleTickerPopover(pill) {
+function _toggleTickerPopover(pill, byKey = false) {
     const metric  = pill.dataset.metric;
     const popover = document.getElementById('vf-ticker-popover');
     if (!popover || !_tickerData?.[metric]) return;
@@ -1146,6 +1173,7 @@ function _toggleTickerPopover(pill) {
     }
 
     _tickerOpenMetric = metric;
+    _markTickerPills();
     _populatePopover(pill, _tickerData);
 
     // Position below the pill (fixed coords from viewport)
@@ -1159,7 +1187,13 @@ function _toggleTickerPopover(pill) {
     popover.style.left = `${left}px`;
     popover.style.display = 'block';
     popover.setAttribute('aria-hidden', 'false');
-    requestAnimationFrame(() => popover.classList.add('open'));
+    if (!byKey) { requestAnimationFrame(() => popover.classList.add('open')); return; }
+    popover.classList.add('open');
+    popover.querySelector('.vf-ticker-popover__close').focus({ preventScroll: true });
+}
+
+function _markTickerPills() {
+    document.querySelectorAll('.vf-ticker-pill').forEach((pill) => pill.setAttribute('aria-expanded', String(pill.dataset.metric === _tickerOpenMetric)));
 }
 
 function _populatePopover(pill, data) {
@@ -1168,7 +1202,7 @@ function _populatePopover(pill, data) {
     const popover = document.getElementById('vf-ticker-popover');
     if (!popover || !d) return;
 
-    const color = d.trend === 'up' ? '#22c55e' : 'var(--accent)';
+    const color = _tickerUp(d) ? '#22c55e' : 'var(--accent)';
     popover.style.setProperty('--spark-color', color);
 
     popover.querySelector('.vf-ticker-popover__title').textContent =
@@ -1178,7 +1212,7 @@ function _populatePopover(pill, data) {
         d.stale ? `<span class="vf-ticker-stale-tag">${escHtml(t('Dữ liệu cũ'))}</span>` : '';
 
     const valuesEl  = popover.querySelector('.vf-ticker-popover__values');
-    const hideDelta = Math.abs(d.delta_pct ?? 0) < 0.005;
+    const hideDelta = _flat(d);
     const sign      = d.delta_pct >= 0 ? '+' : '';
     const pctStr    = `${sign}${(d.delta_pct ?? 0).toFixed(4)}%`;
     const deltaRow  = hideDelta ? '' : `
@@ -1214,10 +1248,12 @@ function _populatePopover(pill, data) {
 
 function _closeTickerPopover() {
     const popover = document.getElementById('vf-ticker-popover');
-    if (!popover) return;
+    if (!popover || !_tickerOpenMetric) return;
+    if (popover.contains(document.activeElement)) document.querySelector(`.vf-ticker-pill[data-metric="${_tickerOpenMetric}"]`)?.focus({ preventScroll: true });
     popover.classList.remove('open');
     popover.setAttribute('aria-hidden', 'true');
     _tickerOpenMetric = null;
+    _markTickerPills();
     popover.addEventListener('transitionend', () => {
         if (!popover.classList.contains('open')) popover.style.display = 'none';
     }, { once: true });

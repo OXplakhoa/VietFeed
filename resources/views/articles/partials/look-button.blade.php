@@ -12,7 +12,7 @@
     ];
     $lookKeep = \App\Study\Keep::for(auth()->user());
 @endphp
-<button type="button" class="vf-look-btn" hidden aria-pressed="false" aria-label="{{ __('Tra từ') }}"
+<button type="button" class="vf-look-btn" hidden aria-pressed="false" aria-label="{{ __('Tra từ') }}" aria-description="{{ __('Phím ← → để chọn từ, giữ Shift để chọn thêm, Enter để xem nghĩa') }}"
         data-look data-look-lang="{{ $articleLang }}" data-article-id="{{ $article->id }}" data-keep="{{ json_encode($lookKeep, JSON_UNESCAPED_UNICODE) }}"
         data-look-url="{{ route('lookup.show') }}" data-save-url="{{ route('lookup.words.store') }}"
         @if($inReader ?? false) data-look-on data-clip-url="{{ route('study.clippings.store') }}" data-clips="{{ json_encode($cutAlready, JSON_UNESCAPED_UNICODE | JSON_FORCE_OBJECT) }}" @endif

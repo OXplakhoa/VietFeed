@@ -62,7 +62,9 @@ export function initArticleReading() {
     };
     const settled = () => Promise.allSettled(gliding.map((motion) => motion.finished)).then(() => window.dispatchEvent(new Event('vf:reflow')));
     const set = (key, value) => {
+        const beside = key === 'wide' && document.activeElement?.closest('.vf-article-side');
         if (key === 'wide' && !calm.matches) glide(() => apply(key, value)); else apply(key, value);
+        if (beside && !beside.offsetWidth) document.querySelector('.vf-article-quick__wide')?.focus({ preventScroll: true }); // the column it was in is gone
         if (key !== 'focus' && key !== 'motion') settled();
     };
     const flip = (key) => set(key, get(key) === 'on' ? 'off' : 'on');
@@ -95,6 +97,7 @@ export function initArticleReading() {
     const opener = document.querySelector('[data-read-open]');
     let pinned = false; // opened by a press or a key: it stays until told otherwise
     let closing = 0;
+    let cameFrom = null; // where the reader was when the key A opened it
     let mouse = [-1, -1];
     const isOpen = () => panel.classList.contains('is-open');
     const open = (value) => {
@@ -103,6 +106,11 @@ export function initArticleReading() {
         if (!value) pinned = false;
         panel.classList.toggle('is-open', value);
         [tab, opener].forEach((el) => el?.setAttribute('aria-expanded', String(value)));
+    };
+    const enter = () => {
+        open(true);
+        pinned = true;
+        panel.querySelector('.vf-read__body button:not(.vf-read__done)').focus({ preventScroll: true });
     };
     const sheet = (value) => {
         if (value === isOpen()) return;
@@ -126,13 +134,9 @@ export function initArticleReading() {
         if (inside()) { clearTimeout(closing); closing = 0; return; }
         closing ||= setTimeout(() => { closing = 0; if (!inside()) open(false); }, 260);
     }, { passive: true });
-    tab.addEventListener('click', () => {
-        open(true);
-        pinned = true;
-        panel.querySelector('.vf-read__body button:not(.vf-read__done)').focus({ preventScroll: true });
-    });
+    tab.addEventListener('click', enter);
     panel.addEventListener('focusout', (e) => {
-        if (big.matches && e.relatedTarget && !panel.contains(e.relatedTarget)) open(false);
+        if (isOpen() && e.relatedTarget && !panel.contains(e.relatedTarget)) open(false);
     });
     document.addEventListener('pointerdown', (e) => {
         if (isOpen() && !panel.contains(e.target) && !opener?.contains(e.target)) { if (big.matches) open(false); else sheet(false); }
@@ -148,7 +152,13 @@ export function initArticleReading() {
         if (e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog, [role="dialog"]')) return;
         if (document.querySelector('.vf-modal-backdrop.open')) return;
         const key = e.key.toLowerCase();
-        if (key === 'a') { const value = !isOpen(); open(value); pinned = value; return; }
+        if (key === 'a') {
+            if (!isOpen()) { cameFrom = document.activeElement; enter(); return; }
+            const back = panel.contains(document.activeElement);
+            open(false);
+            if (back) (cameFrom?.isConnected && cameFrom !== document.body ? cameFrom : tab).focus({ preventScroll: true });
+            return;
+        }
         const button = KEYS[key] && panel.querySelector(`[data-read-switch="${KEYS[key]}"]`);
         if (button && getComputedStyle(button).display !== 'none') flip(KEYS[key]);
     });

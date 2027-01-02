@@ -45,8 +45,8 @@
             <div class="d-flex align-items-center gap-2 mt-2">
                 @auth
                     @if($depth === 0 && $viewerCanComment)
-                    <button class="reply-toggle-btn btn btn-sm"
-                            data-target="reply-form-{{ $comment->id }}"
+                    <button type="button" class="btn btn-sm"
+                            data-toggle-form="reply-form-{{ $comment->id }}"
                             style="background:none;border:none;color:var(--text-muted);font-size:.8rem;padding:0">
                         <i class="bi bi-reply me-1"></i>{{ __('Trả lời') }}
                     </button>
@@ -70,19 +70,18 @@
 
             @auth
             @if($depth === 0 && $viewerCanComment)
-            <div id="reply-form-{{ $comment->id }}" class="reply-form-wrap d-none">
+            <div id="reply-form-{{ $comment->id }}" class="reply-form-wrap" hidden>
                 <form action="{{ route('comments.store', $article->slug) }}" method="POST">
                     @csrf
                     <input type="hidden" name="parent_id" value="{{ $comment->id }}">
                     <textarea name="body" class="vf-textarea mb-2" rows="2"
-                              placeholder="{{ __('Viết câu trả lời…') }}" required></textarea>
+                              placeholder="{{ __('Viết câu trả lời…') }}" aria-label="{{ __('Trả lời') }}" required></textarea>
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn-accent" style="font-size:.8rem;padding:.35rem .9rem">
                             {{ __('Gửi') }}
                         </button>
                         <button type="button"
-                                class="reply-toggle-btn"
-                                data-target="reply-form-{{ $comment->id }}"
+                                data-toggle-form="reply-form-{{ $comment->id }}"
                                 style="background:none;border:none;color:var(--text-muted);font-size:.8rem;cursor:pointer">
                             {{ __('Hủy') }}
                         </button>
@@ -93,16 +92,16 @@
 
             {{-- Edit form --}}
             @if(($comment->user_id !== null && auth()->id() === $comment->user_id))
-            <div id="edit-comment-{{ $comment->id }}" class="reply-form-wrap d-none mt-2">
+            <div id="edit-comment-{{ $comment->id }}" class="reply-form-wrap mt-2" hidden>
                 <form action="{{ route('comments.update', $comment) }}" method="POST">
                     @csrf @method('PUT')
-                    <textarea name="body" class="vf-textarea mb-2" rows="2" required>{{ $comment->body }}</textarea>
+                    <textarea name="body" class="vf-textarea mb-2" rows="2" aria-label="{{ __('Sửa') }}" required>{{ $comment->body }}</textarea>
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn-accent" style="font-size:.8rem;padding:.35rem .9rem">
                             {{ __('Lưu') }}
                         </button>
                         <button type="button"
-                                onclick="document.getElementById('edit-comment-{{ $comment->id }}').classList.add('d-none')"
+                                data-toggle-form="edit-comment-{{ $comment->id }}"
                                 style="background:none;border:none;color:var(--text-muted);font-size:.8rem;cursor:pointer">
                             {{ __('Hủy') }}
                         </button>

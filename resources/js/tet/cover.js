@@ -87,7 +87,7 @@ export function startCover(whenReady) {
             frameEl.style.cssText = `left:${x}px;top:${y}px`;
             frameEl.innerHTML = frame(W - 2 * x, bottom - y + 8, 26);
         } else { // no room for a frame: one strip of lattice above the cover, one below
-            const at = (top) => `<div class="gp-strip" style="top:${n(top)}px">${strip(W)}</div>`;
+            const at = (top) => `<div class="gp-strip" style="top:${n(top)}px;width:${W}px">${strip(W)}</div>`;
             frameEl.style.cssText = 'left:0;top:0';
             frameEl.innerHTML = at(0) + at(bottom + 4);
         }

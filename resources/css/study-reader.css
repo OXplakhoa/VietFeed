@@ -32,7 +32,7 @@
 .hoc-near a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ── Kept from this story ── */
-.hoc-side-book { margin-top: 26px; scroll-margin-top: 80px; }
+.hoc-side-book { margin-top: 26px; }
 .hoc-side-book .hoc-clip { margin-bottom: 16px; }
 .hoc-side-book .hoc-clip > div { padding: 20px 18px; }
 .hoc-side-book blockquote, .hoc-fly { font: 500 18px/1.5 Faustina, Georgia, serif; }

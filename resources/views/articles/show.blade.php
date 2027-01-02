@@ -175,7 +175,7 @@
                                     aria-pressed="{{ $isBookmarked ? 'true' : 'false' }}"
                                     aria-label="{{ $isBookmarked ? __('Bỏ lưu bài viết') : __('Lưu bài viết') }}">
                                 <i class="bi {{ $isBookmarked ? 'bi-bookmark-fill' : 'bi-bookmark' }}" aria-hidden="true"></i>
-                                <span class="bookmark-label">{{ $isBookmarked ? __('Đã lưu') : __('Lưu bài') }}</span>
+                                <span class="bookmark-label" data-saved-label="{{ __('Đã lưu') }}" data-unsaved-label="{{ __('Lưu bài') }}">{{ $isBookmarked ? __('Đã lưu') : __('Lưu bài') }}</span>
                             </button>
 
                             @if(isset($studyItem) && $studyItem !== null)
@@ -400,7 +400,7 @@
                                         {!! __('Bình luận với tư cách <strong>:name</strong>', ['name' => e(auth()->user()->name)]) !!}
                                     </div>
                                     <textarea name="body" class="vf-textarea mb-2" rows="3"
-                                              placeholder="{{ __('Viết bình luận của bạn…') }}" required>{{ old('body') }}</textarea>
+                                              placeholder="{{ __('Viết bình luận của bạn…') }}" aria-label="{{ __('Viết bình luận của bạn…') }}" required>{{ old('body') }}</textarea>
                                     <button type="submit" class="btn-accent vf-press">
                                         <i class="bi bi-send" aria-hidden="true"></i>
                                         <span>{{ __('Đăng bình luận') }}</span>

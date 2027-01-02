@@ -709,7 +709,9 @@ main nav:has(.pagination) > div {
 }
 .interest-card:hover { border-color: var(--accent); transform: translateY(-2px); }
 .interest-card.selected { border-color: var(--accent); background: var(--surface-alt); }
-.interest-card input[type="checkbox"] { display: none; }
+.interest-card { position: relative; }
+.interest-card input[type="checkbox"] { position: absolute; width: 1px; height: 1px; opacity: 0; } /* unseen, but still in the Tab order */
+.interest-card:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .interest-icon { font-size: 1.75rem; margin-bottom: 0.5rem; display: block; }
 .interest-name { font-weight: 500; font-size: 0.95rem; color: var(--text); }
 
@@ -759,11 +761,14 @@ main nav:has(.pagination) > div {
     align-items: center;
     justify-content: center;
     opacity: 0;
-    transition: opacity 0.25s ease;
+    visibility: hidden; /* closed: its buttons are out of the Tab order */
+    transition: opacity 0.25s ease, visibility 0s 0.25s;
     pointer-events: none;
 }
 .vf-modal-backdrop.open {
     opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
     pointer-events: all;
 }
 .vf-modal {
@@ -897,6 +902,8 @@ main nav:has(.pagination) > div {
     background: var(--surface-alt);
     border: 1px solid var(--border);
     border-radius: 9999px;
+    color: inherit;
+    font-family: inherit;
     cursor: pointer;
     font-size: 0.77rem;
     line-height: 1;
@@ -1304,13 +1311,16 @@ main nav:has(.pagination) > div {
     padding: 0.95rem 1.1rem 0.85rem;
     display: none;
     opacity: 0;
+    visibility: hidden;
     transform: translateY(-6px) scale(0.97);
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s 0.2s;
     pointer-events: none;
     --spark-color: #22c55e;
 }
 .vf-ticker-popover.open {
     opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
     transform: translateY(0) scale(1);
     pointer-events: auto;
 }
@@ -1425,7 +1435,7 @@ main nav:has(.pagination) > div {
     color: var(--text);
     background: linear-gradient(135deg, rgba(230,57,70,.15), rgba(230,57,70,.03));
 }
-.boost-btn:disabled { opacity: .72; cursor: wait; }
+.boost-btn[aria-busy="true"] { opacity: .72; cursor: wait; }
 .boost-btn .bi {
     color: var(--accent);
     filter: drop-shadow(0 0 0 transparent);
@@ -1760,3 +1770,41 @@ mark.vf-hl {
         transition: none;
     }
 }
+
+/* ── Keyboard ───────────────────────────────────────────────────── */
+/* What Tab, a form error or a #link brings into view stops below the compact bar, not under it. */
+html { scroll-padding: calc(var(--bar-h) + 16px) 0 84px; } /* 84px: clear of the round buttons in the corner */
+
+/* First stop of the page: unseen until it has the focus. */
+.vf-skip {
+    position: fixed;
+    top: 8px;
+    left: 12px;
+    z-index: 1200;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: var(--text);
+    color: var(--bg);
+    font-weight: 600;
+    text-decoration: none;
+}
+.vf-skip:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+.vf-skip:focus { color: var(--bg); outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Bootstrap leaves these with a pale blue glow, or with nothing at all. */
+:is(.btn, .btn-close, .page-link, .form-check-input, .form-select):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+.page-link:focus-visible { z-index: 3; }
+.btn.btn-accent { --bs-btn-hover-bg: var(--accent); --bs-btn-hover-color: #fff; --bs-btn-color: #fff; }
+
+/* Fields: the edge turns into a firm red line. */
+:is(.form-control, .vf-textarea, .vf-p-input, .vf-p-textarea, .vf-share__link input):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+}
+.vf-search-form:has(.form-control:focus-visible) { outline: 2px solid var(--accent); outline-offset: -1px; }
+.vf-search-form .form-control:focus-visible { outline: 0; }
+.vf-search.is-instant .vf-search__form:has(input:focus-visible) { border-radius: 12px; box-shadow: inset 0 0 0 2px var(--accent); }

@@ -26,6 +26,12 @@ export function initBootstrapOnDemand(onFail) {
     const near = (e) => { if (e.target.closest?.(BUTTONS)) loadBootstrap().catch(() => {}); };
     for (const name of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(name, near, { passive: true });
 
+    // A dialog opened from a menu: the menu has closed since, so focus goes back to the button of that menu.
+    document.addEventListener('show.bs.modal', (e) => {
+        const menu = e.relatedTarget?.closest('.dropdown')?.querySelector('[data-bs-toggle="dropdown"]');
+        if (menu) e.target.addEventListener('hidden.bs.modal', () => menu.focus(), { once: true });
+    });
+
     // Pressed before it is here: hold the press and repeat it, once.
     let held = null;
     document.addEventListener('click', (e) => {

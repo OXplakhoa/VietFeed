@@ -54,6 +54,13 @@ def cut(data, letters, name, weights=None):
     subsetter = subset.Subsetter(options)
     subsetter.populate(unicodes=letters)
     subsetter.subset(font)
+    for letter in font.getGlyphOrder() if 'glyf' in font else []:
+        # Bootstrap Icons stores 0 as the left edge of every box. Saving writes the real box, and a margin that still said
+        # 0 would pull the icon to the left.
+        outline = font['glyf'][letter]
+        outline.recalcBounds(font['glyf'])
+        if outline.numberOfContours:
+            font['hmtx'][letter] = (font['hmtx'][letter][0], outline.xMin)
     font.flavor = 'woff2'
     font.save(os.path.join(OUT, name + '.woff2'))
 
@@ -116,7 +123,7 @@ def icon_font():
         "@font-face { font-family: bootstrap-icons; font-display: block; src: url('../fonts/icons.woff2') format('woff2'); }",
         '/* An empty <i> is italic by default, and that alone made every page download an italic text font. */',
         'i.bi { font-style: normal; }',
-        '''.bi::before { display: inline-block; font-family: bootstrap-icons !important; font-style: normal; font-weight: 400 !important; font-variant: normal; text-transform: none; line-height: 1; vertical-align: -.125em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }''',
+        '''.bi::before { display: inline-block; width: 1em; font-family: bootstrap-icons !important; font-style: normal; font-weight: 400 !important; font-variant: normal; text-transform: none; line-height: 1; vertical-align: -.125em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }''',
     ] + [f'.bi-{name}::before {{ content: "\\{codes[name]}"; }}' for name in names]
     with open(os.path.join(ROOT, 'resources', 'css', 'icons.css'), 'w') as file:
         file.write('\n'.join(css) + '\n')

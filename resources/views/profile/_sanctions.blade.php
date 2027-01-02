@@ -73,10 +73,10 @@
                     <div class="mt-3 pt-3" style="border-top: 1px solid var(--border)">
                         <button type="button"
                                 class="vf-p-btn vf-p-btn--danger vf-p-btn--sm"
-                                onclick="document.getElementById('appeal-form-{{ $sanction->id }}').classList.toggle('d-none')">
+                                data-toggle-form="appeal-form-{{ $sanction->id }}">
                             <i class="bi bi-file-earmark-text" aria-hidden="true"></i>Kháng cáo
                         </button>
-                        <div id="appeal-form-{{ $sanction->id }}" class="d-none mt-3">
+                        <div id="appeal-form-{{ $sanction->id }}" class="mt-3" hidden>
                             <form action="{{ route('sanctions.appeal', $sanction) }}" method="POST" class="vf-p-form-grid">
                                 @csrf
                                 <div class="vf-p-field">
@@ -94,7 +94,7 @@
                                     <button type="submit" class="vf-p-btn vf-p-btn--primary vf-p-btn--sm">Gửi kháng cáo</button>
                                     <button type="button"
                                             class="vf-p-btn vf-p-btn--ghost vf-p-btn--sm"
-                                            onclick="document.getElementById('appeal-form-{{ $sanction->id }}').classList.add('d-none')">
+                                            data-toggle-form="appeal-form-{{ $sanction->id }}">
                                         Hủy
                                     </button>
                                 </div>

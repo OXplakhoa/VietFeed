@@ -61,11 +61,15 @@
 </head>
 <body>
 
+<a class="vf-skip" href="#vf-main">{{ __('Tới nội dung chính') }}</a>
+@if(request()->routeIs('latest')){{-- the list there never ends, so Tab alone never gets past it --}}
+<a class="vf-skip" href="#vf-footer">{{ __('Tới cuối trang') }}</a>
+@endif
 @include('layouts.partials.masthead')
 
 {{-- Ticker Popover (position:fixed singleton, populated & repositioned by JS) --}}
-<div id="vf-ticker-popover" class="vf-ticker-popover" role="dialog" aria-hidden="true">
-    <button class="vf-ticker-popover__close" aria-label="{{ __('Đóng') }}">&times;</button>
+<div id="vf-ticker-popover" class="vf-ticker-popover" role="dialog" aria-label="{{ __('Giá hôm nay') }}" aria-hidden="true">
+    <button type="button" class="vf-ticker-popover__close" aria-label="{{ __('Đóng') }}">&times;</button>
     <div class="vf-ticker-popover__header">
         <span class="vf-ticker-popover__title"></span>
         <span class="vf-ticker-popover__badge"></span>
@@ -90,7 +94,7 @@
          role="alert">
         <i class="bi bi-exclamation-circle-fill"></i>
         <span>{{ __(session('error')) }}</span>
-        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" style="opacity:.6"></button>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="{{ __('Đóng') }}" style="opacity:.6"></button>
     </div>
 </div>
 @endif
@@ -101,7 +105,7 @@
          role="alert">
         <i class="bi bi-exclamation-circle-fill"></i>
         <span>{{ $errors->first() }}</span>
-        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" style="opacity:.6"></button>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="{{ __('Đóng') }}" style="opacity:.6"></button>
     </div>
 </div>
 @endif

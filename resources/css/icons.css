@@ -2,7 +2,7 @@
 @font-face { font-family: bootstrap-icons; font-display: block; src: url('../fonts/icons.woff2') format('woff2'); }
 /* An empty <i> is italic by default, and that alone made every page download an italic text font. */
 i.bi { font-style: normal; }
-.bi::before { display: inline-block; font-family: bootstrap-icons !important; font-style: normal; font-weight: 400 !important; font-variant: normal; text-transform: none; line-height: 1; vertical-align: -.125em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.bi::before { display: inline-block; width: 1em; font-family: bootstrap-icons !important; font-style: normal; font-weight: 400 !important; font-variant: normal; text-transform: none; line-height: 1; vertical-align: -.125em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 .bi-arrow-counterclockwise::before { content: "\f117"; }
 .bi-arrow-down-short::before { content: "\f124"; }
 .bi-arrow-right::before { content: "\f138"; }
