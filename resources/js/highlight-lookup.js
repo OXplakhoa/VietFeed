@@ -250,9 +250,15 @@ export function initHighlightLookup() {
             };
         });
         const saveButton = pop.querySelector('[data-save]');
-        if (saveButton) saveButton.onclick = () => (keep.can ? toggleSaved(saveButton, word, sel) : toggleTip(saveButton));
+        if (saveButton) {
+            saveButton.dataset.key = `word ${word.headword}`;
+            saveButton.onclick = () => (keep.can ? toggleSaved(saveButton, word, sel) : toggleTip(saveButton));
+        }
         const cutButton = pop.querySelector('[data-cut]');
-        if (cutButton) cutButton.onclick = () => (keep.can ? toggleCut(cutButton, sel) : toggleTip(cutButton));
+        if (cutButton) {
+            cutButton.dataset.key = `clip ${clipOf(sel)}`;
+            cutButton.onclick = () => (keep.can ? toggleCut(cutButton, sel) : toggleTip(cutButton));
+        }
     };
 
     const toggleTip = (el, open = !el.parentNode.classList.contains('is-open')) => {
@@ -267,17 +273,27 @@ export function initHighlightLookup() {
         return res.status === 204 ? null : res.json();
     };
     // The button answers at once; `work` runs behind it and a failure takes the answer back.
-    const press = async (el, value, work, apply = () => {}) => {
-        if (el.dataset.busy) return;
-        el.dataset.busy = '1';
-        const set = (now) => { apply(now); el.setAttribute('aria-pressed', String(now)); el.classList.toggle('is-hop', now); };
+    // Another tab redraws the button, so what is on its way is remembered by what it keeps, not by the element.
+    const busy = new Set();
+    const press = async (el, value, work, apply) => {
+        const { key } = el.dataset;
+        if (busy.has(key)) return;
+        busy.add(key);
+        const shown = () => (pop.hidden ? null : [...pop.querySelectorAll('.vf-look-save')].find((other) => other.dataset.key === key));
+        const set = (now) => {
+            apply(now);
+            const button = shown();
+            button?.setAttribute('aria-pressed', String(now));
+            button?.classList.toggle('is-hop', now);
+        };
         set(value);
         try { await work(); } catch {
             set(!value);
-            const says = el.closest('.vf-look-foot')?.firstElementChild;
+            const says = shown()?.closest('.vf-look-foot').firstElementChild;
             if (says) says.textContent = T.save_error;
+            else window.showToast?.(T.save_error, 'error');
         }
-        delete el.dataset.busy;
+        busy.delete(key);
     };
     const tell = (detail) => document.dispatchEvent(new CustomEvent('vf:kept', { detail }));
     const toggleSaved = (el, word, sel) => {
@@ -294,10 +310,9 @@ export function initHighlightLookup() {
         return press(el, !id, async () => {
             if (id) {
                 await send(`${clipUrl}/${id}`, 'DELETE');
-                clips.delete(text);
             } else clips.set(text, (await send(clipUrl, 'POST', { article_id: articleId, lang, text })).id);
             tell({ clip: { id: id ?? clips.get(text), text }, kept: !id, from: el });
-        });
+        }, (value) => { if (value) clips.set(text, id); else clips.delete(text); });
     };
 
     // A browser may never answer (a frame without permission, a stuck download): the reader must not wait for ever.
@@ -497,7 +512,10 @@ export function initHighlightLookup() {
             article.prepend(ink);
             document.body.append(pop);
             getSelection()?.removeAllRanges();
-        } else close();
+        } else {
+            cancel();
+            close();
+        }
         article[listen]('pointerdown', down);
         article[listen]('pointermove', move);
         article[listen]('pointerup', up);

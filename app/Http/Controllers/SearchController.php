@@ -30,12 +30,12 @@ class SearchController extends Controller
 
     public function index(Request $request, SearchEngine $engine, Edition $edition)
     {
-        $q = trim((string) $request->get('q', ''));
+        $q = self::text($request, 'q');
         $articles = collect();
         $currentEdition = $edition->current();
         $rankable = $engine->enabled() && ! TextNormalizer::hiraganaOnly($q);
         $rankers = array_map(fn (string $label): string => __($label), $engine->compareColumns());
-        $requested = $rankable ? $request->get('ranker', $engine->defaultRanker()) : 'like';
+        $requested = $rankable ? (self::text($request, 'ranker') ?: $engine->defaultRanker()) : 'like';
         $ranker = array_key_exists($requested, $rankers) ? $requested : ($rankable ? $engine->defaultRanker() : 'like');
         $compare = $rankable && $request->boolean('compare');
         $scores = [];
@@ -99,7 +99,7 @@ class SearchController extends Controller
 
     public function liveSearch(Request $request, SearchEngine $engine, Edition $edition)
     {
-        $q = trim((string) $request->get('q', ''));
+        $q = self::text($request, 'q');
 
         if (mb_strlen($q, 'UTF-8') < 2) {
             return response()->json([]);
@@ -136,6 +136,14 @@ class SearchController extends Controller
             'category' => $a->category ? __($a->category->name) : null,
             'date' => $a->published_at?->diffForHumans(),
         ])->values())->header('X-Search-Terms', rawurlencode(json_encode(array_values(array_unique($terms)), JSON_UNESCAPED_UNICODE)));
+    }
+
+    /** An address can carry anything: a list (`q[]=`) is read as empty, and a very long text is cut. */
+    private static function text(Request $request, string $key): string
+    {
+        $value = $request->query($key);
+
+        return is_string($value) ? mb_substr(trim($value), 0, 200, 'UTF-8') : '';
     }
 
     private function topUpWithLike(Collection $rankedArticles, string $q, string $edition): Collection

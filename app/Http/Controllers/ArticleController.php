@@ -35,20 +35,22 @@ class ArticleController extends Controller
             ->whereIn('category_id', Category::active()->pluck('id'))
             ->whereIn('source_id', Source::active()->pluck('id'));
 
-        if ($request->filled('q')) {
-            $q = $request->q;
+        // Only plain text filters: a list in the address would reach MongoDB as an operator.
+        $filter = fn (string $key): ?string => is_string($value = $request->query($key)) && $value !== '' ? $value : null;
+
+        if ($q = $filter('q')) {
             $query->where(function ($qb) use ($q) {
                 $qb->where('title', 'LIKE', "%{$q}%")
                     ->orWhere('description', 'LIKE', "%{$q}%");
             });
         }
 
-        if ($request->filled('category')) {
-            $query->whereIn('category_id', Category::active()->where('slug', $request->category)->pluck('id'));
+        if ($slug = $filter('category')) {
+            $query->whereIn('category_id', Category::active()->where('slug', $slug)->pluck('id'));
         }
 
-        if ($request->filled('source')) {
-            $query->where('source_id', $request->source);
+        if ($sourceId = $filter('source')) {
+            $query->where('source_id', $sourceId);
         }
 
         $articles = $query->latest('published_at')->paginate(12)->withQueryString();
@@ -138,6 +140,8 @@ class ArticleController extends Controller
                 if (count($siblingIds) >= 2) {
                     $siblings = Article::with('source')
                         ->whereIn('_id', $siblingIds)
+                        ->whereIn('category_id', Category::active()->pluck('id'))
+                        ->whereIn('source_id', Source::active()->pluck('id'))
                         ->orderByDesc('published_at')
                         ->take(5)
                         ->get(['_id', 'title', 'slug', 'source_id', 'published_at'])

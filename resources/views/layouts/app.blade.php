@@ -38,19 +38,10 @@
     @include('layouts.partials.site-icon', ['season' => $vfSeason])
     @include('layouts.partials.pwa-head')
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600..800;1,500..600&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-    @if (request()->routeIs('articles.show', 'study.index', 'study.read'))
-        <link href="https://fonts.googleapis.com/css2?family=Faustina:wght@400..600&display=swap" rel="stylesheet">
-    @endif
     {{-- Study pages (and articles with a Japanese study item) show Japanese text whatever the interface language is. --}}
-    @if (app()->getLocale() === 'ja' || request()->routeIs('study.*') || ! empty($needsJaFonts))
-        <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-    @endif
+    @include('layouts.partials.fonts', ['japanese' => app()->getLocale() === 'ja' || request()->routeIs('study.*') || ! empty($needsJaFonts)])
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
     @vite(['resources/css/app.css'])
     @if($vfSeason)
@@ -213,7 +204,7 @@
     </div>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{{-- Menus and dialogs fetch Bootstrap's script when they are needed (resources/js/bootstrap-on-demand.js). --}}
 @php
 $vfI18n = [
     'Chuyển sang chế độ sáng' => __('Chuyển sang chế độ sáng'),
@@ -272,6 +263,9 @@ $vfI18n = [
 @endphp
 <script>window.VF_I18N = {!! json_encode($vfI18n, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
 @vite(['resources/js/app.js'])
+@if(request()->routeIs('articles.show', 'study.read'))
+    @vite(['resources/js/article.js'])
+@endif
 @if($vfCover || $vfInside)
     @vite(['resources/js/tet.js'])
 @endif

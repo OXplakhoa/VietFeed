@@ -100,13 +100,15 @@ async function uncut(id) {
 }
 
 /** What the reader keeps is drawn by the server; only this section is fetched again so the page stays put. */
+let asked = 0;
 async function refresh(url = location.href) {
+    const turn = ++asked;
     const kept = document.getElementById('hoc-kept');
     if (!kept) return;
     try {
         const response = await fetch(url, { headers: { Accept: 'text/html' } });
         const fresh = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('hoc-kept');
-        if (!response.ok || !fresh) return;
+        if (!response.ok || !fresh || turn !== asked) return; // a later refresh is on its way
         holdFocus(kept, (now, next) => next ?? now, () => { kept.replaceWith(fresh); dress(fresh); return fresh; });
         if (url !== location.href) history.replaceState(null, '', url);
     } catch { /* the next visit shows it */ }
