@@ -504,6 +504,32 @@ HTML;
         Http::assertNothingSent();
     }
 
+    public function test_fetch_text_command_retries_a_failed_fetch_a_few_times_with_hours_between(): void
+    {
+        Queue::fake();
+        $article = $this->createArticle(
+            url: 'https://tuoitre.vn/bai-viet-bao-dang-loi.htm',
+            title: 'Bài viết lúc báo đang lỗi',
+            description: 'Tóm tắt ngắn.',
+            sourceName: 'Tuổi Trẻ – Thời sự',
+            edition: Edition::VIET_NAM,
+        );
+        // What the last of the three tries leaves behind when the publisher is down.
+        $lastTry = fn () => (new MeasureReadingTime((string) $article->getKey()))->failed(new \RuntimeException('503'));
+        $lastTry();
+
+        $this->artisan('articles:fetch-text')->assertSuccessful();
+        Queue::assertNothingPushed(); // it failed a moment ago
+
+        foreach ([1, 2, 3, 3] as $pushed) {
+            $this->travel(7)->hours();
+            $this->artisan('articles:fetch-text')->assertSuccessful();
+            $this->artisan('articles:fetch-text')->assertSuccessful();
+            Queue::assertPushed(MeasureReadingTime::class, $pushed);
+            $lastTry();
+        }
+    }
+
     private function proUser(): User
     {
         $user = User::factory()->create(['email_verified_at' => now()]);

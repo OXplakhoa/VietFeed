@@ -360,6 +360,65 @@ class AccountLifecycleTest extends TestCase
         $this->assertSame('projected', DB::connection('mongodb')->table('processed_stripe_events')->where('_id', 'evt_b')->value('result'));
     }
 
+    public function test_late_subscription_is_canceled_even_when_stripe_fails_first(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect('/');
+        $event = fn (string $id, string $subscription) => ['id' => $id, 'object' => 'event', 'created' => 100, 'type' => 'customer.subscription.updated', 'data' => ['object' => [
+            'id' => $subscription, 'object' => 'subscription', 'customer' => 'cus_late', 'status' => 'active',
+            'metadata' => ['user_id' => $user->id, 'type' => 'pro'],
+            'items' => ['data' => [['price' => ['id' => 'price_gate97b'], 'current_period_end' => 200]]],
+        ]]];
+        $cancels = fn (string $id) => count(array_filter($this->stripe->calls, fn ($call) => $call[0] === 'cancel' && $call[1] === $id));
+
+        // Pending: the request already stamped its Stripe step, yet the worker repeats it before the purge is due.
+        $this->assertArrayHasKey('stripe_cancel', $this->workflows()->findOne(['_id' => $user->id])['steps']->getArrayCopy());
+        $this->stripe->subscription = $event('evt_pending', 'sub_pending')['data']['object'];
+        $this->stripe->cancelDown = true;
+        $this->deliver($event('evt_pending', 'sub_pending'))->assertStatus(503);
+        $this->stripe->cancelDown = false;
+        $this->artisan('accounts:purge')->assertSuccessful();
+        $this->assertSame(2, $cancels('sub_pending'));
+
+        // Purging: no worker sees the pseudonymous row, so Stripe has to deliver the event again.
+        $this->users()->updateOne(['_id' => AccountLifecycle::userKey($user->id)], ['$set' => ['deletion.state' => AccountLifecycle::PURGING]]);
+        $this->stripe->subscription = $event('evt_purging', 'sub_purging')['data']['object'];
+        $this->stripe->cancelDown = true;
+        $this->deliver($event('evt_purging', 'sub_purging'))->assertStatus(503);
+        $this->stripe->cancelDown = false;
+        $this->deliver($event('evt_purging', 'sub_purging'))->assertOk();
+        $this->assertSame(2, $cancels('sub_purging'));
+        $this->assertSame(1, DB::connection('mongodb')->table('subscriptions')->where('_id', 'sub_purging')->value('projection_version'));
+    }
+
+    public function test_leftover_workflow_never_cancels_the_subscription_of_a_recovered_user(): void
+    {
+        $user = User::factory()->create();
+        $this->workflows()->insertOne(['_id' => (string) $user->id, 'state' => AccountLifecycle::PENDING, 'requested_at' => new UTCDateTime, 'steps' => new \stdClass]);
+        $this->subscription($user);
+
+        $this->assertSame(0, app(AccountLifecycle::class)->cancelSubscriptions((string) $user->id));
+        $this->assertSame([], $this->stripe->calls);
+    }
+
+    public function test_refused_concurrent_request_leaves_the_live_workflow_in_step_with_the_user(): void
+    {
+        $user = User::factory()->create();
+        $admin = $this->superAdmin();
+        $stale = $user->fresh(); // read before the first request landed
+        $lifecycle = app(AccountLifecycle::class);
+        $lifecycle->request($user, $user, AccountLifecycle::ORIGIN_SELF);
+        $this->travel(5)->seconds();
+        $this->expectRefusal(fn () => $lifecycle->request($admin, $stale, AccountLifecycle::ORIGIN_ADMIN), 'already pending');
+
+        $workflow = $this->workflows()->findOne(['_id' => (string) $user->id]);
+        $deletion = $user->fresh()->deletion;
+        $this->assertEquals(AccountLifecycle::carbon($deletion['requested_at']), AccountLifecycle::carbon($workflow['requested_at']));
+        $this->assertSame([AccountLifecycle::ORIGIN_SELF, (string) $user->id], [$workflow['origin'], $workflow['requested_by']]);
+        $lifecycle->recover((string) $user->id);
+        $this->assertSame(0, $this->workflows()->countDocuments());
+    }
+
     public function test_late_stream_events_after_purge_create_no_cassandra_rows(): void
     {
         $this->cassandraSchema();

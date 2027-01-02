@@ -205,7 +205,8 @@ class StudyModeTest extends TestCase
             ->firstOrFail();
 
         $response->assertRedirect(route('articles.show', $article->slug).'#hoc');
-        $this->assertSame(StudyItem::ORIGIN_PASTE, $item->origin);
+        $this->assertSame(StudyItem::ORIGIN_EXCERPT, $item->origin);
+        $this->assertTrue($item->needsCaptureFromSource());
         $this->assertSame(StudyItem::STATUS_READY, $item->status);
         $this->assertSame('ja', $item->lang);
         $this->assertSame(['気象庁は東京で桜が開花したと発表しました。'], $item->paragraphs);
@@ -354,6 +355,74 @@ class StudyModeTest extends TestCase
             ->assertOk()
             ->assertSeeText('NHK summary lead.')
             ->assertDontSee('東京都心で新しい駅が今朝開業しました。');
+    }
+
+    public function test_a_readers_paste_is_shown_and_never_replaced_while_an_old_excerpt_still_is(): void
+    {
+        Queue::fake();
+        $reader = $this->proUser();
+        $article = $this->createArticle(
+            url: 'https://news.web.nhk/news/html/20261210/k100777666.html',
+            title: '新しい図書館が開館',
+            description: 'NHK summary lead.',
+            edition: Edition::NHAT_BAN,
+        );
+        $this->actingAs($reader)->post(route('study.fromArticle', $article));
+
+        // Rows from before ORIGIN_EXCERPT existed hold the description under `paste`.
+        $item = StudyItem::where('user_id', (string) $reader->id)->firstOrFail();
+        $item->update(['origin' => StudyItem::ORIGIN_PASTE]);
+        $this->assertTrue($item->fresh()->needsCaptureFromSource());
+
+        $this->post(route('study.paste.store'), [
+            'title' => $article->title,
+            'source_url' => $article->original_url,
+            'text' => "図書館は今朝開館しました。\n\n多くの人が訪れました。",
+        ]);
+        $this->get(route('articles.show', $article->slug))->assertOk()->assertSee('多くの人が訪れました。');
+
+        // The button pressed again in a tab opened before the paste.
+        $this->post(route('study.fromArticle', $article));
+        $this->assertSame(['図書館は今朝開館しました。', '多くの人が訪れました。'], $item->fresh()->paragraphs);
+
+        // The same on a publisher whose page can be fetched.
+        $bbc = $this->createArticle('https://www.bbc.com/news/world-pasted', 'BBC pasted', 'Short lead.', Edition::QUOC_TE);
+        $this->post(route('study.paste.store'), [
+            'title' => $bbc->title, 'source_url' => $bbc->original_url, 'text' => 'The full text the reader pasted.',
+        ]);
+        $this->post(route('study.fromArticle', $bbc));
+        $pasted = StudyItem::where('source_url', $bbc->original_url)->firstOrFail();
+        $this->assertSame([StudyItem::STATUS_READY, (string) $bbc->id], [$pasted->status, $pasted->article_id]);
+        Queue::assertNotPushed(FetchStudyText::class);
+    }
+
+    public function test_a_paste_that_lands_during_the_fetch_wins_over_its_result(): void
+    {
+        $reader = $this->proUser();
+        $pages = [
+            'https://www.bbc.com/news/fetch-ok' => Http::response('<article><p>A fetched paragraph with plenty of words to study carefully.</p></article>', 200, ['Content-Type' => 'text/html']),
+            'https://www.bbc.com/news/fetch-gone' => Http::response('', 404),
+        ];
+        Http::fake(function ($request) use ($pages) {
+            StudyItem::where('source_url', $request->url())->firstOrFail()->update([
+                'paragraphs' => ['Pasted by the reader.'], 'origin' => StudyItem::ORIGIN_PASTE, 'status' => StudyItem::STATUS_READY,
+            ]);
+
+            return $pages[$request->url()];
+        });
+
+        foreach (array_keys($pages) as $url) {
+            $item = StudyItem::create([
+                'user_id' => (string) $reader->id, 'source_url' => $url, 'title' => 'Race', 'lang' => 'en',
+                'origin' => StudyItem::ORIGIN_FETCH, 'status' => StudyItem::STATUS_FETCHING,
+            ]);
+            (new FetchStudyText((string) $item->id))->handle();
+            (new FetchStudyText((string) $item->id))->handle(); // a late duplicate finds nothing to do
+
+            $item->refresh();
+            $this->assertSame([StudyItem::STATUS_READY, StudyItem::ORIGIN_PASTE, ['Pasted by the reader.']], [$item->status, $item->origin, $item->paragraphs]);
+        }
+        Http::assertSentCount(2);
     }
 
     private function proUser(): User

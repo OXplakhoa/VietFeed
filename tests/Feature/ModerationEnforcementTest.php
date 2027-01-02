@@ -106,6 +106,26 @@ class ModerationEnforcementTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_a_newer_warning_does_not_hide_the_ban_or_the_mute(): void
+    {
+        $article = $this->article();
+        $banned = $this->user();
+        $muted = $this->user();
+        $ban = $this->sanctionFor($banned, $this->admin(), 'permanent_ban', ['reason' => 'Lý do cấm vĩnh viễn']);
+        $mute = $this->sanctionFor($muted, $this->admin(), 'mute');
+        $this->travel(1)->minutes();
+        $this->sanctionFor($banned, $this->admin(), 'temporary_ban', ['reason' => 'Lý do cấm tạm']);
+        $this->sanctionFor($banned, $this->admin(), 'warning', ['reason' => 'Lý do cảnh cáo']);
+        $this->sanctionFor($muted, $this->admin(), 'warning');
+
+        $this->actingAs($banned)->get(route('sanctions.banned'))->assertOk()
+            ->assertSee('Lý do cấm vĩnh viễn')->assertDontSee('Lý do cảnh cáo')
+            ->assertSee(route('sanctions.appeal', $ban), false);
+
+        $this->actingAs($muted)->post(route('comments.store', $article->slug), ['body' => 'Vẫn muốn nói'])
+            ->assertSessionHas('error', 'Bạn đang bị cấm bình luận. Hết hạn: '.$mute->expires_at->format('d/m/Y H:i').'.');
+    }
+
     public function test_expired_sanctions_stop_applying_without_any_job(): void
     {
         $article = $this->article();

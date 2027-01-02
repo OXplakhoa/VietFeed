@@ -38,18 +38,18 @@ class ArticleController extends Controller
         // Only plain text filters: a list in the address would reach MongoDB as an operator.
         $filter = fn (string $key): ?string => is_string($value = $request->query($key)) && $value !== '' ? $value : null;
 
-        if ($q = $filter('q')) {
+        if (($q = $filter('q')) !== null) {
             $query->where(function ($qb) use ($q) {
                 $qb->where('title', 'LIKE', "%{$q}%")
                     ->orWhere('description', 'LIKE', "%{$q}%");
             });
         }
 
-        if ($slug = $filter('category')) {
+        if (($slug = $filter('category')) !== null) {
             $query->whereIn('category_id', Category::active()->where('slug', $slug)->pluck('id'));
         }
 
-        if ($sourceId = $filter('source')) {
+        if (($sourceId = $filter('source')) !== null) {
             $query->where('source_id', $sourceId);
         }
 

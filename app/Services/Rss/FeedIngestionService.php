@@ -121,7 +121,10 @@ class FeedIngestionService
 
             return $result;
         } catch (\Throwable $e) {
-            $e = $e instanceof FeedFetchException ? $e : new FeedFetchException($e->getMessage(), 'unexpected_error');
+            if (! $e instanceof FeedFetchException) {
+                report($e);
+                $e = new FeedFetchException($e->getMessage(), 'unexpected_error');
+            }
             $durationMs = $this->durationMs($startedAt);
             $this->history->publish($attempt, 2, [
                 'status' => 'failed',

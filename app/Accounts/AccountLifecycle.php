@@ -103,6 +103,7 @@ final class AccountLifecycle
                 ['$set' => ['deletion' => $deletion, 'remember_token' => null], '$inc' => ['api_token_epoch' => 1]],
             );
             if ($result->getMatchedCount() !== 1) {
+                $this->restoreWorkflow($id, $deletion['requested_at']);
                 throw new AuthorizationConflict('Tài khoản đang chờ xóa hoặc vừa thay đổi. Vui lòng thử lại.');
             }
         });
@@ -111,6 +112,21 @@ final class AccountLifecycle
         $this->bestEffort('password reset code', fn () => app(PasswordResetCodes::class)->forget($id));
         $this->bestEffort('reading pass quota', fn () => $this->quota->forget('u:'.$id));
         $this->bestEffort('stripe cancel', fn () => $this->cancelSubscriptions($id));
+    }
+
+    /** A refused concurrent request has overwritten the live one's workflow: put back the dates and origin the user document holds. */
+    private function restoreWorkflow(string $userId, UTCDateTime $refusedAt): void
+    {
+        $user = $this->users()->findOne(['_id' => self::userKey($userId), 'deletion.state' => self::PENDING], ['projection' => ['deletion' => 1]]);
+        if ($user === null) {
+            return;
+        }
+        $live = [];
+        foreach (['requested_at', 'purge_after', 'requested_by', 'origin'] as $field) {
+            $live[$field] = $user['deletion'][$field];
+        }
+        // The steps stay empty: the worker repeats the Stripe cancellation, which is idempotent.
+        $this->workflows()->updateOne(['_id' => $userId, 'state' => self::PENDING, 'requested_at' => $refusedAt], ['$set' => $live]);
     }
 
     /**
@@ -168,11 +184,16 @@ final class AccountLifecycle
 
     /**
      * Cancel every billable subscription once. Failures propagate so the caller (or the worker) retries; each
-     * subscription is checkpointed so a retry never repeats a finished cancellation.
+     * subscription is checkpointed so a retry never repeats a finished cancellation. Nothing is canceled once the
+     * account was recovered, and only the workflow of the request read here is written.
      */
     public function cancelSubscriptions(string $userId): int
     {
-        $workflow = $this->workflows()->findOne(['_id' => $userId]);
+        $workflow = $this->workflows()->findOne(['_id' => $userId, 'state' => ['$in' => [self::PENDING, self::PURGING]]]);
+        if ($workflow === null) {
+            return 0;
+        }
+        $request = ['_id' => $userId, 'state' => ['$in' => [self::PENDING, self::PURGING]], 'requested_at' => $workflow['requested_at'] ?? null];
         $done = array_map('strval', (array) ($workflow['stripe_canceled'] ?? []));
         $ids = [];
         foreach (DB::connection('mongodb')->getCollection('subscriptions')->find(
@@ -182,13 +203,24 @@ final class AccountLifecycle
         }
         $canceled = 0;
         foreach (array_diff($ids, $done) as $id) {
+            // Checked after the ids were read: a subscription bought after a recovery is then never canceled.
+            if (! $this->isDeleting($userId)) {
+                return $canceled;
+            }
             app(StripeClient::class)->cancelSubscription($id, 'vietfeed-delete-cancel-'.$id);
-            $this->workflows()->updateOne(['_id' => $userId], ['$addToSet' => ['stripe_canceled' => $id]]);
+            $this->workflows()->updateOne($request, ['$addToSet' => ['stripe_canceled' => $id]]);
             $canceled++;
         }
-        $this->workflows()->updateOne(['_id' => $userId, 'state' => ['$in' => [self::PENDING, self::PURGING]]], ['$set' => ['steps.'.self::STRIPE_STEP => new UTCDateTime]]);
+        $this->workflows()->updateOne($request, ['$set' => ['steps.'.self::STRIPE_STEP => new UTCDateTime]]);
 
         return $canceled;
+    }
+
+    /** The user document decides while recovery is possible; once purging, it may already be gone. */
+    private function isDeleting(string $userId): bool
+    {
+        return $this->users()->countDocuments(['_id' => self::userKey($userId), 'deletion.state' => ['$in' => [self::PENDING, self::PURGING]]], ['limit' => 1]) === 1
+            || $this->isPurging($userId);
     }
 
     /** Users created by Eloquent have an ObjectId `_id`; raw filters must use the stored type. */

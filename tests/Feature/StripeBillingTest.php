@@ -209,6 +209,29 @@ class StripeBillingTest extends TestCase
         $this->assertTrue($user->fresh()->isPro());
     }
 
+    public function test_waiting_event_survives_the_holder_deleting_the_placeholder(): void
+    {
+        $user = User::factory()->create();
+        app(StripeClient::class)->subscription = $this->event()['data']['object'];
+        config(['services.stripe.lock_wait_ms' => 4000]);
+        $subscriptions = DB::connection('mongodb')->getCollection('subscriptions');
+        $subscriptions->insertOne([
+            '_id' => 'sub_gate7', 'stripe_subscription_id' => 'sub_gate7', 'lock_token' => 'other',
+            'lock_until' => new UTCDateTime((time() + 3600) * 1000),
+        ]);
+        // The holder's event had no known user: it drops the placeholder after this event's first failed lock attempt.
+        $attempts = 0;
+        DB::connection('mongodb')->enableQueryLog(); // query events are only sent while the log is on
+        DB::listen(function ($query) use (&$attempts, $subscriptions): void {
+            if (str_contains($query->sql, 'lock_token') && str_contains($query->sql, '"update"') && ++$attempts === 1) {
+                $subscriptions->deleteOne(['_id' => 'sub_gate7', 'lock_token' => 'other']);
+            }
+        });
+        $this->deliver($this->event())->assertOk();
+        $this->assertGreaterThan(1, $attempts);
+        $this->assertTrue($user->fresh()->isPro());
+    }
+
     public function test_permanently_held_subscription_lock_yields_503_after_the_bound(): void
     {
         $user = User::factory()->create();

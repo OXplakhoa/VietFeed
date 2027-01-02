@@ -26,6 +26,29 @@ class StripeSdkClient implements StripeClient
         return $this->client()->checkout->sessions->create($params)->url;
     }
 
+    public function openCheckoutUrl(string $customer, string $price): ?string
+    {
+        foreach ($this->client()->checkout->sessions->all(['customer' => $customer, 'status' => 'open', 'limit' => 100])->data as $session) {
+            if ($session->mode === 'subscription' && ($session->metadata['price_id'] ?? null) === $price && $session->url) {
+                return $session->url;
+            }
+        }
+
+        return null;
+    }
+
+    public function hasLiveSubscription(string $customer, string $price): bool
+    {
+        // Canceled subscriptions are not listed by default.
+        foreach ($this->client()->subscriptions->all(['customer' => $customer, 'price' => $price, 'limit' => 100])->data as $subscription) {
+            if (in_array($subscription->status, ['active', 'trialing', 'past_due', 'unpaid'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function createPortal(array $params): string
     {
         return $this->client()->billingPortal->sessions->create($params)->url;

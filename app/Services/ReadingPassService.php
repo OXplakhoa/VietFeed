@@ -361,7 +361,7 @@ class ReadingPassService
         $used = $usage['used'];
         if ($plan['tier'] === 'verified') {
             $resetLabel = __('Lượt đọc được làm mới dần sau 5 giờ');
-            $nextUnlockLabel = $used >= $limit ? $this->nextUserUnlockLabel($usage['oldest'], $now) : null;
+            $nextUnlockLabel = $used >= $limit ? $this->nextUserUnlockLabel($this->nextExpiringUnlockMs($plan, $usage), $now) : null;
             $window = __('Đã dùng :used/:limit lượt trong 5 giờ qua', ['used' => $used, 'limit' => $limit]);
         } else {
             $resetLabel = __('Đặt lại lúc 00:00 giờ Việt Nam');
@@ -378,6 +378,27 @@ class ReadingPassService
             'reset_label' => $resetLabel,
             'next_unlock_label' => $nextUnlockLabel,
         ];
+    }
+
+    /**
+     * The unlock that must leave the window before the next pass. That is the oldest one at the limit, and a later
+     * one above it (guest unlocks moved at sign-in, or a Pro plan that ended).
+     *
+     * @param  array{used: int, oldest: ?int}  $usage
+     */
+    private function nextExpiringUnlockMs(array $plan, array $usage): ?int
+    {
+        $over = $usage['used'] - $plan['limit'];
+        if ($over <= 0) {
+            return $usage['oldest'];
+        }
+
+        $unlock = $this->ledger->collection()->findOne(
+            ['subject' => $plan['subject'], 'state' => UnlockLedger::GRANTED, 'unlocked_at' => ['$gte' => UnlockLedger::date($plan['window_start'])]],
+            ['sort' => ['unlocked_at' => 1], 'skip' => $over, 'projection' => ['unlocked_at' => 1]],
+        );
+
+        return $unlock === null ? $usage['oldest'] : UnlockLedger::msOf($unlock['unlocked_at']);
     }
 
     private function nextUserUnlockLabel(?int $oldestInWindowMs, CarbonImmutable $now): ?string

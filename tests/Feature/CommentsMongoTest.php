@@ -96,6 +96,15 @@ class CommentsMongoTest extends TestCase
         // Unknown parent (valid UUID, absent) is refused like the former SQL exists rule.
         $this->actingAs($author)->post(route('comments.store', $article->slug), ['body' => 'Lạc', 'parent_id' => (string) Str::uuid7()])
             ->assertSessionHasErrors('parent_id');
+        // So is a parent the page would never show a reply under.
+        $hidden = $this->comment($author, $article, 'Đã ẩn');
+        $hidden->forceFill(['is_hidden' => true])->save();
+        $elsewhere = $this->comment($author, $this->article('bai-viet-khac'), 'Bài khác');
+        foreach ([$reply, $hidden, $elsewhere] as $parent) {
+            $this->actingAs($author)->post(route('comments.store', $article->slug), ['body' => 'Lạc', 'parent_id' => $parent->id])
+                ->assertSessionHasErrors('parent_id');
+        }
+        $this->assertSame(0, Comment::where('body', 'Lạc')->count());
         $this->actingAs($author)->put(route('comments.update', $root), ['body' => 'Đã sửa'])->assertSessionHas('success');
         $this->assertSame('Đã sửa', $root->fresh()->body);
         $this->actingAs($this->user())->put(route('comments.update', $root), ['body' => 'Không phải của tôi'])->assertForbidden();
